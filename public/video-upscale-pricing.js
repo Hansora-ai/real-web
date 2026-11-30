@@ -18,7 +18,11 @@
       throw Error('Upload a video up to 60 seconds long.');
     }
     const providerCostUSD = rates[resolution] * seconds;
-    const displayedCredits = Math.max(1, Math.ceil(providerCostUSD / (netUSDPerCredit * 0.70) - 1e-9));
+    // 1080p (also the one-click "Upscale to 1080p" on generated videos): 20% margin, displayed credits =
+    // cost / 0.8 × 100 (about 1 credit per second). 2K and 4K keep the 30% margin on net pack revenue.
+    const displayedCredits = resolution === '1080P'
+      ? Math.max(1, Math.ceil(Math.round(providerCostUSD / 0.8 * 100 * 1e6) / 1e6 - 1e-9))
+      : Math.max(1, Math.ceil(providerCostUSD / (netUSDPerCredit * 0.70) - 1e-9));
     return { resolution, seconds, providerCostUSD, displayedCredits, internalCredits: displayedCredits / 10 };
   }
 

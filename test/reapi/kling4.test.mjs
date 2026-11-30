@@ -406,3 +406,43 @@ test('Kling 4.0 Flash measures reference video on the server and keeps its sound
  const first=await launchFlash(event({duration:5,first_frame_url:source.replace('.mp4','.png'),expected_credits:61}));
  assert.equal(first.statusCode,201,first.body);assert.equal(posts[1].model,'kling-4.0/flash-keyframe-to-video');assert.equal(posts[1].input.first_frame_url,source.replace('.mp4','.png'));
 });
+
+test('"Upscale to 1080p" uses the owner\'s saved video, its verified price (20% margin) and refuses 1080p sources', async () => {
+ const pricing = require('../../public/video-upscale-pricing.js');
+ assert.deepEqual([5, 10, 15, 30].map(seconds => pricing.quote({resolution:'1080P', seconds}).displayedCredits), [5, 10, 15, 29]);
+ assert.equal(pricing.quote({resolution:'2K', seconds:5}).displayedCredits, 12, '2K and 4K keep their price');
+ const sourceRun = 'owner-run-12345678';
+ await db.query("insert into user_generations(id,user_id,provider,kind,prompt,result_url,meta) values($1,$2,'Grok','video','fox',$3,$4)",
+  [randomUUID(), uid, source, {run_id:sourceRun, status:'done', resolution:'720p'}]);
+ const base = {kind:'video', source_run_id:sourceRun, videoResolution:'1080P'};
+ const quote = await launchUpscale(event({...base, expected_credits:-1}));
+ assert.equal(quote.statusCode, 409, quote.body);
+ assert.equal(JSON.parse(quote.body).displayed_credits, 5);
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
+ const started = await launchUpscale(event({...base, expected_credits:5}));
+ assert.ok([200, 201].includes(started.statusCode), started.body);
+ assert.equal(posts.length, 1);
+ assert.equal(posts[0].input.resolution, '1080P');
+ const row = (await saved()).find(r => r.meta.tool_feature === 'video-upscale');
+ assert.equal(row.meta.source_run_id, sourceRun);
+ assert.equal(row.kind, 'video');
+ assert.equal(await balance(), 999.5);
+ // Someone else's run, or a run that does not exist, is never fetched.
+ const foreign = await launchUpscale({...event({...base, expected_credits:5}), headers:{authorization:'Bearer other'}, body:JSON.stringify({uid:other, run_id:randomUUID(), ...base, expected_credits:5})});
+ assert.equal(foreign.statusCode, 400);
+ assert.match(JSON.parse(foreign.body).error, /cannot be upscaled/);
+ assert.equal(posts.length, 1);
+});
+
+test('"Upscale to 1080p" refuses a video that is already 1080p, before charging anything', async () => {
+ inputFixture = await readFile(new URL('../henshin/fixtures/hd1080.mp4', import.meta.url));
+ const sourceRun = 'owner-hd-run-1234';
+ await db.query("insert into user_generations(id,user_id,provider,kind,prompt,result_url,meta) values($1,$2,'Veo','video','fox',$3,$4)",
+  [randomUUID(), uid, source, {run_id:sourceRun, status:'done'}]);
+ const reply = await launchUpscale(event({kind:'video', source_run_id:sourceRun, videoResolution:'1080P', expected_credits:-1}));
+ assert.equal(reply.statusCode, 400);
+ assert.equal(JSON.parse(reply.body).code, 'already_1080p');
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
+});

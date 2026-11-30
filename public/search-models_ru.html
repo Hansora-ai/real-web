@@ -4289,7 +4289,7 @@
   <script src="/magi-pricing.js?v=20261125"></script>
   <script src="/gemini-omni-12-pricing.js?v=20261110"></script>
   <script src="/seedance-pricing.js?v=20261025-prices"></script>
-  <script src="/seedance-draft.js?v=20261024"></script>
+  <script src="/video-upscale-ui.js?v=20261130"></script>
   <script src="/wan-pricing.js?v=20261021"></script>
 <style>
 button[aria-busy="true"] { opacity:1!important;cursor:wait; }
@@ -5105,6 +5105,9 @@ async function __mjFetchNbCheck(params){
     if (!actionsHost) return;
     actionsHost.innerHTML = '';
     const isVideo = String(data.kind || '').toLowerCase() === 'video';
+    if (isVideo && window.createVideoUpscaleAction && window.VideoUpscaleUI && window.VideoUpscaleUI.eligible(data)) {
+      actionsHost.appendChild(window.createVideoUpscaleAction(data, 'wide').button);
+    }
     if (!isVideo) actionsHost.appendChild(button('Create Video', 'create-video', true));
     actionsHost.appendChild(button('Создать заново', 'recreate', false));
     actionsHost.appendChild(button('Скачать', 'download', false));
@@ -5635,8 +5638,16 @@ async function __mjFetchNbCheck(params){
       requestFirstFrame();
     }
 
-    function createSeedanceFinalAction(data) {
-      return window.SeedanceDraftUI.createButton(data, {
+    // "Upscale to 1080p" (KIE Video Upscale) on finished videos below 1080p: cards get a small chip, the preview
+    // window a full-width button. The upscaled copy is added to the history like any other generation.
+    function createVideoUpscaleAction(data, variant) {
+      return window.VideoUpscaleUI.createButton(data, {
+        async uid() {
+          const {data:session} = await supabaseClient.auth.getSession();
+          const id = session?.session?.user?.id || currentUser?.id;
+          if (!id) throw Error('Please log in first.');
+          return id;
+        },
         async token() {
           const {data:session} = await supabaseClient.auth.getSession();
           const token = session?.session?.access_token;
@@ -5645,18 +5656,20 @@ async function __mjFetchNbCheck(params){
         },
         start(runId, original) {
           return createClientRequestPlaceholder({uid:currentUser?.id,runId,
-            model:{id:'seedance25',name:'Seedance 2.5 · 1080p',category:'video'},
-            prompt:original.prompt||'',resolution:'1080p'});
+            model:{id:'video-upscale',name:'Video Upscale · 1080p',category:'video'},
+            prompt:'Video upscale to 1080P',resolution:'1080p'});
         },
-        async accepted(reply, context) {
+        async accepted(reply, context, message) {
           if (!context || context.runId !== reply.run_id) {
             if (context) context.remove();
             await loadRecentHistory();
           } else {
             context.markGenerating();
             context.controller.apply({status:reply.result_url?'ready':'generating',result_url:reply.result_url||null,meta:reply.meta||{}});
-            if (!reply.result_url) startPollGeneration(reply.run_id,[context.controller],reply.taskId||'','reapi-check');
+            if (!reply.result_url) startPollGeneration(reply.run_id,[context.controller],reply.taskId||'','kling4-check');
           }
+          if (window.closePreview) window.closePreview();
+          if (message) showStatus(message,'success');
           await refreshCredits();
         },
         async rejected(error, context) {
@@ -5664,8 +5677,9 @@ async function __mjFetchNbCheck(params){
           showStatus(error.message,'error');
           await refreshCredits();
         }
-      });
+      }, variant || 'chip');
     }
+    window.createVideoUpscaleAction = createVideoUpscaleAction;
 
     function createResultThumb(data) {
       if (!shouldShowResultGeneration(data)) return null;
@@ -5808,7 +5822,7 @@ async function __mjFetchNbCheck(params){
 
       actions.appendChild(state);
       actions.appendChild(getBtn);
-      const finalAction = createSeedanceFinalAction(data);
+      const finalAction = createVideoUpscaleAction(data, 'chip');
       actions.appendChild(finalAction.button);
 
       row.appendChild(meta);
@@ -6084,7 +6098,7 @@ function createResultCard(data) {
       const createVideoBtn = createResultShortcutButton('create-video', 'Create video');
       const recreateBtn = createResultShortcutButton('recreate', 'Создать заново');
       const downloadBtn = createResultShortcutButton('download', 'Скачать');
-      const finalAction = createSeedanceFinalAction(data);
+      const finalAction = createVideoUpscaleAction(data, 'chip');
       downloadBtn.classList.add('hidden');
       createVideoBtn.classList.add('hidden');
       createVideoBtn.addEventListener('click', (event) => {
