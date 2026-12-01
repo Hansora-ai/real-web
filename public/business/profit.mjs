@@ -141,6 +141,7 @@ function render(d) {
   if (d.activity) renderActivity(d.activity);
   $("#s-rub").value = d.settings.fx?.RUB ?? "";
   const q = d.quality, notes = [];
+  if (q.runs) notes.push(`Real provider cost (from KIE and reAPI) for ${int(q.recorded_runs || 0)} of ${int(q.runs)} generations; the rest are calculated from their settings.`);
   if (q.estimated_runs) notes.push(`${int(q.estimated_runs)} of ${int(q.runs)} generations didn't save their settings, so their cost is the credits charged × that model's cost per credit from the price sheet.`);
   if (q.unknown_cost_runs) notes.push(`${int(q.unknown_cost_runs)} generations have no price (unknown model, no credits charged).`);
   $("#quality-note").innerHTML = notes.join(" ") || "All generations were priced from their recorded settings.";
