@@ -72,7 +72,7 @@ test('every video model uses images by its kind: frames, frames + references, re
 
 test('Wan MCP quotes, explicit source clips and all reference types match the website pricing',()=>{
  assert.equal(getModel('wan-3').provider,'reAPI');assert.equal(getModel('wan-3').input.max_prompt_chars,20000);
- assert.equal(quote('wan-3',{duration:10,resolution:'480p'}).displayedCredits,47);
+ assert.equal(quote('wan-3',{duration:10,resolution:'480p'}).displayedCredits,50);
  assert.equal(quote('wan-3',{duration:10,resolution:'720p',has_video_input:true,source_video_duration:5}).displayedCredits,137);
  assert.throws(()=>quote('wan-3',{has_video_input:true}),/source_video_duration/);
  const request={prompt:'Follow Video 1 with Image 1 and Audio 1',source_video_url:'https://s.test/a.mp4',video_urls:['https://s.test/a.mp4','https://s.test/b.mp4'],audio_urls:['https://s.test/a.mp3'],image_urls:[img('a')],duration:10,resolution:'720p',source_video_duration:5,generate_audio:false,prompt_extend:false};

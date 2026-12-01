@@ -17,7 +17,7 @@ Sources checked on 2026-10-21:
 
 ## Customer billing
 
-Rates are **4.7 / 9.1 / 20 displayed Hansora credits per billable second** at 480p / 720p / 1080p (480p and 720p lowered to a 35% margin on 1 Dec 2026; the total is rounded up to a whole displayed credit). One stored billing credit equals ten displayed credits.
+Rates are **5 / 9.1 / 20 displayed Hansora credits per billable second** at 480p / 720p / 1080p (480p lowered to 5, about a 40% margin, and 720p to a 35% margin on 1 Dec 2026; the total is rounded up to a whole displayed credit). One stored billing credit equals ten displayed credits.
 
 Both providers bill input video seconds plus output seconds. The previous Wan route charged customers only for output; the new quote includes both, with an explanation beside the upload control. Images, audio references and generated sound add no extra video seconds.
 

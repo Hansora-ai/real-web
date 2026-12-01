@@ -230,11 +230,11 @@ test('legacy service-role writes cannot refund reAPI rows; audio workers keep th
 });
 
 test('Wan prices preserve every current rate and bill fractional source length without rounding seconds',()=>{
- for(const [resolution,expected] of [['480p',47],['720p',91],['1080p',200]]) {
+ for(const [resolution,expected] of [['480p',50],['720p',91],['1080p',200]]) {
   assert.equal(wanPricing.quote({resolution,duration:10}).displayedCredits,expected);
   assert.equal(wanPricing.quote({resolution,duration:10,inputSeconds:10}).displayedCredits,expected*2);
  }
- assert.equal(wanPricing.quote({resolution:'480p',duration:10,inputSeconds:5.1}).displayedCredits,71);
+ assert.equal(wanPricing.quote({resolution:'480p',duration:10,inputSeconds:5.1}).displayedCredits,76);
  assert.equal(wanPricing.quote({resolution:'1080p',duration:10,inputSeconds:10.08}).displayedCredits,402);
  for(const args of [{duration:-1},{duration:1},{duration:31},{duration:2.5},{resolution:'4k'},{inputSeconds:16},{inputSeconds:15,duration:16}]) assert.throws(()=>wanPricing.quote(args));
 });
@@ -251,31 +251,31 @@ test('Wan maps native sound, frames and all reference types to the documented re
 });
 
 test('Wan text jobs debit the displayed quote once even when submitted concurrently',async()=>{
- const request=event({expected_credits:47});const responses=await Promise.all([launchWan(request),launchWan(request)]);
- assert.ok(responses.every(r=>[200,201].includes(r.statusCode)));assert.equal(posts.length,1);assert.equal(posts[0].model,'wan3.0-video');assert.equal(await balance(),995.3);
- const row=(await saved())[0];assert.equal(row.provider,'Wan 3.0');assert.equal(row.meta.model_id,'wan-3');assert.equal(row.meta.checker,'reapi-check');assert.equal(row.meta.refund_amount,4.7);
+ const request=event({expected_credits:50});const responses=await Promise.all([launchWan(request),launchWan(request)]);
+ assert.ok(responses.every(r=>[200,201].includes(r.statusCode)));assert.equal(posts.length,1);assert.equal(posts[0].model,'wan3.0-video');assert.equal(await balance(),995);
+ const row=(await saved())[0];assert.equal(row.provider,'Wan 3.0');assert.equal(row.meta.model_id,'wan-3');assert.equal(row.meta.checker,'reapi-check');assert.equal(row.meta.refund_amount,5);
  for(const [resolution,expected] of [['720p',91],['1080p',200]]) assert.equal((await launchWan(event({resolution,expected_credits:expected}))).statusCode,201);
- assert.equal(await balance(),966.2);
+ assert.equal(await balance(),965.9);
 });
 
 test('Wan verifies reference duration and refuses stale or missing quotes before any charge',async()=>{
  const body={reference_video_urls:[source],source_video_duration:1};
  for(const expected_credits of [undefined,60]) {
-  const res=await launchWan(event({...body,expected_credits}));assert.equal(res.statusCode,409);assert.equal(JSON.parse(res.body).displayed_credits,71);assert.equal(JSON.parse(res.body).input_seconds,5);
+  const res=await launchWan(event({...body,expected_credits}));assert.equal(res.statusCode,409);assert.equal(JSON.parse(res.body).displayed_credits,75);assert.equal(JSON.parse(res.body).input_seconds,5);
  }
  assert.equal(await balance(),1000);assert.equal(posts.length,0);assert.equal((await saved()).length,0);
- const res=await launchWan(event({...body,expected_credits:71}));assert.equal(res.statusCode,201);assert.equal(await balance(),992.9);
+ const res=await launchWan(event({...body,expected_credits:75}));assert.equal(res.statusCode,201);assert.equal(await balance(),992.5);
  const row=(await saved())[0];assert.equal(row.meta.source_video_duration,5);assert.equal(row.meta.billed_seconds,15);assert.deepEqual(posts[0].video_urls,[source]);
 });
 
 test('Wan audio references add no video seconds and invalid combined media is rejected unpaid',async()=>{
- assert.equal((await launchWan(event({reference_audio_urls:[source],expected_credits:47}))).statusCode,201);
- assert.equal(await balance(),995.3);assert.deepEqual(posts[0].audio_urls,[source]);assert.equal(posts[0].audio,true);
+ assert.equal((await launchWan(event({reference_audio_urls:[source],expected_credits:50}))).statusCode,201);
+ assert.equal(await balance(),995);assert.deepEqual(posts[0].audio_urls,[source]);assert.equal(posts[0].audio,true);
  const before=posts.length;
  for(const patch of [{reference_video_urls:Array(4).fill(source)},{reference_audio_urls:Array(4).fill(source)},{reference_video_urls:[source],duration:26},{reference_video_urls:['https://untrusted.test/video.mp4']}]) {
   const res=await launchWan(event(patch));assert.equal(res.statusCode,400,res.body);
  }
- assert.equal(posts.length,before);assert.equal(await balance(),995.3);
+ assert.equal(posts.length,before);assert.equal(await balance(),995);
 });
 
 test('Wan submission failures and confirmed failed tasks refund exactly once',async()=>{
@@ -288,9 +288,9 @@ test('Wan submission failures and confirmed failed tasks refund exactly once',as
 test('Wan finished video is archived and legacy KIE retries keep the original job and checker',async()=>{
  await launchWan(event());const row=(await saved())[0],task=tasks.get(row.meta.task_id);
  task.status='completed';task.output={video_urls:['https://cdn.reapi.ai/wan.mp4']};
- assert.equal(JSON.parse((await checker(polling(row))).body).status,'done');assert.match((await saved())[0].result_url,/generation-history/);assert.equal(await balance(),995.3);
+ assert.equal(JSON.parse((await checker(polling(row))).body).status,'done');assert.match((await saved())[0].result_url,/generation-history/);assert.equal(await balance(),995);
  const run=randomUUID();await db.query('insert into user_generations(id,user_id,provider,meta) values($1,$2,$3,$4)',[randomUUID(),uid,'Wan 3.0',{source:'kie',engine:'wan-3',status:'processing',run_id:run,task_id:'legacy-wan'}]);
- const reply=JSON.parse((await launchWan(event({},run))).body);assert.equal(reply.taskId,'legacy-wan');assert.equal(reply.checker,'kie-check');assert.equal(posts.length,1);assert.equal(await balance(),995.3);
+ const reply=JSON.parse((await launchWan(event({},run))).body);assert.equal(reply.taskId,'legacy-wan');assert.equal(reply.checker,'kie-check');assert.equal(posts.length,1);assert.equal(await balance(),995);
 });
 
 const finalEvent=(parent,patch={})=>({httpMethod:'POST',headers:{authorization:'Bearer customer'},body:JSON.stringify({draft_run_id:parent.meta.run_id,...patch})});
