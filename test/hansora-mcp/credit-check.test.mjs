@@ -12,7 +12,7 @@ const { resetHealthCache, unavailableFromRuns } = await import('../../lib/hansor
 const token = `x.${Buffer.from(JSON.stringify({ client_id: 'chatgpt', scope: 'email' })).toString('base64url')}.y`;
 
 // Drives the real /mcp handler; only Supabase and the generation runner are simulated.
-async function callTool(name, args, { credits, generations = [], runner = () => ({ status: 202, body: { ok: true, submitted: true } }), kieCheck = null, rest = null, files = {}, veoChosen = false, userId = 'user-1' }) {
+async function callTool(name, args, { credits, generations = [], runner = () => ({ status: 202, body: { ok: true, submitted: true } }), kieCheck = null, rest = null, files = {}, veoChosen = false, userId = 'user-1', upscale = null }) {
   const submitted = [];
   const bearer = userId === 'user-1' ? token : `x.${Buffer.from(JSON.stringify({ client_id: 'chatgpt', scope: 'email', sub: userId })).toString('base64url')}.y`;
   const originalFetch = globalThis.fetch;
@@ -28,6 +28,12 @@ async function callTool(name, args, { credits, generations = [], runner = () => 
     if (href.includes('/rest/v1/user_subscriptions')) return reply(200, []);
     if (href.includes('/rest/v1/user_generations')) return reply(200, generations);
     if (kieCheck && href.includes('/.netlify/functions/kie-check')) return reply(200, kieCheck(new URL(href)));
+    if (upscale && href.includes('/.netlify/functions/run-upscale')) {
+      const body = JSON.parse(options.body);
+      submitted.push(body);
+      const result = upscale(body);
+      return reply(result.status, result.body);
+    }
     if (href.includes('/.netlify/functions/safe-run')) {
       submitted.push(JSON.parse(options.body));
       const result = runner();
@@ -1675,4 +1681,30 @@ test('the assistant checking a run it just started gets the slim card and is tol
   assert.equal((await callTool('get_generation', { run_id: 'u-mcp-ready' }, { credits: 3, generations: [old] })).result.structuredContent.card_view, undefined);
   const site = { ...ready, meta: { ...ready.meta, run_id: 'website-run-1' } };
   assert.equal((await callTool('get_generation', { run_id: 'website-run-1' }, { credits: 3, generations: [site] })).result.structuredContent.card_view, undefined);
+});
+
+test('the card\'s "Upscale to 1080p" upscales the user\'s own video at the verified price, through create_generation', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const url = 'https://supabase.test/storage/v1/object/public/generation-history/user-1/fox.mp4';
+  const original = { id: 'g1', kind: 'video', result_url: url, provider: 'Grok', meta: { run_id: 'user-1-mcp-1', resolution: '720p' } };
+  const rest = (href) => (href.includes('result_url=eq.') ? reply(href.includes(encodeURIComponent(url)) ? [original] : []) : returningUser(href));
+  const upscale = (body) => (body.expected_credits === -1 ? { status: 409, body: { submitted: false, displayed_credits: 6, duration_seconds: 6 } } : { status: 201, body: { submitted: true, run_id: body.run_id } });
+  const args = { model_id: 'video-upscale', prompt: 'Upscale this video to 1080p', source_video_url: url, duration: 6 };
+  const { result, submitted } = await callTool('create_generation', args, { credits: 100, rest, upscale });
+  assert.equal(result.structuredContent.ok, true, JSON.stringify(result.structuredContent));
+  assert.equal(result.structuredContent.status, 'processing');
+  assert.equal(result.structuredContent.credits_used, 6);
+  assert.deepEqual(submitted.map((body) => body.expected_credits), [-1, 6]);
+  assert.equal(submitted[1].source_run_id, 'user-1-mcp-1');
+  assert.equal(submitted[1].videoResolution, '1080P');
+  // A price the card showed that differs from the verified one starts nothing.
+  const changed = await callTool('create_generation', { ...args, duration: 20 }, { credits: 100, rest, upscale });
+  assert.equal(changed.result.structuredContent.error, 'price_changed');
+  assert.equal(changed.submitted.length, 1);
+  // Someone else's or an unknown video, and a 1080p video, are refused before the runner is called.
+  const foreign = await callTool('create_generation', { ...args, source_video_url: 'https://supabase.test/storage/v1/object/public/generation-history/other/x.mp4' }, { credits: 100, rest, upscale });
+  assert.equal(foreign.result.structuredContent.error, 'upscale_source_not_found');
+  assert.equal(foreign.submitted.length, 0);
+  const hd = (href) => (href.includes('result_url=eq.') ? reply([{ ...original, meta: { ...original.meta, resolution: '1080p' } }]) : returningUser(href));
+  assert.equal((await callTool('create_generation', args, { credits: 100, rest: hd, upscale })).result.structuredContent.error, 'already_1080p');
 });
