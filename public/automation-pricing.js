@@ -38,6 +38,11 @@
   const packsGrid = document.querySelector('#pricing-packs');
   const plansGrid = document.querySelector('#pricing-plans');
   let mode = 'payg'; let payment = 'international'; let subscription = null;
+  // The soft light on the Monthly option (automation-ui.css .ui-cue) shows until the visitor opens Monthly once.
+  const MONTHLY_CUE_KEY = 'hansora.automation.monthlyCueSeen';
+  let monthlyCueSeenCache = null;
+  function monthlyCueSeen() { if (monthlyCueSeenCache === null) { try { monthlyCueSeenCache = localStorage.getItem(MONTHLY_CUE_KEY) === '1'; } catch (_) { monthlyCueSeenCache = false; } } return monthlyCueSeenCache; }
+  function markMonthlyCueSeen() { monthlyCueSeenCache = true; try { localStorage.setItem(MONTHLY_CUE_KEY, '1'); } catch (_) {} }
 
   const icon = name => ui?.icon(name) || '';
   const li = (name, html) => `<li>${icon(name)}<span>${html}</span></li>`;
@@ -146,7 +151,7 @@
     const ruButton = document.querySelector('button[data-payment="ru"]');
     ruButton.disabled = mode === 'monthly'; ruButton.title = mode === 'monthly' ? 'Monthly plans are paid with an international card' : '';
     document.querySelector('#pricing-shared').textContent = payment === 'ru' ? 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in Russian rubles.' : 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in USD.';
-    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); button.classList.toggle('ui-cue', button.dataset.mode === 'monthly' && !on && !monthlyCueSeen()); });
     document.querySelectorAll('button[data-payment]').forEach(button => { const on = button.dataset.payment === payment; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
     renderPacks(); renderPlans(); renderCurrent();
   }
@@ -160,7 +165,7 @@
   document.querySelector('.ui-pricing-switches').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode],button[data-payment]'); if (!button) return;
     if (button.disabled) return;
-    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') payment = 'international'; } else payment = button.dataset.payment;
+    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') { payment = 'international'; markMonthlyCueSeen(); } } else payment = button.dataset.payment;
     try { localStorage.setItem('hansora.automation.pricing.v1', JSON.stringify({ mode, payment })); } catch (_) {}
     render();
   });
