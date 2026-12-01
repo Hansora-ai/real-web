@@ -6,7 +6,9 @@
   else root.WanPricing = api;
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  const rates = Object.freeze({ '480p': .6, '720p': 1, '1080p': 2 });
+  // Stored credits per billed second (shown ×10: 4.7 / 9.1 / 20 per second). 480p and 720p are priced at a 35%
+  // margin over reAPI's $0.030 / $0.059 per second (1 Dec 2026); 1080p stays 2 (MAGI-2 is the low-price 1080p).
+  const rates = Object.freeze({ '480p': .47, '720p': .91, '1080p': 2 });
   function quote({ resolution = '1080p', duration = 5, inputSeconds = 0 } = {}) {
     const quality = String(resolution).toLowerCase(), seconds = Number(duration), source = Number(inputSeconds);
     if (!Object.hasOwn(rates, quality)) throw Error('Choose 480p, 720p or 1080p.');

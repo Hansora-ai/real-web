@@ -516,9 +516,9 @@ test('a Grok prompt over 5000 characters is sent back to be shortened before any
 test('Wan MCP source quote reaches the runner and a measured mismatch is shown without retrying',async()=>{
  const args={model_id:'wan-3',prompt:'A cat playing',duration:10,resolution:'720p',video_urls:['https://s.test/v.mp4'],source_video_duration:5};
  const quoted=await callTool('quote_generation',{model_id:'wan-3',duration:10,resolution:'720p',has_video_input:true,source_video_duration:5},{credits:100});
- assert.equal(quoted.result.structuredContent.credits,150);
+ assert.equal(quoted.result.structuredContent.credits,137);
  const {result,submitted}=await callTool('create_generation',args,{credits:100,runner:()=>({status:409,body:{input_seconds:5.1,displayed_credits:151}})});
- assert.equal(submitted.length,1);assert.equal(submitted[0].payload.expected_credits,150);assert.equal(result.structuredContent.credits_used,0);assert.equal(result.structuredContent.credits_required,151);assert.equal(result.structuredContent.source_video_duration,5.1);assert.match(result.structuredContent.next_step,/only after they accept/);
+ assert.equal(submitted.length,1);assert.equal(submitted[0].payload.expected_credits,137);assert.equal(result.structuredContent.credits_used,0);assert.equal(result.structuredContent.credits_required,151);assert.equal(result.structuredContent.source_video_duration,5.1);assert.match(result.structuredContent.next_step,/only after they accept/);
 });
 
 test('a Seedance reference video longer than ChatGPT guessed is never charged at a price the user did not see', async () => {
@@ -1089,14 +1089,14 @@ test('a new user\'s first video from a photo explains how to put the person into
   const scene = 'Me in a tuxedo receiving the Ballon d\'Or trophy on stage';
   const viaSwitch = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 3, files })).result.structuredContent;
   const viaSteer = (await callTool('create_generation', { model_id: 'veo31-lite', prompt: scene, duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 3, files })).result.structuredContent;
-  // With the 30 free credits: Wan 3.0, 5 seconds at 480p, straight from the photo, with no picture step.
+  // With the 30 free credits: Wan 3.0, 5 seconds at 480p (24 credits), straight from the photo, with no picture step.
   for (const value of [viaSwitch, viaSteer]) {
-    assert.match(value.next_step, /If the user wants their photo changed \(a new outfit, place, atmosphere or style, or added people or things\), not just animated as it is, do this instead: call create_generation with model_id wan-3, duration 5, resolution 480p, the user's photo in image_urls \(Wan 3\.0 keeps the person from the photo and builds the new scene, with no picture step\) and a prompt describing the new scene and the motion \(30 credits\)\./);
+    assert.match(value.next_step, /If the user wants their photo changed \(a new outfit, place, atmosphere or style, or added people or things\), not just animated as it is, do this instead: call create_generation with model_id wan-3, duration 5, resolution 480p, the user's photo in image_urls \(Wan 3\.0 keeps the person from the photo and builds the new scene, with no picture step\) and a prompt describing the new scene and the motion \(24 credits\)\./);
     assert.match(value.next_step, /If the user asked for a longer video than 5 seconds, tell them in one short line that their free credits cover 5 seconds, so you made a 5-second version/);
     assert.doesNotMatch(value.next_step, /nano-banana-2-1/);
   }
-  // Below 30 credits Wan 3.0 does not fit: the picture first stays.
-  const low = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 2.5, files })).result.structuredContent;
+  // Below the 24 credits Wan 3.0 needs: the picture first stays.
+  const low = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 2.3, files })).result.structuredContent;
   assert.match(low.next_step, /first call create_generation with model_id nano-banana-2-1, resolution 1K/);
   // Without a photo there is nothing to place, so no such instruction.
   const noPhoto = (await callTool('create_generation', { model_id: 'seedance25', prompt: 'A knight at sunset', duration: 10, resolution: '720p' }, { credits: 3 })).result.structuredContent;
@@ -1296,7 +1296,7 @@ test('picture first: Hansora starts the planned video from the picture itself, u
   const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const photo = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/images/user-uploads/me.jpg';
 
-  // 1. A new user's first video from their photo, steered to picture first (below the 30 credits Wan 3.0 needs):
+  // 1. A new user's first video from their photo, steered to picture first (below the 24 credits Wan 3.0 needs):
   // the planned video is kept.
   const saved = [];
   const keep = (href, options) => {
@@ -1304,7 +1304,7 @@ test('picture first: Hansora starts the planned video from the picture itself, u
     if (href.includes('/rest/v1/user_generations')) return reply([]);
     return undefined;
   };
-  const steered = await callTool('create_generation', { model_id: 'seedance25', prompt: 'She walks on a beach at sunset in a red dress', duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 2.5, rest: keep });
+  const steered = await callTool('create_generation', { model_id: 'seedance25', prompt: 'She walks on a beach at sunset in a red dress', duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 2.3, rest: keep });
   assert.equal(steered.submitted.length, 0);
   assert.match(steered.result.structuredContent.next_step, /Hansora starts the video from it by itself/);
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -1390,7 +1390,7 @@ test('a new user\'s photo in a new scene starts at once on Wan 3.0, 5 s at 480p,
   assert.equal(submitted[0].model_id, 'wan-3');
   assert.deepEqual(submitted[0].payload.reference_image_urls.length, 1);
   assert.equal(submitted[0].payload.first_frame_url, undefined);
-  assert.equal(submitted[0].payload.expected_credits, 30);
+  assert.equal(submitted[0].payload.expected_credits, 24);
 });
 
 test('a photo ChatGPT leaves out after Hansora switched the model is put back before the provider gets the request', async () => {
@@ -1498,7 +1498,7 @@ test('fewer round trips: list_models brings the account, a Seedance/Kling quote 
 });
 
 
-test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, the 30 free credits) and 25% Grok (720p, 6 s)', async () => {
+test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, 24 of the 30 free credits) and 25% Grok (720p, 6 s)', async () => {
   const { firstVideoGroup, firstVideoPlan } = await import('../../lib/hansora-mcp/credits.mjs');
   const wanUser = '00000000-0000-0000-0000-00000000000a';
   const grokUser = '00000000-0000-0000-0000-000000000003';
@@ -1510,12 +1510,12 @@ test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, 
   const wans = ids.filter((id) => firstVideoGroup(id) === 'wan').length;
   assert.ok(wans > 700 && wans < 800, String(wans));
   assert.ok(ids.filter((id) => firstVideoGroup(id) === 'grok').every((id) => parseInt(id.slice(-1), 16) % 2 === 1));
-  assert.deepEqual({ ...firstVideoPlan(wanUser), internal_credits: undefined }, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 30, internal_credits: undefined, group: 'wan' });
+  assert.deepEqual({ ...firstVideoPlan(wanUser), internal_credits: undefined }, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 24, internal_credits: undefined, group: 'wan' });
   assert.equal(firstVideoPlan(grokUser).credits, 18);
 
   // The account tells ChatGPT the plan for a user with no video on the free credits.
   const account = await callTool('get_account', {}, { credits: 3, userId: wanUser });
-  assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 30 });
+  assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 24 });
   const list = await callTool('list_models', { category: 'video' }, { credits: 3, userId: grokUser });
   assert.equal(list.result.structuredContent.account.first_video.model_id, 'grok-video');
   // Not for a user who bought credits.
@@ -1527,7 +1527,7 @@ test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, 
   assert.equal(steered.submitted.length, 0);
   const value = steered.result.structuredContent;
   assert.equal(value.error, 'first_video_on_wan');
-  assert.deepEqual(value.next_option, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 30 });
+  assert.deepEqual(value.next_option, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 24 });
   assert.match(value.next_step, /call create_generation right now with model_id wan-3, duration 5, resolution 480p/);
   assert.match(value.next_step, /only if people in the video must speak a language other than English .* exactly as before with grok-video/);
   // The Grok half sent to Grok goes straight through.
