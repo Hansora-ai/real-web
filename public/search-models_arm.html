@@ -4290,7 +4290,7 @@
   <script src="/gemini-omni-12-pricing.js?v=20261110"></script>
   <script src="/seedance-pricing.js?v=20261025-prices"></script>
   <script src="/video-upscale-ui.js?v=20261130"></script>
-  <script src="/wan-pricing.js?v=20261021"></script>
+  <script src="/wan-pricing.js?v=20261201"></script>
 <style>
 button[aria-busy="true"] { opacity:1!important;cursor:wait; }
 svg.download-progress-spinner { display:inline-block!important;width:18px!important;height:18px!important;min-width:18px;flex:none;vertical-align:middle;animation:download-progress-rotate .7s linear infinite!important; }
@@ -7765,8 +7765,8 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         resolutionOptions: ['480p', '720p', '1080p'],
         defaultResolution: '1080p',
         durations: Array.from({ length: 29 }, (_, index) => index + 2),
-        costLabel: '480p 6⚡/վ · 720p 10⚡/վ · 1080p 20⚡/վ',
-        minCredits: 1.2
+        costLabel: '480p 4.7⚡/վ · 720p 9.1⚡/վ · 1080p 20⚡/վ',
+        minCredits: 1
       },
       {
         id: 'wan27-video',
