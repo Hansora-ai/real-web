@@ -158,3 +158,14 @@ test("YooMoney: its own paid and received rubles at the day's rate, the real fee
   close(paymentUsd(row, { rubRates: { "2026-10-24": 0.0125 } }).net, 727.5 * 0.0125, "the period's rate");
   assert.equal(paymentUsd(row, {}).known, false, "no rate at all: reported, not guessed");
 });
+
+test("Grok (model name 'grok-imagine') is costed as Grok, never as MAGI-2", () => {
+  for (const model of ["grok-imagine/image-to-video", "grok-imagine-video-1-5", "grok-imagine/text-to-video"]) {
+    const c = runCost({ kind: "video", provider: "Grok", model, status: "done", resolution: "720p", duration: 6, charged_cost: 1.4 });
+    assert.equal(c.model, "Grok Video", model);
+    assert.ok(c.usd < 0.2, model + " costed " + c.usd);
+  }
+  for (const model of ["magi-2-text-to-video", "magi-2-reference-to-video"]) {
+    assert.equal(runCost({ kind: "video", provider: "MAGI-2", model, status: "done", resolution: "1080p", duration: 5 }).model, "MAGI-2");
+  }
+});
