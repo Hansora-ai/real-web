@@ -115,3 +115,13 @@ test('card retains inline playback for archived audio and existing image results
     assert.equal(card.nodes.get('audioVersions').classList.contains('hidden'), true);
   }
 });
+
+test('after "Upscale to 1080p" the card keeps following the upscale, not the original result the host re-sends', async () => {
+  const { generationAppResource } = await import('../../lib/hansora-mcp/generation-app.mjs');
+  const html = generationAppResource().contents[0].text;
+  assert.match(html, /let followedRun = '';/);
+  assert.match(html, /function isOldEcho\(value\)/);
+  assert.match(html, /if \(isOldEcho\(value\)\) return;/);
+  assert.match(html, /followedRun = generationId\(value\);\n\s*render\(value\);/);
+  assert.match(html, /followed: followedRun/);
+});
