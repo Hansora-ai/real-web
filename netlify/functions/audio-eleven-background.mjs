@@ -54,6 +54,20 @@ export default async (req) => {
       const audio = await postElevenJsonAudio(audioPath, elevenPayload);
       resultUrl = await storeGeneratedAudio({ uid, run_id, kind, bytes:audio.bytes, contentType:audio.contentType, fileName:"dialogue.mp3" });
       request = elevenPayload;
+    } else if (kind === "sfx") {
+      const text = String(body.text || "").trim();
+      if (!text) throw new Error("empty_prompt");
+      const duration = Number(body.duration_seconds);
+      const elevenPayload = {
+        text,
+        model_id: body.model_id === "eleven_text_to_sound_v2" ? "eleven_text_to_sound_v2" : "eleven_text_to_sound_v3",
+        loop: body.loop === true,
+        prompt_influence: clampNumber(body.prompt_influence, 0, 1, 0.3),
+        ...(Number.isFinite(duration) && duration > 0 ? { duration_seconds: clampNumber(duration, 0.5, 30, 5) } : {})
+      };
+      const audio = await postElevenJsonAudio("/v1/sound-generation?output_format=mp3_44100_128", elevenPayload);
+      resultUrl = await storeGeneratedAudio({ uid, run_id, kind, bytes:audio.bytes, contentType:audio.contentType, fileName:"sound-effect.mp3" });
+      request = elevenPayload;
     } else if (kind === "isolation") {
       const source = await readInputAudio(body, normalizeUrl(body.audio_url || body.audioUrl || ""));
       if (!source.bytes.length) throw new Error("missing_audio_file");
@@ -105,7 +119,7 @@ export default async (req) => {
 };
 
 function normalizeKind(k){ const s=String(k||"").toLowerCase().replace(/_/g,"-"); return s === "voice-changer" ? "voice-change" : s; }
-function providerTitle(kind){ return kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
+function providerTitle(kind){ return kind === "sfx" ? "Sound Effects" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
 const VOICE_SERVICE_BUSY = "The voice service is temporarily unavailable. Nothing was charged. Please try again later.";
 function messageOf(error){ return error && error.message ? error.message : String(error); }
 function sb(){ return { apikey:SERVICE_KEY, Authorization:`Bearer ${SERVICE_KEY}` }; }

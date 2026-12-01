@@ -1708,3 +1708,24 @@ test('the card\'s "Upscale to 1080p" upscales the user\'s own video at the verif
   const hd = (href) => (href.includes('result_url=eq.') ? reply([{ ...original, meta: { ...original.meta, resolution: '1080p' } }]) : returningUser(href));
   assert.equal((await callTool('create_generation', args, { credits: 100, rest: hd, upscale })).result.structuredContent.error, 'already_1080p');
 });
+
+test('Sound Effects through create_generation: sent to run-audio as kind sfx at its price, no schema change', async () => {
+  const { result, submitted } = await callTool('create_generation', { model_id: 'sound-effects', prompt: 'Soft rain on a window, seamless loop', duration: 20 }, {
+    credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true, run_id: 'x' } })
+  });
+  assert.equal(result.structuredContent.ok, true, JSON.stringify(result.structuredContent));
+  assert.equal(result.structuredContent.media_type, 'audio');
+  assert.equal(result.structuredContent.credits_used, 10);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].target_endpoint, '/.netlify/functions/run-audio');
+  assert.equal(submitted[0].payload.kind, 'sfx');
+  assert.equal(submitted[0].payload.text, 'Soft rain on a window, seamless loop');
+  assert.equal(submitted[0].payload.duration_seconds, 20);
+  assert.equal(submitted[0].payload.loop, true);
+  const auto = await callTool('create_generation', { model_id: 'sfx', prompt: 'A door slams' }, { credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true } }) });
+  assert.equal(auto.result.structuredContent.credits_used, 5);
+  assert.equal(auto.submitted[0].payload.duration_seconds, undefined);
+  assert.equal(auto.submitted[0].payload.loop, false);
+  const listed = (await callTool('list_models', { category: 'audio' }, { credits: 100 })).result.structuredContent.models.map((m) => m.id);
+  assert.ok(listed.includes('sound-effects'));
+});

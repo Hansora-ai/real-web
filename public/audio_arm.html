@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%235b5ce2'/%3E%3Ctext x='50' y='60' font-size='54' text-anchor='middle' fill='white' font-family='Arial'%3EH%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/sfx-pricing.js?v=20261201"></script>
   <link href="/header.css" rel="stylesheet" />
   <script defer src="/header.js"></script>
   <style>
@@ -114,6 +115,38 @@
     .audio-actions .get-btn:hover{background:var(--brand-2)}
     .file-name-safe{display:block; max-width:10ch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
     .file-meta-safe{display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    /* Sound Effects */
+    .sfx-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;border:1px solid rgba(129,140,248,.28);background:radial-gradient(420px 160px at 0% 0%,rgba(99,102,241,.30),transparent 70%),radial-gradient(380px 160px at 100% 100%,rgba(52,211,153,.22),transparent 70%),linear-gradient(135deg,#12131c,#101a17)}
+    .sfx-hero::after{content:"";position:absolute;inset:-40% -10% auto auto;width:220px;height:220px;border-radius:999px;background:radial-gradient(circle,rgba(168,85,247,.25),transparent 65%);filter:blur(6px);animation:sfxFloat 7s ease-in-out infinite}
+    @keyframes sfxFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(-22px,16px)}}
+    .sfx-orb{position:relative;z-index:1;flex:0 0 auto;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:4px;background:linear-gradient(145deg,#6366f1,#a855f7 55%,#34d399);box-shadow:0 12px 34px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.25)}
+    .sfx-orb span{display:block;width:5px;border-radius:999px;background:#fff;opacity:.95;animation:sfxWave 1.1s ease-in-out infinite}
+    .sfx-orb span:nth-child(1){height:14px;animation-delay:-.9s}.sfx-orb span:nth-child(2){height:26px;animation-delay:-.6s}.sfx-orb span:nth-child(3){height:34px;animation-delay:-.3s}.sfx-orb span:nth-child(4){height:22px;animation-delay:-.75s}.sfx-orb span:nth-child(5){height:12px;animation-delay:-.45s}
+    @keyframes sfxWave{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+    .sfx-kicker{position:relative;z-index:1;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;background:linear-gradient(90deg,#a5b4fc,#6ee7b7);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .sfx-lead{position:relative;z-index:1;margin-top:4px;font-size:16px;font-weight:800;color:#fff;line-height:1.35}
+    .sfx-prompt{position:relative}
+    .sfx-textarea{min-height:132px;resize:vertical;font-size:15px;line-height:1.55;padding:16px 16px 30px;border-radius:16px;background:linear-gradient(180deg,#0e0f13,#0c1110)}
+    .sfx-textarea:focus{border-color:#818cf8;box-shadow:0 0 0 4px rgba(99,102,241,.14)}
+    .sfx-count{position:absolute;right:14px;bottom:10px;font-size:11px;color:var(--muted);pointer-events:none}
+    .sfx-ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+    .sfx-idea{display:flex;align-items:center;gap:9px;min-height:44px;padding:9px 12px;border-radius:14px;border:1px solid var(--border);background:linear-gradient(145deg,var(--surface-2),rgba(18,24,30,.96));color:rgba(241,242,244,.86);font-size:13px;font-weight:650;text-align:left;cursor:pointer;transition:transform .15s ease,border-color .15s ease,background .15s ease}
+    .sfx-idea:hover{transform:translateY(-1px);border-color:rgba(129,140,248,.45);background:linear-gradient(145deg,rgba(99,102,241,.16),rgba(52,211,153,.08))}
+    .sfx-idea.picked{border-color:rgba(129,140,248,.7);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+    .sfx-idea .sfx-emoji{font-size:18px;line-height:1}
+    .sfx-pill{display:inline-flex;align-items:center;min-width:46px;justify-content:center;padding:4px 10px;border-radius:999px;background:rgba(99,102,241,.16);border:1px solid rgba(129,140,248,.35);color:#e0e7ff;font-size:12px;font-weight:800}
+    .sfx-seg{display:inline-flex;padding:3px;border-radius:999px;background:#0e0f13;border:1px solid var(--border)}
+    .sfx-seg .chip{border:0;background:transparent}.sfx-seg .chip.chip-active{background:var(--brand);color:#fff}
+    .sfx-range{width:100%;accent-color:#818cf8}.sfx-range:disabled{opacity:.35}
+    .sfx-scale{display:flex;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--muted)}
+    .sfx-toggle{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+    .sfx-toggle input{position:absolute;opacity:0;pointer-events:none}
+    .sfx-switch{flex:0 0 auto;position:relative;width:42px;height:24px;border-radius:999px;background:#2a2d36;border:1px solid var(--border);transition:.2s ease}
+    .sfx-switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:.2s ease}
+    .sfx-toggle input:checked + .sfx-switch{background:linear-gradient(135deg,#6366f1,#34d399);border-color:transparent}
+    .sfx-toggle input:checked + .sfx-switch::after{transform:translateX(18px)}
+    .sfx-toggle b{display:block;font-size:14px;color:#fff}.sfx-toggle small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+    .model-new{position:absolute;top:12px;right:12px;z-index:2;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.06em;color:#052e1f;background:linear-gradient(90deg,#6ee7b7,#a5b4fc)}
     @media (min-width:901px){
       .voice-label,.voice-option-name{white-space:normal; overflow:visible; text-overflow:clip; line-height:1.25}
       .voice-picker-button{align-items:flex-start}
@@ -228,6 +261,38 @@
               </div>
             </section>
 
+            <section id="sfxPanel" class="hidden space-y-4">
+              <div class="sfx-hero">
+                <div class="sfx-orb" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+                <div><p class="sfx-kicker">Ձայնային էֆեկտներ · ElevenLabs v3</p><p class="sfx-lead">Նկարագրեք ձայնը՝ ստացեք ստուդիական որակի աուդիո վայրկյանների ընթացքում։</p></div>
+              </div>
+              <div class="sfx-prompt">
+                <textarea id="sfxPrompt" class="field sfx-textarea" maxlength="1000" placeholder="Նկարագրեք ձայնը… օրինակ՝ Հորդառատ անձրև թիթեղե տանիքին և հեռավոր որոտ"></textarea>
+                <div class="sfx-count"><span id="sfxCount">0</span>/1000</div>
+              </div>
+              <div>
+                <p class="small-label mb-2">Գաղափար է պետք՞</p>
+                <div id="sfxIdeas" class="sfx-ideas"></div>
+              </div>
+              <div class="grid compact-stack grid-cols-2 gap-3">
+                <div class="panel rounded-2xl p-4">
+                  <div class="flex items-center justify-between gap-2 mb-3"><span class="small-label">Տևողություն</span><span id="sfxDurationValue" class="sfx-pill">Ավտո</span></div>
+                  <div class="sfx-seg"><button type="button" data-sfx-auto="true" class="chip chip-active">Ավտո</button><button type="button" data-sfx-auto="false" class="chip">Ընտրել</button></div>
+                  <input id="sfxDuration" type="range" min="1" max="30" step="1" value="5" class="sfx-range mt-4" disabled />
+                  <div class="sfx-scale"><span>1s</span><span>10s</span><span>30s</span></div>
+                </div>
+                <div class="panel rounded-2xl p-4">
+                  <label class="sfx-toggle"><input id="sfxLoop" type="checkbox" /><span class="sfx-switch" aria-hidden="true"></span><span><b>Անխափան կրկնություն</b><small>Սահուն կրկնվում է՝ իդեալական ֆոնի համար</small></span></label>
+                  <div class="mt-4">
+                    <div class="flex justify-between gap-2 mb-2"><span class="small-label">Նկարագրությանը հետևելը</span><span id="sfxInfluenceValue" class="text-xs text-slate-300">30%</span></div>
+                    <input id="sfxInfluence" type="range" min="0" max="100" step="5" value="30" class="sfx-range" />
+                    <div class="sfx-scale"><span>Ավելի ստեղծագործ</span><span>Ճշգրիտ</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mode-note">5⚡՝ ավտո կամ մինչև 10 վայրկյան · 10⚡՝ մինչև 30 վայրկյան։ Նկարագրեք միայն ձայնը՝ առանց խոսքի և երաժշտության։</div>
+            </section>
+
             <section id="musicPanel" class="hidden space-y-4">
               <div class="grid compact-stack grid-cols-3 gap-3">
                 <div class="panel rounded-2xl p-4 hidden">
@@ -326,6 +391,7 @@
 
     const MODELS = [
       { id:'voice', title:'Text to Dialogue', subtitle:'Խոսք և երկխոսություն', icon:'🗣️', badge:'ElevenLabs', baseCostLabel:'10+⚡', description:'Գրեք մեկ խոսք կամ ավելացրեք մի քանիսը՝ տարբեր կերպարների ձայներով երկխոսություն ստեղծելու համար։' },
+      { id:'sfx', title:'Sound Effects', subtitle:"Ցանկացած ձայն՝ նկարագրությամբ", icon:'💥', badge:'ElevenLabs v3', baseCostLabel:'5⚡', isNew:true, description:"Նկարագրեք ցանկացած ձայն՝ անձրև, քայլեր, սուլոց կամ պայթյուն, և ստացեք ստուդիական որակի աուդիո վայրկյանների ընթացքում։" },
       { id:'music', title:'Suno Music', subtitle:'Երգեր, բառեր և գործիքային երաժշտություն', icon:'🎵', badge:'Suno', baseCostLabel:'15⚡', description:'Ստեղծեք երաժշտություն՝ կարգավորելով բառերը, վերնագիրը, ոճը, վոկալի սեռը և գործիքային ռեժիմը։' },
       { id:'isolation', title:'Voice Isolation', subtitle:'Աղմկոտ աուդիոյի մաքրում', icon:'🎙️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Վերբեռնեք աուդիոֆայլ և առանձնացրեք ձայնը ֆոնային աղմուկից։' },
       { id:'voice-change', title:'Voice Changer', subtitle:'Վերբեռնված խոսքի ձայնափոխում', icon:'🎚️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Վերբեռնեք խոսքի ձայնագրություն, ընտրեք նպատակային ձայն և պահպանեք սկզբնական կատարումը նոր ձայնով։' }
@@ -505,7 +571,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `model-card w-full p-4 text-left min-h-[118px] ${m.id === currentModelId ? 'active' : ''}`;
-        btn.innerHTML = `<div class="relative z-10 flex items-start justify-between gap-3"><div><div class="text-3xl mb-3">${m.icon}</div><p class="text-lg font-black text-white">${m.title}</p><p class="text-xs text-slate-400 mt-1">${m.subtitle}</p></div></div>`;
+        btn.innerHTML = (m.isNew ? `<span class="model-new">NEW</span>` : '') + `<div class="relative z-10 flex items-start justify-between gap-3"><div><div class="text-3xl mb-3">${m.icon}</div><p class="text-lg font-black text-white">${m.title}</p><p class="text-xs text-slate-400 mt-1">${m.subtitle}</p></div></div>`;
         btn.addEventListener('click',()=>{ currentModelId = m.id; renderModels(); syncPanels(); });
         list.appendChild(btn);
       });
@@ -750,6 +816,7 @@
     }
     function estimatedCostFor(kind){
       if (kind === 'music') return 1.5;
+      if (kind === 'sfx') return window.SfxPricing.quote({ duration: sfxAuto ? null : Number($('sfxDuration').value) }).internalCredits;
       if (kind === 'isolation' || kind === 'voice-change') return isolationCost();
       return voiceCost();
     }
@@ -758,6 +825,7 @@
       return model.baseCostLabel;
     }
     function actionLabel(kind){
+      if (kind === 'sfx') return "Ստեղծել ձայն";
       if (kind === 'isolation') return 'Մաքրել աուդիոն';
       if (kind === 'voice-change') return 'Փոխել ձայնը';
       if (kind === 'music') return 'Ստեղծել երաժշտություն';
@@ -789,7 +857,7 @@
     function syncPanels(){
       const m = activeModel();
       $('activeSubtitle').textContent = m.title;
-      $('activeTitle').textContent = m.id === 'voice' ? 'Բնական երկխոսության ստեղծում' : m.id === 'isolation' ? 'Voice Isolation' : m.id === 'voice-change' ? 'Voice Changer' : 'Suno Music';
+      $('activeTitle').textContent = m.id === 'sfx' ? "Ձայնային էֆեկտների գեներատոր" : m.id === 'voice' ? 'Բնական երկխոսության ստեղծում' : m.id === 'isolation' ? 'Voice Isolation' : m.id === 'voice-change' ? 'Voice Changer' : 'Suno Music';
       $('activeDescription').textContent = m.description;
       $('modelBadge').textContent = m.badge;
       updateCostUI();
@@ -798,6 +866,7 @@
       $('isolationPanel').classList.toggle('hidden', !(m.id === 'isolation' || m.id === 'voice-change'));
       $('voiceChangerOptions').classList.toggle('hidden', m.id !== 'voice-change');
       $('musicPanel').classList.toggle('hidden', m.id !== 'music');
+      $('sfxPanel').classList.toggle('hidden', m.id !== 'sfx');
       if (m.id === 'isolation') {
         $('dropTitle').textContent = selectedAudioFile ? 'Ֆայլը պատրաստ է' : 'Վերբեռնել աուդիո';
         $('dropMeta').textContent = selectedAudioFile ? 'Սեղմեք՝ ֆայլը փոխարինելու համար, կամ ներքևում ընտրեք «Հեռացնել»։' : 'Ձայնը կմաքրվի աղմուկից և ֆոնային ձայներից։';
@@ -1032,6 +1101,14 @@
           } else {
             body.prompt = `Voice isolation: ${body.fileName}`;
           }
+        } else if (model.id === 'sfx') {
+          const text = $('sfxPrompt').value.replace(/\s+/g, ' ').trim();
+          if (!text) throw new Error("Նախ նկարագրեք ցանկալի ձայնը։");
+          body.text = text;
+          body.prompt = text;
+          body.duration_seconds = sfxAuto ? null : Number($('sfxDuration').value);
+          body.loop = $('sfxLoop').checked;
+          body.prompt_influence = Number($('sfxInfluence').value) / 100;
         } else if (model.id === 'music') {
           Object.assign(body, buildMusicPayload());
           body.prompt = body.prompt || body.title || 'Instrumental music';
@@ -1229,8 +1306,48 @@
     }
 
 
+    // Sound Effects: idea chips, auto/custom length, loop and prompt strength.
+    let sfxAuto = true;
+    const SFX_IDEAS = [["🌧️", "Անձրև պատուհանին", "Gentle rain tapping on a window, soft distant thunder"], ["👣", "Քայլեր խճի վրա", "Slow footsteps walking on crunchy gravel"], ["🚪", "Ճռռացող դուռ", "Old wooden door creaking open slowly in a quiet house"], ["💥", "Կինեմատոգրաֆիկ հարված", "Deep cinematic boom with a long rumbling tail, movie trailer impact"], ["✨", "Կախարդական փայլ", "Bright magical sparkle shimmer with soft chimes"], ["🌊", "Ծովի ալիքներ", "Calm ocean waves rolling onto a sandy beach"], ["🔥", "Խարույկ", "Crackling campfire with popping embers at night"], ["🐈", "Կատվի մռմռոց", "Close-up of a cat purring contentedly"], ["🚗", "Անցնող մեքենա", "A sports car speeding past from left to right"], ["🖱️", "Կոճակի սեղմում", "Short clean soft pop for a button click in a modern app"], ["🌲", "Անտառի ձայներ", "Peaceful forest ambience with birds and a light breeze"], ["⚔️", "Սրի հարված", "Metal sword swing whoosh and a sharp slash"]];
+    const SFX_AUTO_LABEL = "Ավտո";
+    function syncSfxControls(){
+      const slider = $('sfxDuration');
+      slider.disabled = sfxAuto;
+      $('sfxDurationValue').textContent = sfxAuto ? SFX_AUTO_LABEL : `${slider.value}s`;
+      document.querySelectorAll('[data-sfx-auto]').forEach((b)=>b.classList.toggle('chip-active', (b.dataset.sfxAuto === 'true') === sfxAuto));
+      $('sfxInfluenceValue').textContent = `${$('sfxInfluence').value}%`;
+      $('sfxCount').textContent = String($('sfxPrompt').value.length);
+      if (currentModelId === 'sfx') { updateCostUI(); renderModels(); }
+    }
+    function wireSfx(){
+      const host = $('sfxIdeas');
+      SFX_IDEAS.forEach(([emoji, label, prompt])=>{
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sfx-idea';
+        b.innerHTML = `<span class="sfx-emoji">${emoji}</span><span>${escapeHtml(label)}</span>`;
+        b.addEventListener('click', ()=>{
+          $('sfxPrompt').value = prompt;
+          host.querySelectorAll('.sfx-idea').forEach((x)=>x.classList.toggle('picked', x === b));
+          syncSfxControls(); $('sfxPrompt').focus();
+        });
+        host.appendChild(b);
+      });
+      document.querySelectorAll('[data-sfx-auto]').forEach((b)=>b.addEventListener('click', ()=>{ sfxAuto = b.dataset.sfxAuto === 'true'; syncSfxControls(); }));
+      ['sfxDuration','sfxInfluence'].forEach((id)=>$(id).addEventListener('input', syncSfxControls));
+      $('sfxPrompt').addEventListener('input', ()=>{ $('sfxCount').textContent = String($('sfxPrompt').value.length); host.querySelectorAll('.sfx-idea').forEach((x)=>x.classList.remove('picked')); });
+      syncSfxControls();
+    }
+    // ?tool= from the header menu opens that tool.
+    function toolFromUrl(){
+      try {
+        const tool = String(new URLSearchParams(window.location.search).get('tool') || '').toLowerCase();
+        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice-change', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
+        if (map[tool]) currentModelId = map[tool];
+      } catch(_) {}
+    }
+
     async function init(){
-      renderModels(); wireChips(); wireUpload(); wireLanguagePicker(); addDialogueLine('', 0); syncPanels(); updateCostUI();
+      toolFromUrl(); wireSfx(); renderModels(); wireChips(); wireUpload(); wireLanguagePicker(); addDialogueLine('', 0); syncPanels(); updateCostUI();
       $('audioForm').addEventListener('submit', submitTask);
       $('refreshResultsBtn').addEventListener('click', async()=>{ await checkPendingAudioRows(); await loadRecentHistory(); startPolling(); });
       $('refreshCreditsBtn').addEventListener('click', refreshCredits);
