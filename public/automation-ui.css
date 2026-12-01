@@ -1035,3 +1035,16 @@ html[lang="hy"] .ui-row-title,html[lang="ru"] .ui-row-title{overflow-wrap:anywhe
 }
 /* Segmented choices with long Russian/Armenian labels wrap inside their half instead of widening the card. */
 .ui-segmented label{min-width:0}.ui-segmented span{white-space:normal;height:auto;min-height:32px;text-align:center;line-height:1.2;padding:4px 6px}
+/* Pricing: a quiet "look here" cue on the Monthly option while pay as you go is shown. A thin light travels around the
+   button's edge with a soft breathing halo; it stays inside the switch, never blinks, and is removed for good once the
+   visitor opens Monthly. Reduced motion: a still accent edge instead. */
+@property --ui-cue-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+.ui-pricing-switches button.ui-cue{position:relative;isolation:isolate;color:var(--text)}
+.ui-pricing-switches button.ui-cue::before,.ui-pricing-switches button.ui-cue::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.ui-pricing-switches button.ui-cue::before{padding:1.5px;background:conic-gradient(from var(--ui-cue-angle),transparent 0deg,transparent 210deg,color-mix(in srgb,var(--green) 55%,transparent) 270deg,var(--green) 318deg,color-mix(in srgb,var(--accent-2) 85%,transparent) 340deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:ui-cue-orbit 3.6s linear infinite}
+.ui-pricing-switches button.ui-cue::after{z-index:-1;background:radial-gradient(120% 140% at 50% 50%,var(--green-soft),transparent 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 22%,transparent),0 0 10px color-mix(in srgb,var(--green) 18%,transparent);opacity:.35;animation:ui-cue-breathe 3.6s ease-in-out infinite}
+.ui-pricing-switches button.ui-cue em{box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 28%,transparent)}
+.ui-pricing-switches button.ui-cue:hover::after{opacity:1}
+@keyframes ui-cue-orbit{to{--ui-cue-angle:360deg}}
+@keyframes ui-cue-breathe{0%,100%{opacity:.3}50%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){.ui-pricing-switches button.ui-cue::before{animation:none;background:color-mix(in srgb,var(--green) 45%,transparent)}.ui-pricing-switches button.ui-cue::after{animation:none;opacity:.6}}
