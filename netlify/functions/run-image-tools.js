@@ -12,6 +12,8 @@ const AUTH_USER_URL = SUPABASE_URL ? `${SUPABASE_URL}/auth/v1/user` : "";
 const SITE_BASE = (process.env.SITE_BASE || "https://webhansora.netlify.app").replace(/\/+$/, "");
 const CALLBACK_BASE = `${SITE_BASE}/.netlify/functions/image-tools-check`;
 const FIXED_COST = 1.5;
+const ANGLES_MODEL = "gpt-image-2.6-sunburst";
+const ANGLES_SIZE = "2048x1152"; // 16:9, both edges divisible by 16, inside reAPI's pixel limits
 
 const ANGLES_PROMPT = `Create a professional photorealistic character reference sheet (character turnaround sheet) of the SAME person from the uploaded reference photo(s). If multiple reference images are provided, carefully analyze ALL of them together to build a complete and accurate understanding of the person's appearance, face, hair, clothing and accessories from different angles, and use this combined information to generate the turnaround consistently.
 
@@ -78,8 +80,11 @@ exports.handler = async (event) => {
     const resolution = "2K";
     const cost = FIXED_COST;
     const prompt = tool === "different_angles" ? ANGLES_PROMPT : tool === "face_swap" ? FACE_SWAP_PROMPT : EXPAND_PROMPT;
-    const provider = tool === "different_angles" ? "gpt-image-2-image-to-image" : "nano-banana-pro";
-    const kieModel = tool === "different_angles" ? "gpt-image-2-image-to-image" : "nano-banana-pro";
+    // Full Angles runs on GPT Image 2.6 at reAPI (one flat price per image, so it is made at 2K 16:9, high quality and
+    // "high" planning for consistent views); Expand and Face Swap stay on Nano Banana Pro at KIE.
+    const angles = tool === "different_angles";
+    const provider = angles ? "gpt-image-2.6" : "nano-banana-pro";
+    const kieModel = angles ? ANGLES_MODEL : "nano-banana-pro";
     const callBackUrl = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(run_id)}`;
 
     const existing = await getExistingTask(uid, run_id);
@@ -96,6 +101,8 @@ exports.handler = async (event) => {
       aspectRatio,
       resolution
     });
+
+    if (angles) return await submitAnglesOnReapi({ uid, run_id, prompt, imageUrls, cost });
 
     const kiePayload = {
       model: kieModel,
@@ -246,6 +253,30 @@ async function getCredits(uid) {
     return Number.isFinite(credits) ? credits : 0;
   } catch { return 0; }
 }
+// Full Angles on GPT Image 2.6 (reAPI /images/generations). The row is followed by image-tools-check, which reads
+// reAPI for rows with meta.provider_api = "reapi-image" and saves or refunds exactly like the KIE path.
+async function submitAnglesOnReapi({ uid, run_id, prompt, imageUrls, cost }) {
+  const reapi = require("../../lib/reapi/client.cjs");
+  let task;
+  try {
+    task = await reapi.submitImage({ model: ANGLES_MODEL, prompt, size: ANGLES_SIZE, quality: "high", complexity: "high", output_format: "png", n: 1, image_urls: imageUrls });
+  } catch (error) {
+    await markCreateFailed(uid, run_id, error.rejected ? (error.message || "reapi_rejected") : "reapi_create_failed", { code: error.code ?? null });
+    return ok({ submitted: false, error: error.rejected ? "reapi_rejected" : "reapi_create_failed", message: error.message, run_id });
+  }
+  const taskId = task.id;
+  if (!(await isCharged(uid, run_id))) {
+    const debited = await debitCredits(uid, cost);
+    if (!debited) {
+      await markCreateFailed(uid, run_id, "debit_failed", { taskId });
+      return ok({ submitted: false, error: "debit_failed", run_id, taskId });
+    }
+    await markCharged(uid, run_id, cost, taskId);
+  }
+  await patchTaskMeta(uid, run_id, { task_id: taskId, status: "processing", provider_api: "reapi-image", model: ANGLES_MODEL, model_id: "gpt-image-2-6", size: ANGLES_SIZE });
+  return ok({ submitted: true, run_id, taskId });
+}
+
 async function debitCredits(uid, cost) {
   try {
     const cur = await getCredits(uid);
