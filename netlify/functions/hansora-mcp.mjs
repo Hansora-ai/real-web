@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import videoUpscalePricing from '../../public/video-upscale-pricing.js';
 import { McpServer, createMcpHandler, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
+import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, getUpscaleOf, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
 import {
   GENERATION_APP_MIME,
   GENERATION_APP_URI,
@@ -459,6 +459,43 @@ async function upscaleFail(error, message, extra = {}) {
   const value = { ok: false, error, generated: false, credits_used: 0, model_id: 'video-upscale', model_name: 'Video Upscale · 1080p', message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
+// Sound Effects through create_generation (no change to the audio tool's schema): sent like create_audio, through
+// safe-run (content check) to run-audio as kind sfx; the card follows the run and plays the sound.
+async function startSoundEffect({ origin, token, userId, input }) {
+  const model = getModel('sound-effects');
+  const text = String(input.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+  const seconds = Number(input.duration);
+  const runId = `${userId}-mcp-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const payload = {
+    uid: userId, user_id: userId, run_id: runId, kind: 'sfx', text, prompt: text,
+    ...(Number.isFinite(seconds) && seconds > 0 ? { duration_seconds: Math.max(0.5, Math.min(30, seconds)) } : {}),
+    loop: /\b(seamless(ly)?\s+loop|loop(ing|able|ed)?)\b/i.test(text),
+    prompt_influence: 0.3
+  };
+  const response = await fetch(`${origin}/.netlify/functions/safe-run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-USER-ID': userId },
+    body: JSON.stringify({ target_endpoint: '/.netlify/functions/run-audio', model_id: model.id, model_name: model.name, kind: 'audio', prompt: text, usage_mode: 'credits', payload }),
+    signal: AbortSignal.timeout(SUBMIT_BUDGET_MS)
+  });
+  const raw = await response.text();
+  let result;
+  try { result = JSON.parse(raw); } catch { result = { message: raw }; }
+  if (!response.ok || !result.submitted) {
+    if (/not_enough_credits/i.test(String(result.error || result.message || ''))) {
+      const credits = quote('sound-effects', { duration: input.duration }).displayedCredits;
+      const value = { ok: false, error: 'insufficient_credits', generated: false, credits_used: 0, model_id: model.id, model_name: model.name, credits_required: credits, message: `This sound effect needs ${credits} credits, and the balance is lower.`, next_step: `Nothing was charged. Tell the user in one short line that this sound effect needs ${credits} credits.` };
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+    }
+    throw new Error(result.message || result.error || `audio_submit_failed_${response.status}`);
+  }
+  const credits = quote('sound-effects', { duration: input.duration }).displayedCredits;
+  return jsonText({
+    ok: true, run_id: runId, model_id: model.id, model_name: model.name, media_type: 'audio', status: 'queued', prompt: text, credits_used: credits,
+    next_step: `The sound effect is being made (${credits} credits). The card plays it when it is ready; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+
 async function startVideoUpscale({ origin, token, userId, input }) {
   const sourceUrl = String(input.source_video_url || (Array.isArray(input.video_urls) ? input.video_urls[0] : '') || '');
   const original = sourceUrl ? await getGenerationByResultUrl(userId, sourceUrl).catch(() => null) : null;
@@ -1441,6 +1478,10 @@ export function createHansoraServer(ctx) {
     }
   }, async (requested) => {
     try {
+      if (getModel(requested.model_id)?.id === 'sound-effects') {
+        const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+        return await startSoundEffect({ origin, token, userId, input: requested });
+      }
       if (getModel(requested.model_id)?.id === 'video-upscale') {
         const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
         return await startVideoUpscale({ origin, token, userId, input: requested });
@@ -1780,6 +1821,11 @@ export function createHansoraServer(ctx) {
         }
       }
       if (startedHere && presented.status === 'processing' && !presented.next_step) presented.next_step = STILL_GENERATING_STEP;
+      // A video the user upscaled from its card: the card switches to the upscale, also after ChatGPT rebuilds it.
+      if (presented.status === 'ready' && generation.kind === 'video') {
+        const upscale = await getUpscaleOf(userId, run_id).catch(() => '');
+        if (upscale && upscale !== run_id) presented.upscale_run_id = upscale;
+      }
       return jsonText(slim({ ...presented, ...(await batchFields(userId, run_id)) }));
     } catch (error) { return toolError(error); }
   });
