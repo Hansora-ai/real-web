@@ -1743,3 +1743,14 @@ test('get_generation of an upscaled video names its upscale, so a rebuilt card s
   const none = (await callTool('get_generation', { run_id: 'user-1-mcp-9' }, { credits: 3, generations: [original] })).result.structuredContent;
   assert.equal(none.upscale_run_id, undefined);
 });
+
+test('Sound Effects without a specific sound opens the picker card: nothing started or charged', async () => {
+  for (const prompt of ['picker', 'sound effects', 'open sound effects']) {
+    const { result, submitted } = await callTool('create_generation', { model_id: 'sound-effects', prompt }, { credits: 100, rest: returningUser });
+    assert.equal(result.structuredContent.mode, 'sfx_picker', prompt);
+    assert.equal(result.structuredContent.credits_used, 0);
+    assert.equal(submitted.length, 0);
+  }
+  const real = await callTool('create_generation', { model_id: 'sound-effects', prompt: 'A lion roar' }, { credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true } }) });
+  assert.equal(real.submitted.length, 1);
+});

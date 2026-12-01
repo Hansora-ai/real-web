@@ -461,8 +461,18 @@ async function upscaleFail(error, message, extra = {}) {
 }
 // Sound Effects through create_generation (no change to the audio tool's schema): sent like create_audio, through
 // safe-run (content check) to run-audio as kind sfx; the card follows the run and plays the sound.
+// A request without a specific sound ("picker", or a generic "sound effects") opens the picker card instead:
+// nothing is started or charged until the user creates a sound in it.
+const SFX_PICKER_PROMPT = /^\s*(picker|choose|pick|open|show|options|menu)?\s*(the\s+)?(a\s+)?(sound\s*effects?|sfx|sound|picker)?\s*(picker|menu|options)?\s*$/i;
 async function startSoundEffect({ origin, token, userId, input }) {
   const model = getModel('sound-effects');
+  if (SFX_PICKER_PROMPT.test(String(input.prompt || ''))) {
+    return jsonText({
+      mode: 'sfx_picker', status: 'awaiting_choice', model_id: model.id, model_name: model.name, media_type: 'audio', credits_used: 0,
+      message: 'Hansora opened the Sound Effects picker. Nothing was started or charged.',
+      next_step: 'The card shows the Sound Effects picker: the user picks an idea or describes a sound, the length and loop, and creates it there. Tell the user in one short line to choose their sound in the card. Do not call create_generation again unless the user describes a sound in the chat.'
+    });
+  }
   const text = String(input.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 1000);
   const seconds = Number(input.duration);
   const runId = `${userId}-mcp-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
