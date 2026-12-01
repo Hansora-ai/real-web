@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import videoUpscalePricing from '../../public/video-upscale-pricing.js';
 import { McpServer, createMcpHandler, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
+import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
 import {
   GENERATION_APP_MIME,
   GENERATION_APP_URI,
@@ -449,6 +450,55 @@ function firstVideoFallbackResult(model, option, reason) {
 }
 
 // Sends a run to Hansora's runner (safe-run checks content and credits first).
+// "Upscale to 1080p" (KIE Video Upscale) of one of the user's own finished videos below 1080p, started from the
+// card's button or by the assistant. The upscale runner measures the saved file and answers with its verified
+// price first (nothing charged); the run is submitted only at that price. A price the card showed from the
+// video's length must match it, otherwise nothing starts and the user sees the verified price.
+const UPSCALE_SHARP = /^(1080p?|1440p?|2k|4k|2160p?)$/i;
+async function upscaleFail(error, message, extra = {}) {
+  const value = { ok: false, error, generated: false, credits_used: 0, model_id: 'video-upscale', model_name: 'Video Upscale · 1080p', message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+async function startVideoUpscale({ origin, token, userId, input }) {
+  const sourceUrl = String(input.source_video_url || (Array.isArray(input.video_urls) ? input.video_urls[0] : '') || '');
+  const original = sourceUrl ? await getGenerationByResultUrl(userId, sourceUrl).catch(() => null) : null;
+  const meta = original?.meta && typeof original.meta === 'object' ? original.meta : {};
+  if (!original || original.kind !== 'video' || !meta.run_id) return upscaleFail('upscale_source_not_found', 'Only a finished video made with Hansora on this account can be upscaled.');
+  if (UPSCALE_SHARP.test(String(meta.resolution || '')) || meta.tool_feature === 'video-upscale') return upscaleFail('already_1080p', 'This video is already 1080p or sharper.');
+  const runId = `${userId}-mcp-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const body = { uid: userId, run_id: runId, kind: 'video', source_run_id: meta.run_id, videoResolution: '1080P', fileName: 'upscale.mp4' };
+  const call = async (expected) => {
+    const reply = await fetch(`${origin}/.netlify/functions/run-upscale`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...body, expected_credits: expected }), signal: AbortSignal.timeout(SUBMIT_BUDGET_MS)
+    });
+    return { status: reply.status, data: await reply.json().catch(() => ({})) };
+  };
+  const priced = await call(-1);
+  const credits = Number(priced.data.displayed_credits);
+  if (priced.status !== 409 || !Number.isInteger(credits) || credits <= 0) {
+    if (priced.data.code === 'already_1080p') return upscaleFail('already_1080p', 'This video is already 1080p or sharper.');
+    return upscaleFail('upscale_unavailable', priced.data.error || 'The upscale could not be prepared. Try again in a moment.');
+  }
+  const seconds = Number(input.duration);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    let shown = null;
+    try { shown = videoUpscalePricing.quote({ resolution: '1080P', seconds }).displayedCredits; } catch { shown = null; }
+    if (shown !== credits) return upscaleFail('price_changed', `The verified upscale price for this video is ${credits} credits.`, { credits_required: credits });
+  }
+  const started = await call(credits);
+  if (started.status === 402 || /not enough credits/i.test(String(started.data.error || ''))) {
+    return upscaleFail('insufficient_credits', `Upscaling this video to 1080p needs ${credits} credits, and the balance is lower.`, { credits_required: credits });
+  }
+  if (!started.data.submitted) return upscaleFail('upscale_unavailable', started.data.error || 'The upscale could not start. Try again in a moment.');
+  return jsonText({
+    ok: true, generated: true, run_id: runId, status: 'processing', model_id: 'video-upscale', model_name: 'Video Upscale · 1080p',
+    media_type: 'video', kind: 'video', credits_used: credits, source_run_id: meta.run_id,
+    message: `Upscaling to 1080p for ${credits} credits. This card shows the sharper video when it is ready.`,
+    next_step: `Upscaling to 1080p started for ${credits} credits. The card shows the sharper video by itself; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+
 async function submitRun({ origin, token, userId, endpoint, model, prompt, usageMode, payload, timeoutMs = SUBMIT_BUDGET_MS }) {
   const reply = await fetch(`${origin}/.netlify/functions/safe-run`, {
     method: 'POST',
@@ -1391,6 +1441,10 @@ export function createHansoraServer(ctx) {
     }
   }, async (requested) => {
     try {
+      if (getModel(requested.model_id)?.id === 'video-upscale') {
+        const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+        return await startVideoUpscale({ origin, token, userId, input: requested });
+      }
       await restoreDroppedPhotos(requested);
       const resting = await veoRestSwitch(requested);
       const input = resting ? resting.input : requested;
