@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import videoUpscalePricing from '../../public/video-upscale-pricing.js';
 import { McpServer, createMcpHandler, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
+import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, getUpscaleOf, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
 import {
   GENERATION_APP_MIME,
   GENERATION_APP_URI,
@@ -1821,6 +1821,11 @@ export function createHansoraServer(ctx) {
         }
       }
       if (startedHere && presented.status === 'processing' && !presented.next_step) presented.next_step = STILL_GENERATING_STEP;
+      // A video the user upscaled from its card: the card switches to the upscale, also after ChatGPT rebuilds it.
+      if (presented.status === 'ready' && generation.kind === 'video') {
+        const upscale = await getUpscaleOf(userId, run_id).catch(() => '');
+        if (upscale && upscale !== run_id) presented.upscale_run_id = upscale;
+      }
       return jsonText(slim({ ...presented, ...(await batchFields(userId, run_id)) }));
     } catch (error) { return toolError(error); }
   });

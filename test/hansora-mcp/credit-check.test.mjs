@@ -1729,3 +1729,17 @@ test('Sound Effects through create_generation: sent to run-audio as kind sfx at 
   const listed = (await callTool('list_models', { category: 'audio' }, { credits: 100 })).result.structuredContent.models.map((m) => m.id);
   assert.ok(listed.includes('sound-effects'));
 });
+
+test('get_generation of an upscaled video names its upscale, so a rebuilt card switches to it', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const original = { id: 'o', provider: 'Grok', kind: 'video', prompt: 'bear', result_url: 'https://cdn.test/bear.mp4', created_at: new Date(Date.now() - 3600e3).toISOString(), meta: { run_id: 'user-1-mcp-9', status: 'done' } };
+  const rest = (href) => {
+    if (href.includes('meta-%3E%3Esource_run_id') || href.includes('meta->>source_run_id')) return reply([{ run_id: 'user-1-mcp-10' }]);
+    if (href.includes('/rest/v1/user_generations')) return reply([original]);
+    return undefined;
+  };
+  const value = (await callTool('get_generation', { run_id: 'user-1-mcp-9' }, { credits: 3, rest })).result.structuredContent;
+  assert.equal(value.upscale_run_id, 'user-1-mcp-10');
+  const none = (await callTool('get_generation', { run_id: 'user-1-mcp-9' }, { credits: 3, generations: [original] })).result.structuredContent;
+  assert.equal(none.upscale_run_id, undefined);
+});
