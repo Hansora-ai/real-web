@@ -205,6 +205,14 @@
       });
       try { sessionStorage.setItem(CACHE, JSON.stringify(list)); localStorage.setItem('hansora_automation_has_employees', list.length ? '1' : '0'); } catch (_) {}
       setCta(list.length > 0);
+      // The address names an AI employee of another account (an old link, or another login in this browser): open
+      // this account's own employee on the same page instead of a page that cannot load.
+      const named = new URLSearchParams(location.search);
+      const inAddress = named.get('business') || (['agent', 'setup'].includes(page) ? named.get('id') : '');
+      if (inAddress && inAddress === businessId && !preview && !list.some(item => item.id === businessId)) {
+        location.replace(list.length ? targetFor(list[0].id) : 'automation-dashboard.html');
+        return;
+      }
       render(list);
       if (list.length > 1) Promise.resolve(api.db.from('automation_conversations').select('business_id').in('business_id', list.map(item => item.id))
         .or('status.eq.needs_attention,and(ai_enabled.eq.false,status.not.in.(human_handling,resolved,archived))').limit(5000))
