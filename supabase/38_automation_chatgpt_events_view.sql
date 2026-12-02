@@ -19,3 +19,13 @@ comment on view public.automation_chatgpt_events is 'Hansora Automation ChatGPT 
 
 revoke all on public.automation_chatgpt_events from public, anon, authenticated;
 grant select on public.automation_chatgpt_events to service_role;
+
+-- The same events inside the automation schema (where the Automation tables are), as automation.chatgpt_events.
+create or replace view automation.chatgpt_events
+with (security_invoker = true) as
+select * from public.automation_chatgpt_events;
+
+comment on view automation.chatgpt_events is 'Hansora Automation ChatGPT plugin events (same as public.automation_chatgpt_events), newest first.';
+
+revoke all on automation.chatgpt_events from public, anon, authenticated;
+grant select on automation.chatgpt_events to service_role;
