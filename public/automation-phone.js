@@ -188,7 +188,9 @@
 
   function mode() { return document.querySelector('input[name="number-mode"]:checked').value; }
   // How this business is connected: the option chosen now, otherwise what it already uses.
-  function currentMode() { const chosen = mode(); return chosen === 'none' ? saved.number_mode || 'new' : chosen; }
+  // WhatsApp calls show Coming soon (Meta needs Business Verification first), so an older saved "whatsapp" choice
+  // counts as no choice.
+  function currentMode() { const chosen = mode(); const kept = saved.number_mode === 'whatsapp' ? '' : saved.number_mode; return chosen === 'none' ? kept || 'new' : chosen; }
   function languageMode() { return document.querySelector('input[name="language-mode"]:checked').value; }
   function chosenLanguages() { return [...document.querySelectorAll('#language-list input:checked')].map(input => input.value); }
   function syncForward() { $('#forward-field').hidden = mode() !== 'forward'; $('#answer-mode-field').hidden = currentMode() !== 'forward'; renderLine(); }
