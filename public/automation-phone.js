@@ -377,7 +377,9 @@
       : '';
     const next = liveNumbers().length ? ''
       : canGetNumber() ? numberOffer()
-        : line.where ? `<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> The test above already works.<div style="margin-top:12px">${notLiveOffer()}</div></div>`
+        : line.error ? '<div class="ui-note" style="border-color:rgba(255,107,107,.55)"><strong style="color:var(--text)">Phone numbers could not be loaded.</strong> Refresh the page. If you use more than one Hansora account, check that this AI employee belongs to the account you are signed in with.</div>'
+        : line.where && !readyCountries().has(line.where) ? `<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> The test above already works. A ${escapeHtml(countryName(line.where))} number cannot be set up automatically right now: leave your WhatsApp or Telegram in <a href="#phone-calls" style="color:var(--accent-2)">Need help with your number?</a> below, and the Hansora team sets it up with you.${notLiveOffer() ? `<div style="margin-top:12px">${notLiveOffer()}</div>` : ''}</div>`
+        : line.where ? `<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> The test above already works. Choose <strong>Get a new phone number</strong> in step 1 to go live.${notLiveOffer() ? `<div style="margin-top:12px">${notLiveOffer()}</div>` : ''}</div>`
           : '<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> Choose where your business is in step 1. <button class="ui-btn ghost" type="button" id="phone-go-number" style="border:1px solid var(--border);margin-top:10px">Choose your country</button></div>';
     $('#phone-live').innerHTML = live + (numberBlocked() ? accessCard() : next) + (live && canGetNumber() ? numberOffer() : '');
     $('#phone-go-number')?.addEventListener('click', () => { step = 1; render(); });
