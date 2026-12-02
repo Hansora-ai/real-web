@@ -320,6 +320,18 @@
     const remember = path => { try { localStorage.setItem(RETURN_KEY, JSON.stringify({ path, createdAt: Date.now() })); } catch (_) {} };
     const destination = () => safePath(params.get('returnTo')) || (page === 'landing' || page === 'legal' ? '/automation-dashboard.html' : location.pathname + location.search);
     root.querySelector('#btnLoginSignup')?.addEventListener('click', () => remember(destination()));
+    // "Get started" / "Start free setup" while signed out: the sign-up window opens right here (no trip to the setup
+    // page and back, which made the window flash), and after signing up the visitor lands on the setup page.
+    document.addEventListener('click', async event => {
+      const link = event.target.closest && event.target.closest('a[href^="automation-setup.html"], a[href^="/automation-setup.html"]');
+      if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+      event.preventDefault();
+      const header = window.HansoraHeader;
+      const user = header?.getCurrentUser?.() || (api && typeof api.getUser === 'function' ? await api.getUser().catch(() => null) : null);
+      if (user || !header?.openAuth) { location.href = link.getAttribute('href'); return; }
+      remember('/automation-setup.html');
+      header.openAuth('signup');
+    }, true);
     root.querySelector('#autoLogout')?.addEventListener('click', async () => {
       try { await window.__HANSORA_SB__?.auth.signOut({ scope: 'local' }); } catch (_) {}
       try { localStorage.setItem('hansora.header.loggedIn', '0'); } catch (_) {}
