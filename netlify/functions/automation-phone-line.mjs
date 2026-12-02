@@ -5,7 +5,8 @@ import { buyTwilioNumber, twilioConfigured } from '../../lib/automation/twilio.m
 import { decryptSecret, encryptSecret } from '../../lib/automation/crypto.mjs';
 import { notifyHansoraTeam } from '../../lib/automation/team-notify.mjs';
 import { chargeCredits, refundCredits } from '../../lib/automation/billing.mjs';
-import { OWNER_ID } from '../../lib/business/access.mjs';
+import { OWNER_ID, INTERNAL_IDS } from '../../lib/business/access.mjs';
+import { sendOwnerTelegram } from '../../lib/business/sale-alert.mjs';
 import { countryForNumber } from '../../lib/automation/phone-outgoing.mjs';
 import { createImportTrunk, deleteImportTrunk, newSipCredentials, setTrunkNumbers, sipAddress } from '../../lib/automation/sip-import.mjs';
 
@@ -173,6 +174,8 @@ export async function handler(event) {
       const numbers = await assignedNumbers();
       await syncChannel(numbers);
       await serviceUpdate('automation_channel_connections', `business_id=eq.${encodeURIComponent(businessId)}&channel_type=eq.phone&connected_at=is.null`, { provider: number.provider || 'phone', connected_at: new Date().toISOString() });
+      // The owner hears about every new number (it costs Hansora a monthly fee), like a sale.
+      if (!INTERNAL_IDS.includes(user.id)) await sendOwnerTelegram(`📞 🤖 Automation · new phone number ${number.e164} (${country}) · 200⚡ one time${user.email ? `\n${user.email}` : ''}`).catch(() => null);
       return json(200, { number: publicNumber(number), numbers, charged: NUMBER_PRICE * 10 });
       } catch (error) {
         // Nothing was set up: the 200⚡ goes back before the error is reported.

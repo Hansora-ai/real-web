@@ -427,7 +427,7 @@ export async function handler(event) {
         }
         credited = true;
       }
-      await notifySale({ uid, transactionId: transaction_id, provider: "dodo", amountCents: amount_cents, currency, credits }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
+      await notifySale({ uid, transactionId: transaction_id, provider: "dodo", amountCents: amount_cents, currency, credits, product: meta.source === "automation" ? "automation" : "" }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
     }
 
     // Send on every successful Dodo delivery. Meta safely deduplicates retries using event_id.
@@ -610,7 +610,7 @@ async function handleSubscriptionWebhook({
     });
     credited = creditResult.credited;
     creditReason = creditResult.reason;
-    if (credited) await notifySale({ uid, transactionId: monthlyTransactionId, provider: "dodo", amountCents: amount_cents, currency, credits: monthly_credits, plan: true }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
+    if (credited) await notifySale({ uid, transactionId: monthlyTransactionId, provider: "dodo", amountCents: amount_cents, currency, credits: monthly_credits, plan: true, product: planConfig.automation ? "automation" : "" }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
     purchaseAttribution = await attributePurchaseToChat({
       supabaseUrl: SUPABASE_URL,
       serviceKey: SUPABASE_SERVICE_ROLE_KEY,

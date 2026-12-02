@@ -48,3 +48,11 @@ test("nothing is sent without the settings, or for the owner's own payments, and
     process.env = saved;
   }
 });
+
+test('Automation sales are labelled in the Telegram alert', async () => {
+  const { saleMessage } = await import('../../lib/business/sale-alert.mjs');
+  const plan = saleMessage({ provider: 'dodo', amountCents: 4900, currency: 'USD', credits: 490, plan: true, product: 'automation' });
+  assert.match(plan, /🤖 Automation · Dodo/); assert.match(plan, /4,900 credits \(plan\)/);
+  assert.match(saleMessage({ provider: 'yoomoney', amountCents: 80000, currency: 'RUB', credits: 90, product: 'automation' }), /🤖 Automation · YooMoney/);
+  assert.doesNotMatch(saleMessage({ provider: 'dodo', amountCents: 999, currency: 'USD', credits: 90 }), /Automation/);
+});
