@@ -801,7 +801,9 @@ export function createAutomationServer(ctx) {
     const waiting = employees.reduce((sum, row) => sum + Number(counts[row.id]?.chats_waiting_for_a_person?.total || 0), 0);
     const live = employees.filter(row => employeeSummary(row).status === 'live').length;
     const name = employees[0]?.name || 'my business';
-    return jsonText({ ok: true, ai_employees: employees.length, card: { type: 'welcome', employees: employees.length, live, waiting, example_employee: name } });
+    // Which channels any AI employee already answers on (the card shows them with a check mark).
+    const connected = [...new Set(employees.flatMap(row => (row.automation_channel_connections || []).filter(item => item.status === 'connected').map(item => item.channel_type)))];
+    return jsonText({ ok: true, ai_employees: employees.length, connected_channels: connected, card: { type: 'welcome', employees: employees.length, live, waiting, example_employee: name, connected_channels: connected } });
   });
 
   register('pause_or_resume_ai', {
@@ -931,7 +933,7 @@ export function createAutomationServer(ctx) {
 
   register('get_phone_number', {
     title: 'Get a phone number for the AI employee',
-    description: 'Use this to give an AI employee a new phone number in a country (two-letter code from get_phone_setup), so it can answer calls and call out. A new number costs a one-time 200 credits from the balance (accounts that have bought credits; the smallest pack is enough); calls then use credits per minute. Before calling this, confirm the country and the one-time 200 credits with the user. If the number cannot be set up, the 200 credits go back automatically. Voice, greeting and call forwarding are set on the Phone page.',
+    description: 'Use this to give an AI employee a new phone number in a country (two-letter code from get_phone_setup), so it can answer calls and call out. Needs credits on the account. Voice, greeting and call forwarding are set on the Phone page. Confirm the country with the user first.',
     inputSchema: z.object({ ai_employee_id: employeeId, country: z.string().regex(/^[A-Za-z]{2}$/).describe('Two-letter country code, for example US.') }),
     annotations: OUTBOUND
   }, async ({ ai_employee_id, country }) => {
