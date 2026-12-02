@@ -78,3 +78,10 @@ drop trigger if exists a_strip_client_generation_billing_meta on public.user_gen
 create trigger a_strip_client_generation_billing_meta
   before insert on public.user_generations
   for each row execute function public.strip_client_generation_billing_meta();
+
+-- Cleanup functions are for the database schedule and servers only: any signed-in user could call them, and
+-- delete_user_generations_older_than_30d deletes every user's generations older than 30 days.
+revoke execute on function public.delete_user_generations_older_than_30d() from public, anon, authenticated;
+revoke execute on function public.expire_finished_subscriptions() from public, anon, authenticated;
+grant execute on function public.delete_user_generations_older_than_30d() to service_role;
+grant execute on function public.expire_finished_subscriptions() to service_role;
