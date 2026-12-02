@@ -379,12 +379,14 @@
   // Hansora Automation pages remember where the visitor was before logging in; Google/Telegram
   // logins come back to /index.html, so we send them back to that Automation page from here.
   const AUTOMATION_AUTH_RETURN_KEY = 'hansora.automation.auth_return.v1';
+  // Kept for 2 hours: creating a Google account or waiting for an email code can take longer than a few minutes.
+  const AUTOMATION_RETURN_MS = 2 * 60 * 60 * 1000;
   function takeAutomationAuthReturn() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(AUTOMATION_AUTH_RETURN_KEY) || 'null'); } catch (_) {}
     if (!saved) return '';
     const path = String(saved.path || '');
-    const fresh = Date.now() - Number(saved.createdAt || 0) < 15 * 60 * 1000;
+    const fresh = Date.now() - Number(saved.createdAt || 0) < AUTOMATION_RETURN_MS;
     const valid = /^\/automation(?:-[a-z]+)?(?:\.html)?(?:[?#][^\s]*)?$/.test(path);
     const here = location.pathname + location.search + location.hash;
     if (!fresh || !valid || path === here || path.split(/[?#]/)[0] === location.pathname) {
@@ -400,7 +402,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(AUTOMATION_AUTH_RETURN_KEY) || 'null');
       const path = String(saved && saved.path || '');
-      if (Date.now() - Number(saved && saved.createdAt || 0) >= 15 * 60 * 1000) return '';
+      if (Date.now() - Number(saved && saved.createdAt || 0) >= AUTOMATION_RETURN_MS) return '';
       return /^\/automation(?:-[a-z]+)?(?:\.html)?(?:[?#][^\s]*)?$/.test(path) ? path : '';
     } catch (_) { return ''; }
   }
@@ -4706,7 +4708,7 @@
           const signupResult = await sb.auth.signUp({
             email: email,
             password: password,
-            options: { data: { hansora_auth_provider: 'email' } }
+            options: Object.assign({ data: { hansora_auth_provider: 'email' } }, peekAutomationAuthReturn() ? { emailRedirectTo: oauthReturnUrl() } : {})
           });
           if (signupResult.error) throw signupResult.error;
           if (signupResultMayBeExistingAccount(signupResult)) {
