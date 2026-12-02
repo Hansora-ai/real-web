@@ -38,7 +38,7 @@
   const current = LANGS.find(item => item[0] === currentLang) || LANGS[0];
   const langMenu = `<button type="button" class="auto-lang-item" data-lang-toggle aria-expanded="false"><span>Language</span><span class="auto-lang-value" data-no-i18n>${current[1]} ${current[2]} ›</span></button><div class="auto-lang-list" data-lang-list hidden data-no-i18n>${LANGS.map(([code, flag, name]) => `<button type="button" data-lang-choice="${code}"${code === current[0] ? ' class="current"' : ''}>${flag} ${name}${code === current[0] ? ' <i>✓</i>' : ''}</button>`).join('')}</div>`;
   const accountMenu = realSite ? `<div class="auto-user-menu" id="navMenu"><a href="automation-dashboard.html">AI employees</a><a href="automation-profile.html">Profile</a><a href="automation-pricing.html">Buy credits</a><a href="/">Hansora Creative</a>${langMenu}<button type="button" id="autoLogout">Log out</button></div>` : '';
-  root.innerHTML = `<header class="auto-header"><a class="auto-brand" href="automation.html${previewQuery}" aria-label="Hansora Automation home"><span>HANSORA</span><i>/</i><small>AUTOMATION</small></a><div class="auto-header-tools">${langPicker}${themeButton}<button class="auto-menu-toggle" type="button" aria-expanded="false" aria-controls="automation-nav" aria-label="Open navigation"><span></span><span></span></button></div><nav id="automation-nav" aria-label="Main navigation">${mainLinks}<span class="auto-divider" aria-hidden="true"></span><button class="auto-help" type="button" data-need-help="">Need help?</button><a class="auto-back" href="/">Hansora Creative ↗</a>${realSite && cachedLoggedIn ? '' : langPicker}${themeButton}${['dashboard','setup'].includes(page) ? '' : ctaHtml(knownEmployees)}${accountArea}</nav>${accountMenu}</header>`;
+  root.innerHTML = `<header class="auto-header"><a class="auto-brand" href="automation.html${previewQuery}" aria-label="Hansora Automation home"><span>HANSORA</span><i>/</i><small>AUTOMATION</small></a><div class="auto-header-tools">${langPicker}${themeButton}<button class="auto-menu-toggle" type="button" aria-expanded="false" aria-controls="automation-nav" aria-label="Open navigation"><span></span><span></span></button></div><nav id="automation-nav" aria-label="Main navigation">${mainLinks}<span class="auto-divider" aria-hidden="true"></span><button class="auto-help" type="button" data-need-help="">Need help?</button><button class="auto-help auto-feedback" type="button" data-hansora-feedback="" aria-label="Leave feedback">Feedback</button><a class="auto-back" href="/">Hansora Creative ↗</a>${realSite && cachedLoggedIn ? '' : langPicker}${themeButton}${['dashboard','setup'].includes(page) ? '' : ctaHtml(knownEmployees)}${accountArea}</nav>${accountMenu}</header>`;
 
   root.querySelectorAll('[data-lang-picker]').forEach(select => select.addEventListener('change', () => window.HansoraI18n?.set(select.value)));
   root.querySelector('[data-lang-toggle]')?.addEventListener('click', event => {
@@ -190,6 +190,8 @@
     document.addEventListener('click', event => { boxes.forEach(box => { if (!box.contains(event.target) && box.classList.contains('open')) { box.classList.remove('open'); box.querySelector('.auto-switch-menu').hidden = true; box.querySelector('.auto-switch-button').setAttribute('aria-expanded', 'false'); } }); });
     let cached = [];
     try { cached = JSON.parse(sessionStorage.getItem(CACHE) || '[]'); } catch (_) {}
+    // A list saved under another login in this tab would show the wrong employees: use it only if it has this one.
+    if (businessId && !cached.some(item => item.id === businessId)) cached = [];
     // Chats waiting for a person, per AI employee (same rule as the Inbox badge).
     let waiting = {};
     render(cached);
@@ -299,6 +301,8 @@
     }).catch(() => {});
   }
 
+  // "Feedback" in the header: the shared Hansora form (feedback.js) saves to user_feedback in Supabase.
+  if (!document.querySelector('script[src^="/feedback.js"]')) { const fb = document.createElement('script'); fb.src = '/feedback.js?v=1'; fb.defer = true; document.head.appendChild(fb); }
   if (realSite) connectHansoraAccount();
   function connectHansoraAccount() {
     const RETURN_KEY = 'hansora.automation.auth_return.v1';

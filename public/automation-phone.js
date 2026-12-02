@@ -72,7 +72,7 @@
   document.querySelectorAll('input[name="number-mode"]').forEach(input => input.addEventListener('change', event => { if (event.isTrusted) { line.modeTouched = true; editing = false; } syncForward(); render(); }));
   document.querySelectorAll('input[name="answer-mode"]').forEach(input => input.addEventListener('change', renderLine));
   document.querySelectorAll('input[name="language-mode"]').forEach(input => input.addEventListener('change', renderLanguages));
-  for (const box of ['#line-contact', '#option-detail', '#phone-live', '#line-numbers', '#sip-import']) $(box).addEventListener('click', event => { const button = event.target.closest('[data-line-action]'); if (button) lineAction(button.dataset.lineAction, button); });
+  for (const box of ['#line-contact', '#option-detail', '#phone-live', '#line-numbers', '#sip-import', '#phone-calls-help']) $(box).addEventListener('click', event => { const button = event.target.closest('[data-line-action]'); if (button) lineAction(button.dataset.lineAction, button); });
   $('#option-detail').addEventListener('click', event => { const button = event.target.closest('[data-wa-calls]'); if (button && !button.disabled) whatsappCallsAction(button.dataset.waCalls, button); });
   // The contact field's hint follows the chosen method.
   document.addEventListener('change', event => { if (event.target.matches('[data-contact-method]')) event.target.closest('.contact-box').querySelector('[data-contact-value]').placeholder = CONTACT_METHODS[event.target.value][1]; });
@@ -441,7 +441,12 @@
   // A new number every time in "Get a new phone number" (also a second one in the same country); forwarding reuses
   // the number the business already has there. Only for owners the server allows (bought credits, enough balance).
   function canGetNumber() { const country = targetCountry(); return line.loaded && !line.error && Boolean(country) && (mode() === 'new' || !numberIn(country)) && line.access?.ok !== false; }
-  function numberBlocked() { return line.loaded && !line.error && line.access?.ok === false && (mode() === 'new' || (mode() === 'forward' && Boolean(targetCountry()) && !numberIn(targetCountry()))); }
+  function numberBlocked() {
+    if (!line.loaded || line.error || line.access?.ok !== false) return false;
+    if (mode() === 'new' || (mode() === 'forward' && Boolean(targetCountry()) && !numberIn(targetCountry()))) return true;
+    // Nothing chosen yet and no number: the last step still says plainly what is needed (buy credits / top up).
+    return mode() === 'none' && !liveNumbers().length && line.access.reason !== 'too_many_numbers';
+  }
   // Shown instead of the button when the owner cannot get a number yet, and why.
   function accessCard() {
     const access = line.access || {};
@@ -471,6 +476,7 @@
   }
   function renderLine() {
     if (!line.loaded) return;
+    syncCallsCard();
     if (line.error) { $('#option-detail').innerHTML = '<p class="ui-hint">Phone numbers could not be loaded. Refresh the page to try again.</p>'; return; }
     const where = line.where, name = escapeHtml(countryName(where));
     const local = !where || readyCountries().has(where);
@@ -595,7 +601,7 @@
     const shared = waCalls.number?.coexistence ? '<p class="ui-hint" style="margin:0 0 12px">This number is also used in the WhatsApp Business app. Meta may not allow calls through Hansora on it; turning calls on will tell you.</p>' : '';
     return box(`WhatsApp calls on ${number}`, '<span class="ui-badge sm">Beta</span>', `<p class="ui-hint" style="margin:4px 0 12px">Turn on calls for this number, and your AI employee answers customers who call it on WhatsApp.</p>${shared}${why}`, `<button class="ui-btn" type="button" data-wa-calls="enable">${failed ? 'Try again' : 'Turn on WhatsApp calls'}</button>`);
   }
-  function notLiveOffer() { return mode() === 'whatsapp' ? whatsappDetail() : line.where && !readyCountries().has(line.where) ? contactCard() : ''; }
+  function notLiveOffer() { return mode() === 'whatsapp' ? whatsappDetail() : ''; }
   function showCelebration(number) {
     $('#celebrate-number').textContent = number.e164;
     $('#celebrate-country').textContent = `${countryName(number.country)} number`;
@@ -657,13 +663,23 @@
     const numbers = action === 'activate' ? [...line.numbers, { e164:`+1555010${String(100 + line.numbers.length)}`, country }] : line.numbers.filter(item => item.e164 !== e164);
     return { ok:true, json:async () => ({ numbers, number:action === 'activate' ? numbers[numbers.length - 1] : numbers[0] || null }) };
   }
+  // The lower card: owners with a number see their recent calls; owners without one see how to reach the Hansora team
+  // on WhatsApp or Telegram to set a number up (the contact box that used to sit on the last step).
+  function syncCallsCard() {
+    const card = $('#phone-calls'); if (!card || !line.loaded) return;
+    const head = card.querySelector('.ui-step-head'), help = $('#phone-calls-help'), list = $('#phone-calls-list');
+    // Needs the country (step 1): the request goes to the team for that country.
+    const showHelp = !line.error && !liveNumbers().length && Boolean(line.where);
+    head.hidden = showHelp; list.hidden = showHelp; help.hidden = !showHelp;
+    if (showHelp) help.innerHTML = `<div class="ui-step-head" style="margin-bottom:12px"><h2>Need help with your number?</h2><p>Leave your WhatsApp or Telegram and the Hansora team sets it up with you, usually within a day.</p></div>${contactCard().replace('margin:0 0 18px', 'margin:0')}`;
+  }
   async function loadCalls() {
     const list = $('#phone-calls-list'); if (!list) return;
     if (api.isLocalPreview) { list.innerHTML = '<p class="ui-hint">Calls appear here.</p>'; return; }
     const result = await api.db.from('automation_calls').select('id,direction,status,started_at,ended_at,billable_seconds,transcript,outcome').eq('business_id', businessId).order('started_at', { ascending:false }).limit(20);
     if (result.error) { list.innerHTML = '<p class="ui-hint">Calls could not be loaded.</p>'; return; }
     const calls = result.data || [];
-    if (!calls.length) { list.innerHTML = '<p class="ui-hint">No calls yet. Test calls from step 4 appear here too.</p>'; return; }
+    if (!calls.length) { list.innerHTML = '<p class="ui-hint">No calls yet. Test calls from step 4 appear here too.</p>'; syncCallsCard(); return; }
     list.innerHTML = calls.map(call => {
       const seconds = call.ended_at ? Math.max(0, Math.round((Date.parse(call.ended_at) - Date.parse(call.started_at)) / 1000)) : 0;
       const who = call.direction === 'test' ? 'Test call' : (call.outcome?.caller_number || 'Caller');
