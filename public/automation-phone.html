@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><script src="automation-i18n.js?v=20261202num"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><script src="automation-i18n.js?v=20261202fb"></script><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Phone calls — Hansora Automation</title><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/favicon.png">
   <meta name="description" content="Set up the Hansora AI phone assistant.">
   <meta name="robots" content="noindex, nofollow">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="automation-header.css?v=20261127a"><link rel="stylesheet" href="automation-ui.css?v=20261127t">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="vendor/livekit-client.umd.js"></script><script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261127a-web"></script><script defer src="automation-header.js?v=20261119m"></script><script defer src="automation-voice-test.js?v=20261115-price"></script><script defer src="automation-phone.js?v=20261202num"></script>
+  <script defer src="vendor/livekit-client.umd.js"></script><script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261127a-web"></script><script defer src="automation-header.js?v=20261202fb"></script><script defer src="automation-voice-test.js?v=20261115-price"></script><script defer src="automation-phone.js?v=20261202calls"></script>
 </head>
 <body class="ui" data-automation-page="phone">
   <div data-automation-header></div>
@@ -121,7 +121,7 @@
         <div class="flow-hours"><span>Automatic calls only between</span><input class="ui-input" id="auto-from" type="time" value="09:00"><span>and</span><input class="ui-input" id="auto-to" type="time" value="20:00"><span class="ui-faint">your business time</span></div>
         <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="ui-btn primary" id="auto-save" type="button">Save</button></div>
       </div></section>
-      <section class="ui-card" id="phone-calls" style="margin-top:18px"><div class="ui-step"><div class="ui-step-head"><h2>Recent calls</h2><p>Every call with its transcript. Full conversations are also in the Inbox.</p></div><div id="phone-calls-list"></div></div></section>
+      <section class="ui-card" id="phone-calls" style="margin-top:18px"><div class="ui-step"><div class="ui-step-head"><h2>Recent calls</h2><p>Every call with its transcript. Full conversations are also in the Inbox.</p></div><div id="phone-calls-list"></div><div id="phone-calls-help" hidden></div></div></section>
       <p class="ui-hint" style="margin-top:14px;text-align:center"><a class="ui-link" id="phone-tools-link" href="automation-tools.html">Bookings, orders and handoff rules →</a> · Billed per connected minute, shown in Usage.</p>
     </div>
   </main>
