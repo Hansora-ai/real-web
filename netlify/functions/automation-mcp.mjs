@@ -151,7 +151,9 @@ const RECORD_ERRORS = {
 const NUMBER_ERRORS = {
   phone_agent_configuration_incomplete: 'Finish setting up the AI employee first (call update_ai_employee), then get a number.',
   invalid_country: 'Pass a two-letter country code, for example US.',
-  credits_required: `A phone number needs credits on the account. ${ACCOUNT_LINE}`,
+  credits_required: `A new phone number costs a one-time 200 credits, and the balance is below that. Nothing was charged. ${ACCOUNT_LINE}`,
+  purchase_required: `Phone numbers are for accounts that have bought credits (the smallest pack is enough); the number then costs a one-time 200 credits. Nothing was charged. ${ACCOUNT_LINE}`,
+  too_many_numbers: 'This AI employee already has the most numbers it can have (5). Turn one off on the Phone page to add another.',
   no_number_available: 'No number is available in this country right now. Offer to ask the Hansora team for one with request_phone_number (you need a WhatsApp number, Telegram username or email to reach the user). They can also connect their own number on the Phone page.',
   phone_line_setup_failed: 'The number could not be prepared right now. Ask the user to try again later.'
 };
@@ -920,6 +922,7 @@ export function createAutomationServer(ctx) {
       ok: true,
       phone_numbers: (lines.data.numbers || []).map(item => ({ number: item.e164, country: item.country, can_call_out: Boolean(item.can_call), ...(item.pending ? { waiting_for_first_call: true } : {}) })),
       countries_with_numbers_now: (lines.data.countries || []).map(item => item.country),
+      new_number: { price_credits: 200, one_time: true, can_get_now: lines.data.access?.ok !== false, ...(lines.data.access?.ok === false ? { why_not: lines.data.access.reason } : {}) },
       automatic_calls: automatic,
       phone_settings: await getPhoneSettings(row.id).catch(() => null),
       links: { phone: links(row.id).phone }
@@ -928,14 +931,14 @@ export function createAutomationServer(ctx) {
 
   register('get_phone_number', {
     title: 'Get a phone number for the AI employee',
-    description: 'Use this to give an AI employee a new phone number in a country (two-letter code from get_phone_setup), so it can answer calls and call out. Needs credits on the account. Voice, greeting and call forwarding are set on the Phone page. Confirm the country with the user first.',
+    description: 'Use this to give an AI employee a new phone number in a country (two-letter code from get_phone_setup), so it can answer calls and call out. A new number costs a one-time 200 credits from the balance (accounts that have bought credits; the smallest pack is enough); calls then use credits per minute. Before calling this, confirm the country and the one-time 200 credits with the user. If the number cannot be set up, the 200 credits go back automatically. Voice, greeting and call forwarding are set on the Phone page.',
     inputSchema: z.object({ ai_employee_id: employeeId, country: z.string().regex(/^[A-Za-z]{2}$/).describe('Two-letter country code, for example US.') }),
     annotations: OUTBOUND
   }, async ({ ai_employee_id, country }) => {
     const row = await resolveEmployee(userId, ai_employee_id);
     const result = await withBudget(runFunction(phoneLineFunction, token, { business_id: row.id, action: 'activate', country: country.toUpperCase() }));
     if (!result.ok) return jsonText({ ok: false, error: result.data.error || 'number_failed', next_step: NUMBER_ERRORS[result.data.error] || 'The number could not be added right now. Try once more.', links: { phone: links(row.id).phone, account: ACCOUNT_URL } });
-    return jsonText({ ok: true, phone_number: result.data.number?.e164 || '', can_call_out: Boolean(result.data.number?.can_call), next_step: 'Tell the user the number. They can choose the voice and greeting on the Phone page (links.phone).', links: { phone: links(row.id).phone } });
+    return jsonText({ ok: true, phone_number: result.data.number?.e164 || '', can_call_out: Boolean(result.data.number?.can_call), credits_used: result.data.charged ?? 200, next_step: 'Tell the user the number and that the one-time 200 credits were taken. They can choose the voice and greeting on the Phone page (links.phone).', links: { phone: links(row.id).phone } });
   });
 
   register('request_phone_number', {

@@ -4,6 +4,7 @@ import { acceptOnLiveKitTrunk, buyTelnyxNumber, telnyxConfigured } from '../../l
 import { buyTwilioNumber, twilioConfigured } from '../../lib/automation/twilio.mjs';
 import { decryptSecret, encryptSecret } from '../../lib/automation/crypto.mjs';
 import { notifyHansoraTeam } from '../../lib/automation/team-notify.mjs';
+import { chargeCredits, refundCredits } from '../../lib/automation/billing.mjs';
 import { countryForNumber } from '../../lib/automation/phone-outgoing.mjs';
 import { createImportTrunk, deleteImportTrunk, newSipCredentials, setTrunkNumbers, sipAddress } from '../../lib/automation/sip-import.mjs';
 
@@ -14,7 +15,10 @@ const MAX_IMPORTED_NUMBERS = 10;
 // Hansora numbers cost Hansora money every month, so they are for owners who have bought credits and keep
 // enough for calls; a business can have several, also in the same country.
 const MAX_NUMBERS = 5;
+// A new Hansora number costs a one-time 200⚡ (20 stored credits), taken when the number is set up; owners need a
+// paid credit purchase (the $9.99 pack is enough) and the 200⚡ on their balance.
 const NUMBER_MIN_CREDITS = 20; // stored credits = 200⚡
+const NUMBER_PRICE = NUMBER_MIN_CREDITS;
 const CONTACT_METHODS = new Set(['whatsapp', 'telegram', 'email']);
 const CONTACT_WANTS = { local_number: 'wants_local_number', whatsapp_calls: 'wants_whatsapp_calls', forwarding_help: 'wants_forwarding_help' };
 // Providers that can buy a number on demand, in order of preference, each with
@@ -70,7 +74,7 @@ export async function handler(event) {
       ]);
       if (!paid) return { ok: false, reason: 'purchase_required', min_credits: NUMBER_MIN_CREDITS * 10 };
       if (!(Number(profile?.credits) >= NUMBER_MIN_CREDITS)) return { ok: false, reason: 'credits_required', min_credits: NUMBER_MIN_CREDITS * 10 };
-      return { ok: true, min_credits: NUMBER_MIN_CREDITS * 10 };
+      return { ok: true, min_credits: NUMBER_MIN_CREDITS * 10, price: NUMBER_PRICE * 10 };
     };
     if (event.httpMethod === 'GET') {
       const free = rows(await supabaseRequest('/rest/v1/automation_phone_numbers?status=eq.available&select=country&limit=1000'));
@@ -130,6 +134,16 @@ export async function handler(event) {
       if (!/^[A-Z]{2}$/.test(country)) return json(400, { error: 'invalid_country' });
       const access = await numberAccess();
       if (!access.ok) return json(access.reason === 'too_many_numbers' ? 409 : 402, { error: access.reason, access });
+      // The one-time 200⚡ first, once per click (request_id); it goes back if no number can be set up.
+      const requestId = typeof body.request_id === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(body.request_id) ? body.request_id : globalThis.crypto.randomUUID();
+      const priceKey = `phone_number:${businessId}:${requestId}`;
+      const paid = await chargeCredits({ businessId, idempotencyKey: priceKey, kind: 'phone_number', credits: NUMBER_PRICE, reference: { country } });
+      if (!paid.ok) return json(402, { error: 'credits_required', access: { ...access, ok: false, reason: 'credits_required' } });
+      const giveBack = async (status, payload) => {
+        await refundCredits(priceKey).catch(error => console.error('phone number refund failed', { businessId, message: error?.message }));
+        return json(status, { ...payload, refunded: true });
+      };
+      try {
       // Always a new number, also when the business already has one in this country.
       const assign = async () => { const result = await supabaseRequest('/rest/v1/rpc/automation_assign_new_phone_number', { method: 'POST', body: { p_business: businessId, p_country: country } }); return Array.isArray(result) ? result[0] : result; };
       let number = await assign();
@@ -142,16 +156,21 @@ export async function handler(event) {
           // A number LiveKit does not accept would ring into nothing, so it is kept out of use until fixed by hand.
           const accepted = await acceptOnLiveKitTrunk(bought.e164, { trunkId: provider.trunkId }).then(() => true, error => { console.error('livekit trunk update failed', { message: error?.message }); return false; });
           await serviceInsert('automation_phone_numbers', { e164: bought.e164, country, provider: provider.name, provider_number_id: bought.providerNumberId, livekit_outbound_trunk_id: provider.outboundTrunkId || null, status: accepted ? 'available' : 'disabled', label: accepted ? null : 'Not on the LiveKit trunk yet' }, { ignoreDuplicates: true });
-          if (!accepted) return json(503, { error: 'phone_line_setup_failed' });
+          if (!accepted) return await giveBack(503, { error: 'phone_line_setup_failed' });
           number = await assign();
           break;
         }
       }
-      if (!number?.e164) return json(409, { error: 'no_number_available', ...(failures.length ? { detail: failures.join('; ').slice(0, 300) } : {}) });
+      if (!number?.e164) return await giveBack(409, { error: 'no_number_available', ...(failures.length ? { detail: failures.join('; ').slice(0, 300) } : {}) });
       const numbers = await assignedNumbers();
       await syncChannel(numbers);
       await serviceUpdate('automation_channel_connections', `business_id=eq.${encodeURIComponent(businessId)}&channel_type=eq.phone&connected_at=is.null`, { provider: number.provider || 'phone', connected_at: new Date().toISOString() });
-      return json(200, { number: publicNumber(number), numbers });
+      return json(200, { number: publicNumber(number), numbers, charged: NUMBER_PRICE * 10 });
+      } catch (error) {
+        // Nothing was set up: the 200⚡ goes back before the error is reported.
+        console.error('phone number setup failed', { businessId, message: error?.message });
+        return await giveBack(503, { error: 'phone_line_setup_failed' });
+      }
     }
 
     // "import_sip": the owner's own SIP number. Hansora gives them an address, username and password for their provider.

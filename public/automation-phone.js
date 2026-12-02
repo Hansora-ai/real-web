@@ -22,6 +22,9 @@
   let saved = {};
   // numbers: the business's Hansora numbers (one per country). requests: the owner's contact requests per country.
   let line = { numbers:[], countries:[], requests:[], loaded:false, where:'' };
+  // A new Hansora number: a one-time 200⚡ (automation-phone-line.mjs NUMBER_PRICE). Declared up here because render()
+  // runs before the helpers below.
+  const NUMBER_PRICE = 200;
   // WhatsApp calls state (see whatsappDetail); declared here because render() runs before the helpers below.
   let waCalls = { loading: true };
   // Every country an owner can pick. Countries where local numbers are being
@@ -373,10 +376,10 @@
       ? `<div class="ui-note" style="border-color:rgba(52,199,89,.4)"><strong style="color:var(--text)">Live.</strong> Your AI employee answers calls to <strong style="color:var(--text)">${liveNumbers().map(item => escapeHtml(item.e164)).join(', ')}</strong>.${data.number_mode === 'forward' ? '' : ' Call it from any phone to check.'}${canGetNumber() ? ` To add your ${escapeHtml(countryName(targetCountry()))} number, click <strong>${escapeHtml(getNumberLabel())}</strong> below.` : ''}</div>`
       : '';
     const next = liveNumbers().length ? ''
-      : canGetNumber() ? `<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> Click <strong>${escapeHtml(getNumberLabel())}</strong> below and your number is ready in seconds. The test above already works.</div>`
+      : canGetNumber() ? numberOffer()
         : line.where ? `<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> The test above already works.<div style="margin-top:12px">${notLiveOffer()}</div></div>`
           : '<div class="ui-note" style="border-color:rgba(255,184,0,.45)"><strong style="color:var(--text)">Not live yet.</strong> Choose where your business is in step 1. <button class="ui-btn ghost" type="button" id="phone-go-number" style="border:1px solid var(--border);margin-top:10px">Choose your country</button></div>';
-    $('#phone-live').innerHTML = live + (numberBlocked() ? accessCard() : next);
+    $('#phone-live').innerHTML = live + (numberBlocked() ? accessCard() : next) + (live && canGetNumber() ? numberOffer() : '');
     $('#phone-go-number')?.addEventListener('click', () => { step = 1; render(); });
   }
   async function save({ quiet = false } = {}) {
@@ -447,11 +450,25 @@
     const [title, body, button] = access.reason === 'too_many_numbers'
       ? [`You have ${access.max || 5} phone numbers`, 'That is the most one AI employee can have. Turn off a number you no longer use to add another, or contact us if you need more.', '<a class="ui-btn secondary sm" href="automation-contact.html">Contact us</a>']
       : access.reason === 'credits_required'
-        ? ['Top up to get a phone number', `A new number needs at least ${min}⚡ on your balance, so your AI can take calls from the first day. Calls are billed per minute from your credits.`, '<a class="ui-btn primary sm" href="automation-pricing.html">Buy credits</a>']
-        : ['Phone numbers come with a credit purchase', `Your own number is available once you have bought credits and have at least ${min}⚡ on your balance. Calls are billed per minute from your credits. Until then, test your AI with Test a call.`, '<a class="ui-btn primary sm" href="automation-pricing.html">Buy credits</a>'];
+        ? ['Top up to get your phone number', `Your number is a one-time ${min}⚡ from your balance. Top up, then get it here in seconds. Calls use credits per minute.`, '<a class="ui-btn primary sm" href="automation-pricing.html">Buy credits</a>']
+        : ['Phone numbers come with any credit pack', `Buy any pack (from $9.99) and your own number is a one-time ${min}⚡. Calls use credits per minute. Until then, try your AI with Test a call.`, '<a class="ui-btn primary sm" href="automation-pricing.html">Buy credits</a>'];
     return `<div class="ui-note" style="border-color:rgba(76,141,255,.5);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><span style="flex:1;min-width:220px"><strong style="display:block;color:var(--text);font-size:15px;margin-bottom:4px">${title}</strong>${body}</span>${button}</div>`;
   }
-  function getNumberLabel() { const country = targetCountry(); return country === line.where ? `Save and get my ${countryName(country)} number` : `Save and get a ${countryName(country)} number to forward to`; }
+  function getNumberLabel() { const country = targetCountry(); return `${country === line.where ? `Get my ${countryName(country)} number` : `Get a ${countryName(country)} number to forward to`} · ${NUMBER_PRICE}⚡`; }
+  // The last step: what the owner gets for the one-time 200⚡, before they click.
+  function numberOffer() {
+    const country = targetCountry();
+    const flag = /^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map(c => 127397 + c.charCodeAt(0))) : '📞';
+    const item = text => `<li style="display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13.5px"><span style="display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--green-soft);color:var(--green);font-size:11px;font-weight:700">✓</span>${text}</li>`;
+    return `<div style="margin-top:12px;padding:18px 20px;border:1px solid var(--accent-line);border-radius:16px;background:linear-gradient(135deg,var(--accent-soft),transparent 70%)">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--surface-3);font-size:24px" aria-hidden="true">${flag}</span>
+        <span style="flex:1;min-width:0"><strong style="display:block;color:var(--text);font-size:16px">Your ${escapeHtml(countryName(country))} phone number</strong><small style="color:var(--text-3)">Your AI employee answers every call, day and night</small></span>
+        <span style="text-align:right;flex:none"><strong style="display:block;color:var(--text);font-size:24px;line-height:1">${NUMBER_PRICE}⚡</strong><small style="color:var(--text-3)">one time</small></span>
+      </div>
+      <ul style="list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px">${item('Ready in seconds')}${item('Calls use credits per minute')}${item('Turn it off any time')}</ul>
+    </div>`;
+  }
   function renderLine() {
     if (!line.loaded) return;
     if (line.error) { $('#option-detail').innerHTML = '<p class="ui-hint">Phone numbers could not be loaded. Refresh the page to try again.</p>'; return; }
@@ -606,6 +623,7 @@
       if (!value) { showError(`Enter your ${CONTACT_METHODS[method][0]}.`); return; }
       extra = { method, value, wants:[...box.dataset.wants.split(','), ...(mode() === 'forward' ? ['forwarding_help'] : [])], country:line.where };
     }
+    if (action === 'activate') extra = { request_id: (globalThis.crypto?.randomUUID?.() || `r${Date.now()}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '') };
     button.disabled = true; $('#phone-error').hidden = true;
     try {
       if (api.isLocalPreview && action !== 'activate' && action !== 'release') throw new Error('This works on the live site, not in the local preview.');
@@ -626,9 +644,9 @@
         await save({ quiet:true });
         ui.toast('Added. Enter these settings in your SIP provider, then make a test call.'); renderLine(); setState(); if (step === 4) render(); return;
       }
-      if (!response.ok) throw new Error(({ no_number_available:'No number could be set up in that country right now. Please choose another or contact us.', phone_agent_configuration_incomplete:'Finish setting up your AI employee first.', credits_required:'Top up to at least 200⚡ to get a phone number.', purchase_required:'Phone numbers are available after your first credit purchase.', too_many_numbers:'This AI employee already has the most numbers allowed. Turn one off to add another.', phone_line_setup_failed:'Your number is being set up. Please try again in a few minutes or contact us.' }[payload.error] || 'The phone line could not be changed. Please try again.') + (payload.detail ? ` (${payload.detail})` : ''));
+      if (!response.ok) throw new Error(({ no_number_available:'No number could be set up in that country right now. Please choose another or contact us.', phone_agent_configuration_incomplete:'Finish setting up your AI employee first.', credits_required:'Your number is a one-time 200⚡. Top up your credits to get it.', purchase_required:'Phone numbers come with any credit pack, then cost a one-time 200⚡.', too_many_numbers:'This AI employee already has the most numbers allowed. Turn one off to add another.', phone_line_setup_failed:'Your number is being set up. Please try again in a few minutes or contact us.' }[payload.error] || 'The phone line could not be changed. Please try again.') + (payload.refunded ? ' Nothing was charged.' : '') + (payload.detail ? ` (${payload.detail})` : ''));
       line.numbers = Array.isArray(payload.numbers) ? payload.numbers : payload.number ? [payload.number] : [];
-      if (action === 'activate') { await save({ quiet:true }); line.modeTouched = false; keepSipMode(); if (payload.number) showCelebration(payload.number); loadLine(); }
+      if (action === 'activate') { await save({ quiet:true }); line.modeTouched = false; keepSipMode(); if (payload.number) showCelebration(payload.number); loadLine(); window.dispatchEvent?.(new Event('hansora:credits-changed')); }
       else { if (!line.numbers.some(item => item.imported)) line.sip = null; line.modeTouched = false; keepSipMode(); ui.toast(imported ? 'Number removed.' : 'Number turned off.'); }
       renderLine(); setState(); render();
     } catch (error) { showError(error.message); }
