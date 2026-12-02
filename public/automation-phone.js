@@ -406,7 +406,7 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'phone_line_unavailable');
       const numbers = Array.isArray(payload.numbers) ? payload.numbers : payload.number ? [payload.number] : [];
-      line = { ...line, numbers, countries:payload.countries || [], requests:payload.requests || [], sip:payload.sip || null, access:payload.access || { ok:true }, loaded:true, error:false };
+      line = { ...line, numbers, countries:payload.countries || [], requests:payload.requests || [], sip:payload.sip || null, access:payload.access || { ok:true }, ownerSetup:payload.owner_setup || null, loaded:true, error:false };
     } catch (_) { line = { ...line, numbers:[], countries:[], loaded:true, error:true }; }
     keepSipMode();
     renderLine(); setState(); render();
@@ -474,9 +474,19 @@
       <ul style="list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px">${item('Ready in seconds')}${item('Calls use credits per minute')}${item('Turn it off any time')}</ul>
     </div>`;
   }
+  // Owner only (the server sends owner_setup to the owner account): why numbers cannot be bought automatically.
+  function renderOwnerSetup() {
+    let box = $('#owner-setup-note');
+    const s = line.ownerSetup;
+    if (!s) { box?.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'owner-setup-note'; box.setAttribute('data-no-i18n', ''); $('#phone-live')?.before(box); }
+    const ok = s.buyable_countries.length > 0;
+    box.innerHTML = `<div class="ui-note" style="margin-top:16px;border-color:${ok ? 'rgba(52,199,89,.45)' : 'rgba(255,107,107,.6)'}"><strong style="color:var(--text)">Owner check:</strong> ${ok ? `numbers can be bought automatically in ${s.buyable_countries.join(', ')}.` : 'no number provider is set up on the server, so numbers cannot be bought automatically.'}${s.twilio_missing.length ? ` Twilio is missing: <code>${s.twilio_missing.join(', ')}</code>.` : ' Twilio settings: all present.'}${s.telnyx_missing.length < 3 && s.telnyx_missing.length ? ` Telnyx is missing: <code>${s.telnyx_missing.join(', ')}</code>.` : ''}</div>`;
+  }
   function renderLine() {
     if (!line.loaded) return;
     syncCallsCard();
+    renderOwnerSetup();
     if (line.error) { $('#option-detail').innerHTML = '<p class="ui-hint">Phone numbers could not be loaded. Refresh the page to try again.</p>'; return; }
     const where = line.where, name = escapeHtml(countryName(where));
     const local = !where || readyCountries().has(where);

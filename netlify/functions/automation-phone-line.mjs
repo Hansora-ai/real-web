@@ -5,6 +5,7 @@ import { buyTwilioNumber, twilioConfigured } from '../../lib/automation/twilio.m
 import { decryptSecret, encryptSecret } from '../../lib/automation/crypto.mjs';
 import { notifyHansoraTeam } from '../../lib/automation/team-notify.mjs';
 import { chargeCredits, refundCredits } from '../../lib/automation/billing.mjs';
+import { OWNER_ID } from '../../lib/business/access.mjs';
 import { countryForNumber } from '../../lib/automation/phone-outgoing.mjs';
 import { createImportTrunk, deleteImportTrunk, newSipCredentials, setTrunkNumbers, sipAddress } from '../../lib/automation/sip-import.mjs';
 
@@ -84,7 +85,14 @@ export async function handler(event) {
       const requests = rows(await supabaseRequest(`/rest/v1/automation_phone_country_requests?user_id=eq.${encodeURIComponent(user.id)}&select=country,contact_method,contact_value,wants_local_number,wants_whatsapp_calls,wants_forwarding_help&limit=300`).catch(() => []));
       const numbers = await assignedNumbers();
       const sip = numbers.some(item => item.imported) ? importDetails(await importTrunk()) : null;
-      return json(200, { numbers, number: numbers[0] || null, countries, requests, sip, access: await numberAccess() });
+      // Owner only: which number providers this server can use, and the names (never values) of missing settings.
+      const missing = names => names.filter(name => !String(process.env[name] || '').trim());
+      const setup = user.id === OWNER_ID ? {
+        buyable_countries: buyableCountries(),
+        twilio_missing: missing(['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_TRUNK_SID', 'LIVEKIT_TWILIO_TRUNK_ID']),
+        telnyx_missing: missing(['TELNYX_API_KEY', 'TELNYX_CONNECTION_ID', 'LIVEKIT_TELNYX_TRUNK_ID'])
+      } : undefined;
+      return json(200, { numbers, number: numbers[0] || null, countries, requests, sip, access: await numberAccess(), ...(setup ? { owner_setup: setup } : {}) });
     }
 
     // "pick" records that the owner looked at a country, so Hansora sees demand even if they leave.
