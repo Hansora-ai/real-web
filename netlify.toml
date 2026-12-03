@@ -146,6 +146,11 @@
 path = "/*"
 function = "inject-bottom-nav-inline"
 
+# --- Link previews: every page without its own og:image gets the Automation or Creative preview picture ---
+[[edge_functions]]
+path = "/*"
+function = "link-preview"
+
 # Automation pages: CSS/JS are reused from the browser for 5 minutes, then shown instantly from cache while the
 # browser checks for a newer copy in the background (no waiting on every page switch). Files carry ?v= versions.
 [[headers]]
