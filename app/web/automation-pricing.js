@@ -7,7 +7,7 @@
   const RU_SUCCESS_URL = 'https://hansora.co/russian-payment-success.html';
 
   // Prices per action in ⚡. Must match lib/automation/billing.mjs (automationPrices and AUTOMATION_PLANS).
-  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 9 };
+  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 10 };
   const PAYG_DISCOUNT = 0.3; // shown as the pay-as-you-go sale, like the Hansora Creative pricing page
 
   // Pay as you go: the same packs and products as the Hansora Creative pricing page, because credits are one shared
@@ -22,9 +22,9 @@
 
   // Monthly plans (Dodo subscriptions). credits = ⚡ added every paid month. product = the Dodo subscription link.
   const PLANS = [
-    { id: 'automation_lite_monthly', name: 'Lite', price: 25, credits: 2500, product: 'app-store', /* App: sold through Apple/Google (app/iap.js), not website checkout */ note: 'Try it with your business', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 9 } },
-    { id: 'automation_starter_monthly', name: 'Starter', price: 49, credits: 4900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQYSDnUbMHvi9Gt6yy', note: 'One busy shop', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 0.8, voiceMinute: 8 } },
-    { id: 'automation_growth_monthly', name: 'Growth', price: 99, credits: 9900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQrUC5gB5c3Jk8zZE9', note: 'Lots of Instagram comments', popular: true, rates: { aiReply: 0.9, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 8 } },
+    { id: 'automation_lite_monthly', name: 'Lite', price: 25, credits: 2500, product: 'app-store', /* App: sold through Apple/Google (app/iap.js), not website checkout */ note: 'Try it with your business', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 10 } },
+    { id: 'automation_starter_monthly', name: 'Starter', price: 49, credits: 4900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQYSDnUbMHvi9Gt6yy', note: 'One busy shop', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 0.8, voiceMinute: 9 } },
+    { id: 'automation_growth_monthly', name: 'Growth', price: 99, credits: 9900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQrUC5gB5c3Jk8zZE9', note: 'Lots of Instagram comments', popular: true, rates: { aiReply: 0.9, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 9 } },
     { id: 'automation_business_monthly', name: 'Business', price: 149, credits: 14900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeR55QAhlX4ViGBTCF4', note: 'Every channel and phone calls', rates: { aiReply: 0.8, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 8 } }
   ];
   // No longer sold: shown only to owners who already have it ("You are on …").
@@ -38,6 +38,11 @@
   const packsGrid = document.querySelector('#pricing-packs');
   const plansGrid = document.querySelector('#pricing-plans');
   let mode = 'payg'; let payment = 'international'; let subscription = null;
+  // The soft light on the Monthly option (automation-ui.css .ui-cue) shows until the visitor opens Monthly once.
+  const MONTHLY_CUE_KEY = 'hansora.automation.monthlyCueSeen';
+  let monthlyCueSeenCache = null;
+  function monthlyCueSeen() { if (monthlyCueSeenCache === null) { try { monthlyCueSeenCache = localStorage.getItem(MONTHLY_CUE_KEY) === '1'; } catch (_) { monthlyCueSeenCache = false; } } return monthlyCueSeenCache; }
+  function markMonthlyCueSeen() { monthlyCueSeenCache = true; try { localStorage.setItem(MONTHLY_CUE_KEY, '1'); } catch (_) {} }
 
   const icon = name => ui?.icon(name) || '';
   const li = (name, html) => `<li>${icon(name)}<span>${html}</span></li>`;
@@ -146,7 +151,7 @@
     const ruButton = document.querySelector('button[data-payment="ru"]');
     ruButton.disabled = mode === 'monthly'; ruButton.title = mode === 'monthly' ? 'Monthly plans are paid with an international card' : '';
     document.querySelector('#pricing-shared').textContent = payment === 'ru' ? 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in Russian rubles.' : 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in USD.';
-    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); button.classList.toggle('ui-cue', button.dataset.mode === 'monthly' && !on && !monthlyCueSeen()); });
     document.querySelectorAll('button[data-payment]').forEach(button => { const on = button.dataset.payment === payment; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
     renderPacks(); renderPlans(); renderCurrent();
   }
@@ -160,7 +165,7 @@
   document.querySelector('.ui-pricing-switches').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode],button[data-payment]'); if (!button) return;
     if (button.disabled) return;
-    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') payment = 'international'; } else payment = button.dataset.payment;
+    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') { payment = 'international'; markMonthlyCueSeen(); } } else payment = button.dataset.payment;
     try { localStorage.setItem('hansora.automation.pricing.v1', JSON.stringify({ mode, payment })); } catch (_) {}
     render();
   });

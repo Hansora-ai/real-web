@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.11.24-1';
+  var HANSORA_BUILD = '2026.12.03-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
@@ -44,7 +44,11 @@
     return url;
   }
   var nativeFetch = window.fetch;
+  var isStorageUpload = function (m, u) { return /^(PUT|POST)$/i.test(m || '') && /\/storage\/v1\/object\/(upload\/sign|sign)\//.test(String(u)); };
   window.fetch = function (input, init) {
+    // File uploads to the storage's signed link: the WebView's own fetch (see the XMLHttpRequest note below).
+    var u = typeof input === 'string' || input instanceof URL ? String(input) : input && input.url;
+    if (native && window.CapacitorWebFetch && isStorageUpload((init && init.method) || (input && input.method), u)) return window.CapacitorWebFetch.call(window, input, init);
     if (typeof input === 'string' || input instanceof URL) return nativeFetch.call(this, serverUrl(input), init);
     if (input && input.url && serverUrl(input.url) !== input.url) return nativeFetch.call(this, new Request(serverUrl(input.url), input), init);
     return nativeFetch.call(this, input, init);
@@ -55,6 +59,23 @@
     args[1] = serverUrl(url);
     return open.apply(this, args);
   };
+  // File uploads (videos, photos, audio) to the storage's signed upload link: send them with the WebView's own
+  // XMLHttpRequest. Capacitor's native HTTP would turn the whole file into one huge text string first, which fails
+  // for videos on Android (and gives no progress). Storage accepts uploads from the app directly (CORS *).
+  var W = window.CapacitorWebXMLHttpRequest, CapXHR = window.XMLHttpRequest;
+  if (native && W && W.open && CapXHR !== W.constructor) {
+    window.XMLHttpRequest = function () {
+      var x = new CapXHR(), raw = false;
+      var pOpen = x.open, pSet = x.setRequestHeader, pSend = x.send, pAbort = x.abort;
+      x.open = function (m, u) { raw = isStorageUpload(m, u); return (raw ? W.open : pOpen).apply(this, arguments); };
+      x.setRequestHeader = function () { return (raw ? W.setRequestHeader : pSet).apply(this, arguments); };
+      x.send = function () { return (raw ? W.send : pSend).apply(this, arguments); };
+      x.abort = function () { return (raw ? W.abort : pAbort).apply(this, arguments); };
+      return x;
+    };
+    window.XMLHttpRequest.prototype = CapXHR.prototype;
+    ['UNSENT', 'OPENED', 'HEADERS_RECEIVED', 'LOADING', 'DONE'].forEach(function (k, i) { window.XMLHttpRequest[k] = i; });
+  }
   // Sound and video from the server (e.g. the phone voice ▶ preview): /.netlify/… lives on hansora.co, not in the app.
   if (native) {
     var NativeAudio = window.Audio;

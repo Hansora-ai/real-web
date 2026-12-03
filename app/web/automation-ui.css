@@ -993,3 +993,58 @@ body[data-comment-platform="tiktok"] .post-picker-grid img{width:100%;aspect-rat
 html[lang="hy"] .ui-row-sub,html[lang="ru"] .ui-row-sub{white-space:normal}
 /* Long Armenian/Russian row titles wrap instead of running under the badge */
 html[lang="hy"] .ui-row-title,html[lang="ru"] .ui-row-title{overflow-wrap:anywhere;min-width:0}
+
+/* Call recording: pinned at the top of a recorded call in the inbox, big and easy to play. */
+.ui-call-recordings{position:sticky;top:-1px;z-index:3;display:grid;gap:8px;margin:0 0 12px;padding:6px 0 8px;background:var(--bg,#08090b)}
+.ui-call-recording{display:grid;gap:10px;padding:14px 16px;border:1px solid rgba(79,156,255,.45);border-radius:14px;background:linear-gradient(135deg,rgba(79,156,255,.14),rgba(139,92,246,.10));box-shadow:0 8px 24px -14px rgba(79,156,255,.6)}
+.ui-call-recording-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ui-call-recording-head strong{font-size:15px;color:var(--text)}
+.ui-call-recording-head small{margin-left:auto;color:var(--text-2);font-size:12.5px}
+.ui-call-recording-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(79,156,255,.2);font-size:18px}
+.ui-call-recording-player{margin:0}
+.ui-call-recording-player audio{display:block;width:100%;height:44px}
+.ui-call-recording-gone{margin:0;color:var(--text-2);font-size:13px}
+.phone-record-setting{margin-top:16px;padding:14px 16px;border:1px solid rgba(79,156,255,.45);border-radius:14px;background:rgba(79,156,255,.08)}
+.phone-record-setting strong{font-size:15px}
+.phone-record-setting.off{border-color:var(--border);background:transparent}
+/* Longer Russian and Armenian labels: keep the inbox list header inside its column (badges wrap, filter tabs scroll). */
+.ui-inbox-list{min-width:0;overflow:hidden}
+.ui-inbox-list-head{grid-template-columns:minmax(0,1fr)}
+.ui-inbox-title{flex-wrap:wrap;min-width:0;row-gap:6px}
+.ui-inbox-list-head{gap:8px}
+.ui-inbox-list .ui-filter-pills{min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
+.ui-inbox-list .ui-filter-pills::-webkit-scrollbar{display:none}
+.ui-inbox-list .ui-filter-pills button{height:26px;padding:0 9px;font-size:11.5px;gap:5px;flex:none;scroll-snap-align:start}
+.ui-inbox-list .ui-stage-pills{margin-top:0}
+/* Phones, longer Russian and Armenian labels: keep headers and switches inside the screen. */
+@media(max-width:640px){
+  .ui-connect-head>div{flex:1 1 calc(100% - 80px)}
+}
+@media(max-width:700px){
+  .ui-pricing-switches .ui-platform-switch{max-width:100%;box-sizing:border-box}
+  .ui-pricing-switches .ui-platform-switch button{min-width:0;white-space:normal;flex-wrap:wrap;justify-content:center;text-align:center;line-height:1.2}
+  .ui-pricing-switches .ui-platform-switch:first-child button{height:auto;min-height:50px;padding:8px 14px;row-gap:4px}
+  .ui-pricing-switches .ui-platform-switch:last-child button{height:auto;min-height:44px;padding:6px 10px;font-size:14px}
+  .ui-pricing-switches em{white-space:normal}
+}
+@media(max-width:700px){
+  .ui-compare-head{min-width:0;max-width:100%}
+  .ui-pricing-hero .ui-badge,.ui-compare-head .ui-badge{max-width:100%;height:auto;min-height:24px;white-space:normal;text-align:center;line-height:1.3;padding:4px 10px}
+  .ui-vs-switch{display:flex;width:100%;max-width:100%;box-sizing:border-box}
+  .ui-vs-switch button{flex:1 1 0;min-width:0;height:auto;min-height:36px;white-space:normal;text-align:center;justify-content:center;line-height:1.2;padding:6px 10px}
+}
+/* Segmented choices with long Russian/Armenian labels wrap inside their half instead of widening the card. */
+.ui-segmented label{min-width:0}.ui-segmented span{white-space:normal;height:auto;min-height:32px;text-align:center;line-height:1.2;padding:4px 6px}
+/* Pricing: a quiet "look here" cue on the Monthly option while pay as you go is shown. A thin light travels around the
+   button's edge with a soft breathing halo; it stays inside the switch, never blinks, and is removed for good once the
+   visitor opens Monthly. Reduced motion: a still accent edge instead. */
+@property --ui-cue-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+.ui-pricing-switches button.ui-cue{position:relative;isolation:isolate;color:var(--text)}
+.ui-pricing-switches button.ui-cue::before,.ui-pricing-switches button.ui-cue::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.ui-pricing-switches button.ui-cue::before{padding:1.5px;background:conic-gradient(from var(--ui-cue-angle),transparent 0deg,transparent 210deg,color-mix(in srgb,var(--green) 55%,transparent) 270deg,var(--green) 318deg,color-mix(in srgb,var(--accent-2) 85%,transparent) 340deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:ui-cue-orbit 3.6s linear infinite}
+.ui-pricing-switches button.ui-cue::after{z-index:-1;background:radial-gradient(120% 140% at 50% 50%,var(--green-soft),transparent 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 22%,transparent),0 0 10px color-mix(in srgb,var(--green) 18%,transparent);opacity:.35;animation:ui-cue-breathe 3.6s ease-in-out infinite}
+.ui-pricing-switches button.ui-cue em{box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 28%,transparent)}
+.ui-pricing-switches button.ui-cue:hover::after{opacity:1}
+@keyframes ui-cue-orbit{to{--ui-cue-angle:360deg}}
+@keyframes ui-cue-breathe{0%,100%{opacity:.3}50%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){.ui-pricing-switches button.ui-cue::before{animation:none;background:color-mix(in srgb,var(--green) 45%,transparent)}.ui-pricing-switches button.ui-cue::after{animation:none;opacity:.6}}
