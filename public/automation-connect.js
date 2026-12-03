@@ -122,6 +122,10 @@
   } else if (channel === 'tiktok' && params.get('tiktok') === 'error') {
     showError(params.get('reason') === 'expired' ? 'The TikTok window took too long. Press Continue with TikTok again.' : `TikTok could not be connected${params.get('reason') ? `: ${params.get('reason')}` : ''}. Please try again.`);
   }
+  // The "just connected" marker is shown once; a later reload reads the real state from the database.
+  if (channel === 'tiktok' && params.has('tiktok')) {
+    try { const clean = new URL(location.href); ['tiktok', 'reason'].forEach(key => clean.searchParams.delete(key)); history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } catch (_) {}
+  }
   loading.hidden = true;
   workflow.hidden = false;
   if (isLive) { highestUnlocked = 3; renderReview(); showStep(3); } else showStep(0);
@@ -189,7 +193,9 @@
   }
 
   function renderAccounts() {
-    const accounts=connectedAccount?[connectedAccount]:config.accounts;
+    // The sample accounts (e.g. "Luma Studio") are only for the demo; a real owner never sees them.
+    const channelName = config.title.replace('Connect ', '');
+    const accounts=connectedAccount?[connectedAccount]:api.isLocalPreview?config.accounts:[{name:`Your ${channelName} account`,detail:`${channelName} account`,mark:ACCOUNT_MARK}];
     document.querySelector('#account-options').innerHTML = accounts.map((account,index) => `<label class="ui-option"><input type="radio" name="connected_account" value="${escapeHtml(account.detail)}"${index === 0 ? ' checked' : ''}><span class="ui-option-mark">${escapeHtml(account.mark)}</span><span class="ui-option-text"><strong>${escapeHtml(account.name)}</strong><small>${escapeHtml(account.detail)}</small></span><span class="ui-option-radio" aria-hidden="true"></span></label>`).join('');
     selectedAccount = accounts[0]?.detail||'';
   }
@@ -315,6 +321,10 @@
     if (!document.querySelector('#connection-state').classList.contains('green')) setConnected(false);
     updateFooter();
     if (channel === 'instagram') showInstagramProfile();
+    else if (connectedAccount?.name) {
+      document.querySelector('#provider-button-label').textContent = `Connected as ${connectedAccount.name}`;
+      document.querySelector('#provider-button-help').textContent = 'To use another account, press Disconnect first.';
+    }
   }
   // After Instagram is connected: show the account's photo and @username, so the owner sees it worked.
   // (A flag on the function, not a let: this runs during loadDraft, before later lines of this body.)
@@ -365,7 +375,12 @@
     }
     try { localStorage.removeItem(`hansora_${channel}_connection_preview`); } catch (_) {}
     window.HansoraUI.toast(`${name} disconnected`);
-    setTimeout(() => location.reload(), 900);
+    setTimeout(() => {
+      // Drop the one-time "just connected" markers from the address, or the reload shows the account as connected again.
+      const clean = new URL(location.href);
+      ['tiktok', 'authorized', 'account', 'reason'].forEach(key => clean.searchParams.delete(key));
+      location.replace(clean.pathname + clean.search + clean.hash);
+    }, 900);
   });
   function yesNo(selector) { return checked(selector) ? 'On' : 'Off'; }
   function checked(selector) { return document.querySelector(selector).checked; }
