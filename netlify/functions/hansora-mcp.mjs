@@ -75,6 +75,7 @@ const BUSY_STEPS = {
 // card unless the user asks.
 const CHECK_CARD_WINDOW_MS = 6 * 60 * 60 * 1000;
 const STILL_GENERATING_STEP = 'Still generating. The card that started it shows the progress and the result by itself, so do not call get_generation again on your own: each call adds another card. Call it again only when the user asks about the status or the result.';
+const READY_SHOWN_STEP = 'The card that started it already shows the result, so do not call get_generation again for it: each call adds another card.';
 const CARD_FOLLOWS_RUN = 'Tell the user briefly that it has started. The card shows progress and the result by itself, so do not call get_generation on your own; call it only when the user asks about the status or the result, or says they cannot see it.';
 
 function toolError(error, kind = 'read') {
@@ -1831,6 +1832,7 @@ export function createHansoraServer(ctx) {
         }
       }
       if (startedHere && presented.status === 'processing' && !presented.next_step) presented.next_step = STILL_GENERATING_STEP;
+      if (startedHere && presented.status === 'ready') presented.next_step = [presented.next_step, READY_SHOWN_STEP].filter(Boolean).join(' ');
       // A video the user upscaled from its card: the card switches to the upscale, also after ChatGPT rebuilds it.
       if (presented.status === 'ready' && generation.kind === 'video') {
         const upscale = await getUpscaleOf(userId, run_id).catch(() => '');

@@ -1672,6 +1672,10 @@ test('the assistant checking a run it just started gets the slim card and is tol
   const done = await callTool('get_generation', { run_id: 'u-mcp-ready' }, { credits: 3, generations: [ready] });
   assert.equal(done.result.structuredContent.card_view, 'compact');
   assert.equal(done.result.structuredContent.result_url, 'https://cdn.test/cabin.png', 'the assistant still gets the link for its reply');
+  const clip = { ...ready, kind: 'video', result_url: 'https://cdn.test/clip.mp4', meta: { ...ready.meta, run_id: 'u-mcp-clip', model: 'wan-3' } };
+  const shown = await callTool('get_generation', { run_id: 'u-mcp-clip' }, { credits: 3, generations: [clip] });
+  assert.equal(shown.result.structuredContent.card_view, 'compact');
+  assert.match(shown.result.structuredContent.next_step, /exact link[\s\S]*already shows the result, so do not call get_generation again/);
   const working = { ...ready, result_url: null, meta: { ...ready.meta, run_id: 'u-mcp-busy', status: 'processing' } };
   const busy = await callTool('get_generation', { run_id: 'u-mcp-busy' }, { credits: 3, generations: [working] });
   assert.equal(busy.result.structuredContent.card_view, 'compact');
