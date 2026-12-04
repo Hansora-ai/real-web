@@ -44,3 +44,12 @@ test('the waiting note follows the chat language, not only the business language
   await sendWaitingNote({ businessId: 'b', conversation: { id: 'c', ai_enabled: false, status: 'open' }, settings: {}, provider: 'telegram', send: async text => sent.push(text), deps });
   assert.equal(sent[0], waitingNoteText('en'));
 });
+
+test('no waiting note for a message in the same burst as the AI hand-over', async () => {
+  const sent = [];
+  const deps = (at) => ({ first: async path => path.includes('sender_type=eq.ai') ? { content: 'Passed to the team.' } : path.includes('automation_messages') ? { id: 'm1', sender_type: 'ai', metadata: {}, occurred_at: at } : { primary_language: 'en' }, serviceInsert: async () => ({ id: 'n1' }), serviceUpdate: async () => ({}) });
+  const conversation = { id: 'c', ai_enabled: false, status: 'open' };
+  assert.equal(await sendWaitingNote({ businessId: 'b', conversation, settings: {}, provider: 'telegram', send: async text => sent.push(text), deps: deps(new Date(Date.now() - 4000).toISOString()) }), false);
+  assert.equal(await sendWaitingNote({ businessId: 'b', conversation, settings: {}, provider: 'telegram', send: async text => sent.push(text), deps: deps(new Date(Date.now() - 10 * 60000).toISOString()) }), true);
+  assert.equal(sent.length, 1);
+});
