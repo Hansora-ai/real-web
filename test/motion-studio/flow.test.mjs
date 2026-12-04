@@ -127,5 +127,5 @@ test("not enough credits, too long, and paying for a shorter video are refused",
   const before = credits();
   const cancelled = await (await post(plan, { run_id: started.run_id, cancel: true, reason: "transcription_failed" })).json();
   assert.equal(cancelled.refunded, true);
-  assert.equal(credits(), before + 2);
+  assert.equal(credits(), before + 3);
 });

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
-test("price: 2 credits per started 15 seconds, at least 2", () => {
-  assert.equal(motionCost(0), 2);
-  assert.equal(motionCost(10), 2);
-  assert.equal(motionCost(15), 2);
+test("price: 2 credits per started 15 seconds, at least 3", () => {
+  assert.equal(motionCost(0), 3);
+  assert.equal(motionCost(10), 3);
+  assert.equal(motionCost(15), 3);
   assert.equal(motionCost(16), 4);
   assert.equal(motionCost(60), 8);
   assert.equal(motionCost(180), 24);

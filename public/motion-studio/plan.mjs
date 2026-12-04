@@ -4,10 +4,10 @@ export const MAX_SECONDS = 180;
 export const FRAME_EVERY = 4; // one still picture every 4 seconds is sent to Claude
 export const MAX_FRAMES = 45;
 
-// Credits (1 credit = 10⚡ on the site). 2 credits per started 15 seconds, at least 2.
-// Covers transcription and the Claude call with a margin well above 30% at reAPI prices.
+// Credits (1 credit = 10⚡ on the site): 2 credits per started 15 seconds, at least 3 (30⚡), because
+// Claude designs and writes the code for a whole style even for a very short video.
 export const motionCost = (seconds) =>
-  Math.max(2, Math.ceil(Math.max(0, Number(seconds) || 0) / 15) * 2);
+  Math.max(3, Math.ceil(Math.max(0, Number(seconds) || 0) / 15) * 2);
 
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
