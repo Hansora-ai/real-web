@@ -70,3 +70,17 @@ test('which functions are moderated', () => {
   for (const name of ['run-audio', 'run-video-prompt-builder', 'run-virality-predictor-background', 'safe-run', 'kie-check']) assert.ok(!isModeratedGenerator(name), name);
   assert.equal(screeningText({ httpMethod: 'POST', body: '{"prompt":"x","image_urls":["https://a"]}' }, 'run-x').text, 'x');
 });
+
+test('a brief Creem hiccup is retried once, so the user never sees it', async () => {
+  let n = 0;
+  const fetchImpl = async () => { n += 1; if (n === 1) throw new Error('timeout'); return new Response(JSON.stringify({ id: 'mod_2', decision: 'allow' }), { status: 200 }); };
+  const g = generator();
+  const res = await withCreemModeration(g.handler, 'run-kling-40', { apiKey: 'creem_live1', fetchImpl })(post({ prompt: 'a fox' }));
+  assert.equal(res.statusCode, 200); assert.equal(n, 2); assert.equal(g.seen[0].headers['x-creem-moderation-id'], 'mod_2');
+});
+
+test('a rejected key is not retried', async () => {
+  const c = creem('allow', { status: 401 }), g = generator();
+  await withCreemModeration(g.handler, 'run-kling-40', { apiKey: 'creem_live1', fetchImpl: c.fetchImpl })(post({ prompt: 'a fox' }));
+  assert.equal(c.calls.length, 1);
+});
