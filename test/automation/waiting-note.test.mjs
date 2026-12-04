@@ -31,3 +31,16 @@ test('no second note, and none when the team is already writing or the AI is on'
   assert.equal(waitsForTeam(waiting, { automatic_replies: false }), false);
   assert.equal(waitingNoteText('xx'), waitingNoteText('en'));
 });
+
+test('the waiting note follows the chat language, not only the business language', async () => {
+  const { noteLanguage } = await import('../../lib/automation/waiting-note.mjs');
+  assert.equal(noteLanguage('Thank you for reaching out! I have passed your proposal to our team.', 'hy'), 'en');
+  assert.equal(noteLanguage('Շնորհակալություն, փոխանցել եմ թիմին', 'en'), 'hy');
+  assert.equal(noteLanguage('Спасибо, передал команде', 'hy'), 'ru');
+  assert.equal(noteLanguage('Gracias, lo pasé al equipo', 'es'), 'es');
+  assert.equal(noteLanguage('', 'hy'), 'hy');
+  const sent = [];
+  const deps = { first: async path => path.includes('sender_type=eq.ai') ? { content: 'I have passed your proposal along to our team.' } : path.includes('automation_messages') ? null : { primary_language: 'hy' }, serviceInsert: async () => ({ id: 'n1' }), serviceUpdate: async () => ({}) };
+  await sendWaitingNote({ businessId: 'b', conversation: { id: 'c', ai_enabled: false, status: 'open' }, settings: {}, provider: 'telegram', send: async text => sent.push(text), deps });
+  assert.equal(sent[0], waitingNoteText('en'));
+});
