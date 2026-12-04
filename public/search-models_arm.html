@@ -7645,6 +7645,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         durations: Array.from({length:18},(_,i)=>i+3), costLabel: '', minCredits: 3.7, isNew: true
       },
       { id:'henshin', name:'Henshin', emoji:'H', category:'video', subtitle:'Transform the scene. Keep the motion.', __navTo:'/henshin_arm.html', isTop:true },
+      { id:'motion-studio', name:'Motion Studio', emoji:'M', category:'video', subtitle:'AI-ը կավելացնի անիմացիաներ ձեր խոսքով տեսանյութին', __navTo:'/motion-studio_arm.html', isNew:true },
       {
         id: 'seedance20',
         name: 'Seedance 2.0',
@@ -7970,7 +7971,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     // Models that should APPEND images when user uploads again (multi-image support)
 	    const __MULTI_APPEND_IMAGE_MODELS = new Set(['nano-banana-2-1', 'seedream-5-5', 'flux-3-klein', 'seedream-5-flash', 'nano-banana-pro', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana', 'gpt-image-1', 'gpt-image-1.5', 'gpt-image-2-6', 'gpt-image-2-5', 'gpt-image-2', 'seedream-4-5', 'seedream-5-lite', 'seedream-5-pro', 'grok-image', 'wan-2-7-image', 'qwen-2']);
 	    const IMAGE_MODEL_ORDER = ['nano-banana-2-1', 'gpt-image-2-6', 'seedream-5-5', 'gpt-image-2-5', 'gpt-image-2', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana-pro', 'seedream-5-flash', 'seedream-5-pro', 'seedream-5-lite', 'flux-3-klein', 'grok-image'];
-    const VIDEO_MODEL_ORDER = ['seedance25', 'seedance25-flash', 'magi-2', 'kling40-flash', 'kling40', 'henshin', 'gemini-omni-flash-1-2', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
+    const VIDEO_MODEL_ORDER = ['seedance25', 'seedance25-flash', 'magi-2', 'kling40-flash', 'kling40', 'henshin', 'motion-studio', 'gemini-omni-flash-1-2', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
 
     function normalizeUnlimitedValue(value) {
       return String(value || '').trim().toLowerCase();
@@ -8180,6 +8181,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id.includes('gemini-omni') || id.includes('veo')) return MODEL_LOGO_BASE_URL + '3.png';
       if (id.includes('happyhorse')) return MODEL_LOGO_BASE_URL + '15.png';
       if (id === 'henshin') return '/icons/henshin.svg';
+      if (id === 'motion-studio') return '/icons/motion-studio.svg';
       if (id.includes('kling')) return MODEL_LOGO_BASE_URL + '14.png';
       if (id.includes('aleph')) return MODEL_LOGO_BASE_URL + '16.png';
       if (id.includes('flux')) return '/icons/flux.svg';

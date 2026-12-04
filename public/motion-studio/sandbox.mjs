@@ -1,0 +1,94 @@
+// Runs Claude's animation code in a locked iframe: no access to this page, the account, storage or the
+// network (sandbox without allow-same-origin + a CSP that blocks every request). The page asks for a frame
+// at time t and gets back a transparent picture of the overlays plus the camera move.
+import { RUNTIME } from "./runtime.mjs";
+
+const FONTS = [["Noto Sans", "/caption-studio/fonts/NotoSans.ttf"], ["Noto Sans Armenian", "/caption-studio/fonts/NotoSansArmenian.ttf"]];
+let fontBytes = null;
+const loadFonts = () => (fontBytes ||= Promise.all(FONTS.map(async ([family, url]) => {
+  try { const r = await fetch(url); return r.ok ? { family, bytes: await r.arrayBuffer() } : null; } catch { return null; }
+})).then((list) => list.filter(Boolean)));
+
+const INNER = String.raw`
+var scene = null, canvas = null, ctx = null, parentWindow = window.parent;
+function reply(message, transfer) { parentWindow.postMessage(message, "*", transfer || []); }
+function surface(W, H) {
+  if (!canvas || canvas.width !== W || canvas.height !== H) {
+    canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
+    ctx = canvas.getContext("2d");
+  }
+  return ctx;
+}
+window.addEventListener("message", function (event) {
+  if (event.source !== parentWindow) return;
+  var m = event.data || {};
+  if (m.type === "init") {
+    var fonts = (m.fonts || []).map(function (f) { try { var face = new FontFace(f.family, f.bytes); document.fonts.add(face); return face.load(); } catch (e) { return null; } });
+    Promise.all(fonts).catch(function () {}).then(function () {
+      try { scene = buildScene(m.code, m.info); reply({ type: "ready" }); }
+      catch (e) { reply({ type: "error", message: String(e && e.message || e) }); }
+    });
+  } else if (m.type === "frame") {
+    try {
+      var c = surface(m.W, m.H);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.filter = "none";
+      c.shadowBlur = 0; c.shadowColor = "transparent"; c.clearRect(0, 0, m.W, m.H);
+      c.save(); scene.render(c, m.t, m.W, m.H); c.restore();
+      var camera = readCamera(scene, m.t);
+      var bitmap = canvas.transferToImageBitmap ? Promise.resolve(canvas.transferToImageBitmap()) : createImageBitmap(canvas);
+      bitmap.then(function (b) { reply({ type: "frame", id: m.id, bitmap: b, camera: camera }, [b]); },
+        function (e) { reply({ type: "frame", id: m.id, error: String(e && e.message || e) }); });
+    } catch (e) { reply({ type: "frame", id: m.id, error: String(e && e.message || e) }); }
+  }
+});`;
+
+const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:";
+const escapeScript = (s) => s.replace(/<\/script/gi, "<\\/script");
+
+// Returns { frame(t, W, H) → Promise<{ bitmap, camera }>, close() }. Rejects if the code can't start.
+export async function createSandbox({ code, words, duration, width, height }, { frameTimeout = 4000 } = {}) {
+  const fonts = await loadFonts();
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("sandbox", "allow-scripts");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.tabIndex = -1;
+  iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none";
+  iframe.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"></head><body><script>${escapeScript(RUNTIME + INNER)}</script></body></html>`;
+  const pending = new Map();
+  let nextId = 1, closed = false, readyResolve, readyReject;
+  const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+  const onMessage = (event) => {
+    if (event.source !== iframe.contentWindow) return;
+    const m = event.data || {};
+    if (m.type === "ready") readyResolve();
+    else if (m.type === "error") readyReject(Error(m.message || "the animation could not start"));
+    else if (m.type === "frame" && pending.has(m.id)) {
+      const p = pending.get(m.id); pending.delete(m.id); clearTimeout(p.timer);
+      m.error ? p.reject(Error(m.error)) : p.resolve({ bitmap: m.bitmap, camera: m.camera });
+    }
+  };
+  window.addEventListener("message", onMessage);
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener("message", onMessage);
+    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(Error("closed")); }
+    pending.clear();
+    iframe.remove();
+  };
+  document.body.append(iframe);
+  await new Promise((resolve) => iframe.addEventListener("load", resolve, { once: true }));
+  const transfer = fonts.map((f) => f.bytes.slice(0));
+  iframe.contentWindow.postMessage({ type: "init", code, info: { words: words || [], duration, width, height }, fonts: fonts.map((f, i) => ({ family: f.family, bytes: transfer[i] })) }, "*", transfer);
+  const timer = setTimeout(() => readyReject(Error("the animation did not start")), 15000);
+  try { await ready; } catch (error) { close(); throw error; } finally { clearTimeout(timer); }
+
+  const frame = (t, W, H) => new Promise((resolve, reject) => {
+    if (closed) return reject(Error("closed"));
+    const id = nextId++;
+    const timer = setTimeout(() => { pending.delete(id); reject(Error("the animation is too slow")); }, frameTimeout);
+    pending.set(id, { resolve, reject, timer });
+    iframe.contentWindow.postMessage({ type: "frame", id, t, W: Math.max(1, Math.round(W)), H: Math.max(1, Math.round(H)) }, "*");
+  });
+  return { frame, close };
+}

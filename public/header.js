@@ -554,8 +554,21 @@
     logoUrl: '/icons/caption-studio.svg'
   };
 
+  const MOTION_STUDIO_COPY = {
+    en: { label: 'Motion Studio', note: 'AI adds animations to your video' },
+    ru: { label: 'Motion Studio', note: 'ИИ добавит анимации в ваше видео' },
+    hy: { label: 'Motion Studio', note: 'AI-ը կավելացնի անիմացիաներ տեսանյութին' }
+  };
+  const MOTION_STUDIO_TOOL = {
+    ...MOTION_STUDIO_COPY[CURRENT_LANGUAGE],
+    href: '/motion-studio.html',
+    logoUrl: '/icons/motion-studio.svg',
+    badge: 'NEW'
+  };
+
   const FEATURE_MENU_ITEMS = [
     { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Transform video characters' },
+    MOTION_STUDIO_TOOL,
     CAPTION_STUDIO_TOOL,
     { label: 'Video upscale', href: '/upscale.html?mode=video', icon: 'VU', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/25.png', note: 'Increase video quality' },
     { label: 'Video Edit', href: '/henshin.html?mode=edit', icon: 'VE', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/22.png', note: 'Edit uploaded video' },
