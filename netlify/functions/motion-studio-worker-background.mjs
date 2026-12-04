@@ -15,7 +15,7 @@ export async function handler(event) {
     row = await moveRun(found, "planning", { status: "designing", designing_at: new Date().toISOString() });
     if (!row) return { statusCode: 200, body: "already running" };
     const m = row.meta;
-    const result = await requestDesign({ frames: m.frames || [], transcript: m.transcript || "", words: wordObjects(m.words), duration: m.duration, width: m.width, height: m.height, prompt: m.user_prompt || "" });
+    const result = await requestDesign({ frames: m.frames || [], transcript: m.transcript || "", words: wordObjects(m.words), images: m.images || [], duration: m.duration, width: m.width, height: m.height, prompt: m.user_prompt || "" });
     const done = await moveRun(row, "designing", { status: "done", code: result.code, provider: result.provider, usage: result.usage, finished_at: new Date().toISOString() });
     if (!done) console.warn("motion-studio worker: run changed while designing", { id: row.id });
     return { statusCode: 200, body: "done" };

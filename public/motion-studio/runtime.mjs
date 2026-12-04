@@ -41,6 +41,7 @@ function makeHelpers(info) {
     font: function (px, weight, family) { return (weight || 700) + " " + Math.max(1, Math.round(px)) + "px " + (family ? '"' + family + '", ' + FONT : FONT); },
     FONT: FONT,
     words: Object.freeze((info.words || []).map(function (w) { return Object.freeze({ text: String(w.text), start: Number(w.start), end: Number(w.end) }); })),
+    images: Object.freeze((info.images || []).map(function (img) { return Object.freeze({ name: String(img.name || ""), width: Number(img.width) || 1, height: Number(img.height) || 1, image: img.bitmap || null }); })),
     duration: Number(info.duration) || 0,
     portrait: Number(info.height) > Number(info.width)
   });

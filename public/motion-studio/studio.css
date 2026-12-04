@@ -65,6 +65,20 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .ms-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ms-chips button { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: 12.5px; color: #dfe2ee; cursor: pointer; }
 .ms-chips button:hover { border-color: rgba(167,139,250,.5); background: rgba(167,139,250,.1); }
+.ms-images { margin-top: 16px; }
+.ms-images-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.ms-images-head b { font-size: 14px; }
+.ms-images-head span { color: var(--muted); font-size: 12.5px; }
+.ms-image-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.ms-image { position: relative; width: 72px; height: 72px; border-radius: 14px; border: 1px solid var(--line); overflow: hidden;
+  background: repeating-conic-gradient(rgba(255,255,255,.07) 0 25%, rgba(255,255,255,.02) 0 50%) 0 0 / 14px 14px; }
+.ms-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ms-image button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: rgba(7,7,12,.82); color: #fff; cursor: pointer; }
+.ms-image button svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.4; fill: none; }
+.ms-image-add { display: grid; place-items: center; align-content: center; gap: 4px; width: 72px; height: 72px; padding: 0; border-radius: 14px; border: 1.5px dashed rgba(167,139,250,.45); background: rgba(167,139,250,.06); color: #d9d2ff; font-size: 11.5px; font-weight: 650; cursor: pointer; transition: background .2s, border-color .2s; }
+.ms-image-add:hover:not(:disabled) { background: rgba(167,139,250,.14); border-color: rgba(167,139,250,.8); }
+.ms-image-add svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; }
+.ms-image-add:disabled, .ms-image button:disabled { opacity: .45; cursor: not-allowed; }
 .ms-price { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
 .ms-price b { color: #fff; font-size: 18px; }
 .ms-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 20px; border-radius: 15px; border: 0; font-size: 16px; font-weight: 750; cursor: pointer; transition: transform .2s, box-shadow .2s, opacity .2s; }

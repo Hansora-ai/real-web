@@ -64,11 +64,12 @@ const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(2000, 1)]).t
 const credits = () => db.profiles[0].credits;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(400, 2)]).toString("base64");
 async function runOnce(seconds = 20) {
   await sleep(5100); // start is limited to one request per 5 seconds per user
   const started = await (await post(start, { seconds, prompt: "Use orange" })).json();
   assert.ok(started.run_id, JSON.stringify(started));
-  const planned = await post(plan, { run_id: started.run_id, words: [["Hello", 0.5, 0.9], ["world.", 1, 1.4]], frames: [{ t: 0.5, data: jpeg }], duration: seconds, width: 1080, height: 1920 });
+  const planned = await post(plan, { run_id: started.run_id, images: [{ name: "logo", data: png, width: 512, height: 256 }], words: [["Hello", 0.5, 0.9], ["world.", 1, 1.4]], frames: [{ t: 0.5, data: jpeg }], duration: seconds, width: 1080, height: 1920 });
   assert.equal(planned.status, 202);
   await work({ body: JSON.stringify(worker) });
   const status = await (await check(new Request(`https://site.test/x?run_id=${started.run_id}`, { headers: auth }))).json();
@@ -88,6 +89,10 @@ test("a run charges once, uses reAPI and returns the animation code", async () =
   const content = providerCalls[0].body.messages[0].content;
   assert.ok(content.some((b) => b.type === "image" && b.source.type === "url" && b.source.url.startsWith("https://db.test/storage/v1/object/public/")));
   assert.match(content.at(-1).text, /Use orange/);
+  // the user's logo is stored and shown to Claude as M.images[0]
+  const logo = content.findIndex((b) => b.type === "text" && /M\.images\[0\] \("logo", 512×256\)/.test(b.text));
+  assert.ok(logo > 0);
+  assert.match(content[logo + 1].source.url, /image-1\.png$/);
   assert.equal(providerCalls[0].headers["x-api-key"], "reapi-key");
 });
 
@@ -128,4 +133,12 @@ test("not enough credits, too long, and paying for a shorter video are refused",
   const cancelled = await (await post(plan, { run_id: started.run_id, cancel: true, reason: "transcription_failed" })).json();
   assert.equal(cancelled.refunded, true);
   assert.equal(credits(), before + 3);
+});
+
+test("a file that is not a picture is refused as a user image", async () => {
+  db.profiles = [{ user_id: "user-1", credits: 50 }];
+  await sleep(5100);
+  const started = await (await post(start, { seconds: 10 })).json();
+  const response = await post(plan, { run_id: started.run_id, images: [{ name: "x", data: Buffer.from("<script>alert(1)</script>".repeat(10)).toString("base64"), width: 10, height: 10 }], words: [["Hi", 0, 1]], frames: [{ t: 0.5, data: jpeg }], duration: 10, width: 1080, height: 1920 });
+  assert.equal(response.status, 400);
 });

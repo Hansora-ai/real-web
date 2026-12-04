@@ -3,6 +3,8 @@
 export const MAX_SECONDS = 180;
 export const FRAME_EVERY = 4; // one still picture every 4 seconds is sent to Claude
 export const MAX_FRAMES = 45;
+export const MAX_IMAGES = 3; // the user's own pictures (logo, product, package)
+export const MAX_IMAGE_BYTES = 300 * 1024;
 
 // Credits (1 credit = 10⚡ on the site): 2 credits per started 15 seconds, at least 3 (30⚡), because
 // Claude designs and writes the code for a whole style even for a very short video.
