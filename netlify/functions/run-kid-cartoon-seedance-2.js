@@ -301,7 +301,7 @@ exports.handler = async (event) => {
       generate_audio: body.generate_audio !== false,
       return_last_frame: false,
       web_search: false,
-      nsfw_checker: body.nsfw_checker === undefined ? false : !!body.nsfw_checker,
+      nsfw_checker: true, // the provider's adult-content filter always stays on
       reference_image_urls: referenceImageUrls,
     };
     const callback = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(runId)}`;

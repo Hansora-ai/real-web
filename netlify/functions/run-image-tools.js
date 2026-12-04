@@ -68,10 +68,11 @@ exports.handler = async (event) => {
 
     const tool = normalizeTool(body.tool || body.mode || body.feature || "different_angles");
     const imageUrls = normalizeImageUrls(body.imageUrls || body.image_urls || body.fileUrls || body.file_urls || body.fileUrl || body.file_url || body.url);
+    // Face Swap is retired: face-swap and face-manipulation tools are not allowed.
+    if (tool === "face_swap") return ok({ submitted: false, error: "face_swap_unavailable" });
     if (!imageUrls.length) return ok({ submitted: false, error: "missing_image_url" });
     if (tool === "different_angles" && imageUrls.length > 2) return ok({ submitted: false, error: "different_angles_accepts_1_to_2_images" });
     if (tool === "expand" && imageUrls.length > 1) return ok({ submitted: false, error: "expand_accepts_1_image" });
-    if (tool === "face_swap" && imageUrls.length !== 2) return ok({ submitted: false, error: "face_swap_requires_target_and_face_images" });
 
     const run_id = String(body.run_id || body.runId || `${uid}-image-tools-${Date.now()}`).trim();
     const fileName = String(body.fileName || body.file_name || "uploaded-image").trim().slice(0, 180);
