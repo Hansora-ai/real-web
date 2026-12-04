@@ -17,5 +17,13 @@ animations. Audio, music and text-only features are not covered by this rule.
 - `test/netlify/creem-moderation-coverage.test.mjs` fails if a function charges credits without moderation. Don't
   silence it; moderate the feature or, if it is not image/video, list it with the reason.
 
+## Creem Customer Credits
+
+Paid image/video generations must also be spent from the user's Creem credit wallet with the moderation ID
+(`lib/payments/creem*.mjs`). `run-*` functions are covered automatically: the moderation wrapper records what the
+generator charged (`trackSpend`) and `creem-credits-sync` debits the wallet. A feature that uses `moderateGeneration()`
+must call `recordGenerationSpend()` after charging (see `motion-studio-start.mjs`). Never add Creem credits from a
+webhook to the Creem wallet: Creem adds purchased credits itself.
+
 Also keep these Creem rules: no face-swap, deepfake or face-manipulation tools; no NSFW or "uncensored" wording;
 the providers' own safety filters (for example `nsfw_checker`) stay on.
