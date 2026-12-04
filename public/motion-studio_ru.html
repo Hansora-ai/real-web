@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07070c" />
+  <title>Motion Studio · Hansora AI</title>
+  <meta name="description" content="Upload a talking video. Hansora AI listens, understands what you say and adds premium motion graphics, perfectly timed to your words." />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/header.css" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261204a" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="/header.js"></script>
+  <script type="module" src="/motion-studio/app.mjs?v=20261204a"></script>
+</head>
+<body class="ms">
+  <div id="sharedHeader"></div>
+  <main class="ms-main">
+    <section class="ms-hero">
+      <span class="ms-pill"><i></i><span data-i18n="pill">New · Motion Studio</span></span>
+      <h1><span data-i18n="h1a">Turn any talking video into</span> <span class="ms-grad" data-i18n="h1b">a motion-graphics edit.</span></h1>
+      <p class="ms-sub" data-i18n="sub">Upload a video of someone speaking. Hansora AI listens, understands every point and adds premium animations perfectly timed to the words.</p>
+      <div class="ms-trust">
+        <span data-i18n="trust1">Understands your speech</span>
+        <span data-i18n="trust2">Places animations around the speaker</span>
+        <span data-i18n="trust3">Exports an MP4</span>
+      </div>
+    </section>
+
+    <section class="ms-work" aria-label="Motion Studio">
+      <div class="ms-stage-card">
+        <label class="ms-drop" id="ms-drop">
+          <input type="file" id="ms-file" accept="video/*" hidden />
+          <span class="ms-drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></span>
+          <b data-i18n="dropTitle">Upload your talking video</b>
+          <span data-i18n="dropHint">MP4 or MOV · up to 3 minutes · drag it here or click</span>
+        </label>
+        <div class="ms-stage" id="ms-stage" hidden>
+          <div class="ms-screen" id="ms-screen">
+            <canvas id="ms-canvas"></canvas>
+            <video id="ms-video" playsinline preload="auto"></video>
+            <div class="ms-shimmer" id="ms-shimmer" hidden><span></span></div>
+          </div>
+          <div class="ms-controls">
+            <button class="ms-icon-btn" id="ms-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="ms-play-icon"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></svg></button>
+            <div class="ms-seek-wrap"><input type="range" id="ms-seek" min="0" max="1000" value="0" aria-label="Seek" /><div class="ms-marks" id="ms-marks"></div></div>
+            <span class="ms-time" id="ms-time">0:00 / 0:00</span>
+            <button class="ms-icon-btn" id="ms-change" type="button" data-i18n-title="change" title="Change video"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="ms-panel">
+        <div class="ms-block">
+          <div class="ms-block-head"><span class="ms-num">1</span><b data-i18n="s1">Your video</b></div>
+          <p class="ms-file" id="ms-file-info" data-i18n="noFile">No video yet.</p>
+        </div>
+        <div class="ms-block">
+          <div class="ms-block-head"><span class="ms-num">2</span><b data-i18n="s2">Instructions</b><em data-i18n="optional">optional</em></div>
+          <textarea id="ms-prompt" maxlength="1500" rows="4" data-i18n-placeholder="promptPh" placeholder="Anything the AI must do. For example: show the price $49 at 0:12, use orange, add a big title at the start."></textarea>
+          <div class="ms-chips" id="ms-chips">
+            <button type="button" data-i18n="chip1">Minimal and elegant</button>
+            <button type="button" data-i18n="chip2">Energetic, lots of pops</button>
+            <button type="button" data-i18n="chip3">Highlight every number</button>
+            <button type="button" data-i18n="chip4">End with a call to action</button>
+          </div>
+        </div>
+        <div class="ms-block">
+          <div class="ms-block-head"><span class="ms-num">3</span><b data-i18n="s3">Create</b></div>
+          <div class="ms-price"><span data-i18n="price">Price</span><b id="ms-price">—</b></div>
+          <button class="ms-btn ms-btn-primary" id="ms-generate" type="button" disabled><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span data-i18n="generate">Add animations</span></button>
+          <ol class="ms-steps" id="ms-steps" hidden>
+            <li data-step="listen"><i></i><span data-i18n="stListen">Listening to your speech</span></li>
+            <li data-step="watch"><i></i><span data-i18n="stWatch">Looking at the framing</span></li>
+            <li data-step="design"><i></i><span data-i18n="stDesign">Designing the animations</span></li>
+            <li data-step="ready"><i></i><span data-i18n="stReady">Ready to watch</span></li>
+          </ol>
+          <p class="ms-note" id="ms-note" data-i18n="keepOpen" hidden>Keep this tab open. It usually takes 1–3 minutes.</p>
+          <p class="ms-error" id="ms-error" hidden></p>
+        </div>
+        <div class="ms-block ms-result" id="ms-result" hidden>
+          <div class="ms-block-head"><span class="ms-num ms-num-ok">✓</span><b data-i18n="s4">Download</b></div>
+          <div class="ms-row">
+            <select id="ms-quality" aria-label="Quality"><option value="1080">1080p</option><option value="720">720p</option></select>
+            <button class="ms-btn ms-btn-primary" id="ms-export" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg><span data-i18n="download">Download MP4</span></button>
+          </div>
+          <div class="ms-progress" id="ms-progress" hidden><div><span id="ms-progress-bar"></span></div><small id="ms-progress-text"></small></div>
+          <button class="ms-btn ms-btn-ghost" id="ms-again" type="button" data-i18n="again">Generate again</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="ms-gallery-wrap">
+      <span class="ms-eyebrow" data-i18n="galleryKicker">What the AI can add</span>
+      <h2 data-i18n="galleryTitle">13 premium animations, chosen for every sentence</h2>
+      <div class="ms-gallery" id="ms-gallery"></div>
+    </section>
+
+    <section class="ms-how">
+      <div><span>1</span><b data-i18n="how1t">Upload</b><p data-i18n="how1">Any talking video up to 3 minutes. No script or captions needed.</p></div>
+      <div><span>2</span><b data-i18n="how2t">AI understands</b><p data-i18n="how2">It listens to every word and looks at where you stand in the frame.</p></div>
+      <div><span>3</span><b data-i18n="how3t">Download</b><p data-i18n="how3">Watch the preview, then download a ready MP4 for Reels, TikTok or YouTube.</p></div>
+    </section>
+  </main>
+</body>
+</html>
