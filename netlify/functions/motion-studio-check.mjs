@@ -1,4 +1,4 @@
-// Motion Studio, step 4: the page asks for the status of a run until the plan is ready.
+// Motion Studio, step 4: the page asks for the status of a run until the animation code is ready.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { configured, findRun, failAndRefund } from "../../lib/motion-studio/store.mjs";
 
@@ -21,7 +21,7 @@ export default async function handler(request) {
       const result = await failAndRefund(row, m.status, "timed_out");
       return json(200, { status: "failed", refunded: result.refunded, error: "This took too long." });
     }
-    if (m.status === "done") return json(200, { status: "done", plan: m.plan, duration: m.duration });
+    if (m.status === "done") return json(200, { status: "done", code: m.code, words: m.words || [], duration: m.duration, width: m.width, height: m.height });
     if (m.status === "failed") return json(200, { status: "failed", refunded: Boolean(m.refunded) });
     return json(200, { status: m.status || "pending" });
   } catch (error) {

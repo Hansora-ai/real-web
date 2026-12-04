@@ -1,5 +1,5 @@
 // The whole server flow against an in-memory database and fake providers:
-// start (charge) → plan (frames) → background worker (reAPI → KIE) → check, plus refunds.
+// start (charge) → plan (frames + words) → background worker (reAPI → KIE, code test-run) → check, plus refunds.
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -14,6 +14,7 @@ const db = { profiles: [], user_generations: [] };
 const providerCalls = [];
 let providerMode = "ok";
 let worker = null;
+const CODE = "function render(ctx, t, W, H) { var w = M.words[0]; if (!w) throw Error('no words'); ctx.globalAlpha = M.window(t, w.start, w.end + 2); ctx.font = M.font(W * 0.06); ctx.fillText(w.text, W * 0.1, H * 0.2); }";
 
 function filterRows(table, query) {
   return db[table].filter((row) => {
@@ -47,8 +48,7 @@ globalThis.fetch = async (input, init = {}) => {
     const name = url.host === "api.reapi.ai" ? "reapi" : "kie";
     providerCalls.push({ name, body, headers: init.headers });
     if (providerMode === "all-fail" || (providerMode === "reapi-fails" && name === "reapi")) return reply(503, { error: "down" });
-    const plan = { accent: "blue", elements: [{ type: "keyword", start: 1, end: 3, position: "left", text: "Hello", subtext: "", items: [], value: 0, prefix: "", suffix: "", emoji: "", accent: "blue" }] };
-    return reply(200, { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(plan) }], usage: { input_tokens: 10, output_tokens: 20 } });
+    return reply(200, { stop_reason: "end_turn", content: [{ type: "text", text: "```javascript\n" + CODE + "\n```" }], usage: { input_tokens: 10, output_tokens: 20 } });
   }
   throw Error(`unexpected fetch ${url}`);
 };
@@ -75,14 +75,15 @@ async function runOnce(seconds = 20) {
   return { started, status };
 }
 
-test("a run charges once, uses reAPI and returns the plan", async () => {
+test("a run charges once, uses reAPI and returns the animation code", async () => {
   db.profiles = [{ user_id: "user-1", credits: 50 }];
   providerMode = "ok"; providerCalls.length = 0;
   const { started, status } = await runOnce(20);
   assert.equal(started.cost, 4);
   assert.equal(credits(), 46);
   assert.equal(status.status, "done");
-  assert.equal(status.plan.elements[0].text, "Hello");
+  assert.equal(status.code, CODE);
+  assert.deepEqual(status.words, [["Hello", 0.5, 0.9], ["world.", 1, 1.4]]);
   assert.deepEqual(providerCalls.map((c) => c.name), ["reapi"]);
   const content = providerCalls[0].body.messages[0].content;
   assert.ok(content.some((b) => b.type === "image" && b.source.type === "url" && b.source.url.startsWith("https://db.test/storage/v1/object/public/")));

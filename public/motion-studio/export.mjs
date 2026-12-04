@@ -1,9 +1,10 @@
-// Motion Studio export: every frame = the video picture (with zoom) + the animations, encoded with the
+// Motion Studio export: every frame = the video picture (with the camera move) + the animation layer that
+// Claude's code draws (overlay(t, W, H) → { bitmap, camera }), encoded with the
 // device's H.264 encoder (WebCodecs) and muxed to MP4, sound kept from the original video.
 import { Muxer, ArrayBufferTarget } from "/vendor/mp4-muxer/mp4-muxer.mjs";
 import { openVideo } from "/caption-studio/decoder.mjs";
 import { muxAudio } from "/caption-studio/export.mjs";
-import { drawPlan, zoomAt, drawVideo } from "./render.mjs";
+import { drawVideo } from "./render.mjs";
 
 const FPS = 30, RATE = 48000;
 let cancelled = false;
@@ -95,7 +96,7 @@ export function outputSize(width, height, shortEdge) {
   return { width: even(width), height: even(height) };
 }
 
-export async function exportVideo({ file, url, duration, width: sw, height: sh, plan, shortEdge = 1080 }, report) {
+export async function exportVideo({ file, url, duration, width: sw, height: sh, overlay, shortEdge = 1080 }, report) {
   cancelled = false;
   await document.fonts.ready;
   const { width, height } = outputSize(sw, sh, shortEdge);
@@ -125,8 +126,10 @@ export async function exportVideo({ file, url, duration, width: sw, height: sh, 
       const t = i / FPS;
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, width, height);
       const v = await source.frame(t);
-      drawVideo(ctx, v.image, v.width, v.height, { x: 0, y: 0, w: width, h: height }, zoomAt(plan, t));
-      drawPlan(ctx, plan, t, width, height);
+      const layer = await overlay(t, width, height);
+      const cam = layer.camera || { scale: 1, x: 0.5, y: 0.45 };
+      drawVideo(ctx, v.image, v.width, v.height, { x: 0, y: 0, w: width, h: height }, { scale: cam.scale, fx: cam.x, fy: cam.y });
+      if (layer.bitmap) { ctx.drawImage(layer.bitmap, 0, 0, width, height); layer.bitmap.close?.(); }
       const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
       encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
       frame.close();

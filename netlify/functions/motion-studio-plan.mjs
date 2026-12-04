@@ -3,7 +3,7 @@
 // The same endpoint cancels a run before planning (transcription failed): credits are given back,
 // at most 3 times a day so transcription can't be used for free.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
-import { MAX_FRAMES, MAX_SECONDS, transcriptLines } from "../../public/motion-studio/plan.mjs";
+import { MAX_FRAMES, MAX_SECONDS, transcriptLines, compactWords } from "../../public/motion-studio/plan.mjs";
 import { configured, findRun, moveRun, failAndRefund, uploadFrame, cancelledToday } from "../../lib/motion-studio/store.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -56,9 +56,10 @@ export default async function handler(request) {
       if (bytes.length < 500 || bytes.length > MAX_FRAME_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json(400, { error: "Could not read the video pictures." });
       urls.push({ t: Math.round(Number(frames[i].t) * 10) / 10 || 0, url: await uploadFrame(user.id, runId, i, bytes) });
     }
-    const transcript = transcriptLines(Array.isArray(body.words) ? body.words.slice(0, 4000) : []);
+    const words = compactWords(Array.isArray(body.words) ? body.words.slice(0, 4000) : []);
+    const transcript = transcriptLines(words);
     const planning = await moveRun(row, "transcribing", {
-      status: "planning", frames: urls, transcript, duration: Math.round(duration * 100) / 100, width, height,
+      status: "planning", frames: urls, transcript, words, duration: Math.round(duration * 100) / 100, width, height,
       language: String(body.language || "").slice(0, 12), planned_at: new Date().toISOString(),
     });
     if (!planning) return json(409, { error: "This run was already started." });

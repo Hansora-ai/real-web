@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { motionCost, sanitizePlan, transcriptLines, frameTimes, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
-import { parsePlanText, requestPlan } from "../../lib/motion-studio/claude.mjs";
+import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
+import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
 test("price: 2 credits per started 15 seconds, at least 2", () => {
   assert.equal(motionCost(0), 2);
@@ -12,28 +12,10 @@ test("price: 2 credits per started 15 seconds, at least 2", () => {
   assert.equal(motionCost(180), 24);
 });
 
-test("sanitizePlan keeps valid elements, clamps times and drops junk", () => {
-  const plan = sanitizePlan({
-    accent: "blue",
-    elements: [
-      { type: "title", start: -2, end: 3, position: "top", text: "  Hello   world ", accent: "nope" },
-      { type: "keyword", start: 5, end: 5.1, position: "nowhere", text: "Fast" },
-      { type: "list", start: 8, end: 12, items: [] },
-      { type: "hack", start: 1, end: 2, text: "x" },
-      { type: "stat", start: 20, end: 99, value: "42", suffix: "%" },
-      { type: "title", start: 29.95, end: 31, text: "too late" },
-    ],
-  }, 30);
-  assert.equal(plan.accent, "blue");
-  assert.deepEqual(plan.elements.map((e) => e.type), ["title", "keyword", "stat"]);
-  assert.equal(plan.elements[0].start, 0);
-  assert.equal(plan.elements[0].text, "Hello world");
-  assert.equal(plan.elements[0].accent, "blue");
-  assert.equal(plan.elements[1].position, "center");
-  assert.ok(plan.elements[1].end - plan.elements[1].start >= 0.5);
-  assert.equal(plan.elements[2].end, 30);
-  assert.equal(plan.elements[2].value, 42);
-  assert.deepEqual(sanitizePlan(null, 10), { accent: "violet", elements: [] });
+test("words are stored compactly and turned back into objects", () => {
+  const rows = compactWords([{ text: " Hi ", start: 0.123, end: 0.456 }, ["there", 0.5, 0.9], { text: "", start: 1 }, { text: "x", start: "bad" }]);
+  assert.deepEqual(rows, [["Hi", 0.12, 0.46], ["there", 0.5, 0.9]]);
+  assert.deepEqual(wordObjects(rows)[1], { text: "there", start: 0.5, end: 0.9 });
 });
 
 test("transcript lines group words with times", () => {
@@ -46,35 +28,59 @@ test("frame times: one every 4 seconds, capped", () => {
   assert.equal(frameTimes(10000).length, MAX_FRAMES);
 });
 
-test("parsePlanText reads JSON with or without fences", () => {
-  assert.deepEqual(parsePlanText('{"accent":"pink","elements":[]}'), { accent: "pink", elements: [] });
-  assert.deepEqual(parsePlanText('Here it is:\n```json\n{"a":1}\n```'), { a: 1 });
-  assert.equal(parsePlanText("no json"), null);
+test("extractCode takes the code out of a fenced answer", () => {
+  assert.equal(extractCode("Here:\n```javascript\nfunction render(){}\n```\nDone"), "function render(){}");
+  assert.equal(extractCode("function render(){}"), "function render(){}");
 });
 
-const message = (elements) => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ accent: "violet", elements }) }], usage: { input_tokens: 1, output_tokens: 2 } });
-const element = { type: "keyword", start: 1, end: 3, position: "left", text: "Hi", subtext: "", items: [], value: 0, prefix: "", suffix: "", emoji: "", accent: "violet" };
+const GOOD = "function render(ctx, t, W, H) { ctx.save(); ctx.font = M.font(W * 0.05); ctx.fillStyle = '#fff'; ctx.globalAlpha = M.window(t, 1, 4); ctx.fillText(M.words.length ? M.words[0].text : 'Hi', W * 0.1, H * 0.2); ctx.restore(); }\nfunction camera(t) { return { scale: 1 + 0.1 * M.ease.inOut(M.progress(t, 2, 3)), x: 0.5, y: 0.4 }; }";
+const info = { words: [{ text: "Hello", start: 0.5, end: 0.9 }], duration: 10, width: 1080, height: 1920 };
+
+test("checkCode accepts working code and rejects broken, slow or unsafe code", async () => {
+  assert.equal(await checkCode(GOOD, info), "");
+  assert.match(await checkCode("function render(ctx, t) {", info), /error/);
+  assert.match(await checkCode("var x = 1;", info), /render function missing/);
+  assert.match(await checkCode("function render(ctx, t) { if (t > 3) missing(); }", info), /missing is not defined/);
+  assert.match(await checkCode("function render() { while (true) {} }", info), /too slow/);
+  assert.match(await checkCode("function render() { if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined') throw Error('leak'); }", info), /^$/);
+  assert.equal(await checkCode("", info), "no code");
+});
+
+const message = (code) => ({ stop_reason: "end_turn", content: [{ type: "text", text: "```javascript\n" + code + "\n```" }], usage: { input_tokens: 1, output_tokens: 2 } });
 const quiet = { warn() {} };
 
-test("requestPlan uses reAPI first and falls back to KIE", async () => {
+test("requestDesign uses reAPI first and falls back to KIE", async () => {
   const calls = [];
   const providers = [
     { name: "reapi", key: () => "k1", call: async () => { calls.push("reapi"); throw Error("HTTP 503"); } },
-    { name: "kie", key: () => "k2", call: async () => { calls.push("kie"); return message([element]); } },
+    { name: "kie", key: () => "k2", call: async () => { calls.push("kie"); return message(GOOD); } },
   ];
-  const result = await requestPlan({ frames: [], transcript: "", duration: 10, width: 1080, height: 1920 }, { providers, log: quiet });
+  const result = await requestDesign({ frames: [], transcript: "", ...info }, { providers, log: quiet });
   assert.deepEqual(calls, ["reapi", "kie"]);
   assert.equal(result.provider, "kie");
-  assert.equal(result.plan.elements.length, 1);
+  assert.equal(result.code, GOOD);
 });
 
-test("requestPlan fails when every provider fails or returns nothing usable", async () => {
+test("broken code gets one repair round with the error", async () => {
+  const seen = [];
+  const providers = [{ name: "reapi", key: () => "k1", call: async (key, messages) => {
+    seen.push(structuredClone(messages));
+    return seen.length === 1 ? message("function render(ctx, t) { boom(); }") : message(GOOD);
+  } }];
+  const result = await requestDesign({ frames: [], ...info }, { providers, log: quiet });
+  assert.equal(result.code, GOOD);
+  assert.equal(seen.length, 2);
+  assert.match(seen[1].at(-1).content, /boom is not defined/);
+  assert.equal(result.usage.length, 2);
+});
+
+test("requestDesign fails when every provider fails or the code can't be fixed", async () => {
   const providers = [
-    { name: "reapi", key: () => "k1", call: async () => message([]) },
-    { name: "kie", key: () => "", call: async () => message([element]) },
+    { name: "reapi", key: () => "k1", call: async () => message("function render() { nope(); }") },
+    { name: "kie", key: () => "", call: async () => message(GOOD) },
   ];
-  await assert.rejects(requestPlan({ duration: 10, frames: [] }, { providers, log: quiet }), (error) => {
-    assert.match(error.details.join(" "), /reapi: empty plan/);
+  await assert.rejects(requestDesign({ frames: [], ...info }, { providers, log: quiet }), (error) => {
+    assert.match(error.details.join(" "), /reapi: runtime error/);
     assert.match(error.details.join(" "), /kie: not configured/);
     return true;
   });

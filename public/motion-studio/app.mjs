@@ -1,8 +1,10 @@
 // Motion Studio page: upload → transcribe (ElevenLabs, directly from the browser) → still frames →
-// Claude designs an animation plan (server) → live preview → MP4 export in the browser.
-import { MAX_SECONDS, motionCost, frameTimes } from "./plan.mjs";
-import { drawPlan, zoomAt, drawVideo } from "./render.mjs";
+// Claude designs and writes the animation code for this video (server) → the code runs in a locked
+// sandbox → live preview → MP4 export in the browser.
+import { MAX_SECONDS, motionCost, frameTimes, wordObjects } from "./plan.mjs";
+import { drawPlan, drawVideo } from "./render.mjs";
 import { exportVideo, cancelExport, canExport } from "./export.mjs";
+import { createSandbox } from "./sandbox.mjs";
 
 const LANG = /_arm(\.html)?$/i.test(location.pathname) ? "hy" : /_ru(\.html)?$/i.test(location.pathname) ? "ru" : "en";
 const T = {
@@ -17,7 +19,7 @@ const T = {
     s3: "Create", price: "Price", generate: "Add animations", again: "Generate again",
     stListen: "Listening to your speech", stWatch: "Looking at the framing", stDesign: "Designing the animations", stReady: "Ready to watch",
     keepOpen: "Keep this tab open. It usually takes 1–3 minutes.", s4: "Download", download: "Download MP4",
-    galleryKicker: "What the AI can add", galleryTitle: "13 premium animations, chosen for every sentence",
+    galleryKicker: "A few things the AI can create", galleryTitle: "Every video gets its own, brand-new design",
     how1t: "Upload", how1: "Any talking video up to 3 minutes. No script or captions needed.",
     how2t: "AI understands", how2: "It listens to every word and looks at where you stand in the frame.",
     how3t: "Download", how3: "Watch the preview, then download a ready MP4 for Reels, TikTok or YouTube.",
@@ -39,7 +41,7 @@ const T = {
     s3: "Создать", price: "Цена", generate: "Добавить анимации", again: "Сделать заново",
     stListen: "Слушаем вашу речь", stWatch: "Смотрим на кадр", stDesign: "Создаём анимации", stReady: "Готово к просмотру",
     keepOpen: "Не закрывайте вкладку. Обычно это занимает 1–3 минуты.", s4: "Скачать", download: "Скачать MP4",
-    galleryKicker: "Что может добавить ИИ", galleryTitle: "13 премиальных анимаций, подобранных к каждой фразе",
+    galleryKicker: "Немного из того, что умеет ИИ", galleryTitle: "Каждое видео получает свой, новый дизайн",
     how1t: "Загрузите", how1: "Любое видео с речью до 3 минут. Сценарий и субтитры не нужны.",
     how2t: "ИИ понимает", how2: "Слушает каждое слово и смотрит, где вы находитесь в кадре.",
     how3t: "Скачайте", how3: "Посмотрите превью и скачайте готовый MP4 для Reels, TikTok или YouTube.",
@@ -61,7 +63,7 @@ const T = {
     s3: "Ստեղծել", price: "Գին", generate: "Ավելացնել անիմացիաներ", again: "Ստեղծել նորից",
     stListen: "Լսում ենք ձեր խոսքը", stWatch: "Նայում ենք կադրին", stDesign: "Ստեղծում ենք անիմացիաները", stReady: "Պատրաստ է դիտման",
     keepOpen: "Մի փակեք էջը։ Սովորաբար տևում է 1–3 րոպե։", s4: "Ներբեռնել", download: "Ներբեռնել MP4",
-    galleryKicker: "Ինչ կարող է ավելացնել AI-ը", galleryTitle: "13 պրեմիում անիմացիա՝ ընտրված յուրաքանչյուր նախադասության համար",
+    galleryKicker: "Մի քանի օրինակ, թե ինչ կարող է ստեղծել AI-ը", galleryTitle: "Յուրաքանչյուր տեսանյութ ստանում է իր նոր դիզայնը",
     how1t: "Վերբեռնեք", how1: "Ցանկացած խոսքով տեսանյութ մինչև 3 րոպե։ Սցենար կամ ենթագրեր պետք չեն։",
     how2t: "AI-ը հասկանում է", how2: "Լսում է յուրաքանչյուր բառ և նայում, թե որտեղ եք կադրում։",
     how3t: "Ներբեռնեք", how3: "Դիտեք նախադիտումը և ներբեռնեք պատրաստի MP4 Reels-ի, TikTok-ի կամ YouTube-ի համար։",
@@ -81,7 +83,7 @@ document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el
 document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
 document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
 
-const state = { file: null, url: "", duration: 0, width: 0, height: 0, plan: null, busy: false, exporting: false };
+const state = { file: null, url: "", duration: 0, width: 0, height: 0, sandbox: null, layer: null, busy: false, exporting: false };
 const video = $("ms-video"), canvas = $("ms-canvas"), ctx = canvas.getContext("2d");
 const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
@@ -116,7 +118,8 @@ async function loadFile(file) {
     if (!video.videoWidth) throw Error("no picture");
   } catch { URL.revokeObjectURL(url); return showError(t("unreadable")); }
   if (video.duration > MAX_SECONDS + 0.5) { URL.revokeObjectURL(url); video.removeAttribute("src"); return showError(t("tooLong")); }
-  Object.assign(state, { file, url, duration: video.duration, width: video.videoWidth, height: video.videoHeight, plan: null });
+  dropAnimation();
+  Object.assign(state, { file, url, duration: video.duration, width: video.videoWidth, height: video.videoHeight });
   $("ms-drop").hidden = true; $("ms-stage").hidden = false; $("ms-result").hidden = true; $("ms-steps").hidden = true;
   $("ms-screen").style.aspectRatio = `${state.width} / ${state.height}`;
   $("ms-screen").style.maxWidth = state.height > state.width ? `min(100%, calc(70vh * ${state.width / state.height}))` : "100%";
@@ -125,7 +128,6 @@ async function loadFile(file) {
   $("ms-file-info").append(name, document.createTextNode(` · ${t("lengthLabel")} ${fmt(state.duration)} · ${state.width}×${state.height}`));
   $("ms-price").textContent = `${motionCost(state.duration) * 10}⚡`;
   $("ms-generate").disabled = false;
-  renderMarks();
   video.currentTime = 0.01;
 }
 $("ms-file").addEventListener("change", (e) => loadFile(e.target.files[0]));
@@ -146,8 +148,10 @@ function draw() {
   const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
-  if (video.readyState >= 2) drawVideo(ctx, video, state.width, state.height, { x: 0, y: 0, w, h }, zoomAt(state.plan, video.currentTime));
-  drawPlan(ctx, state.plan, video.currentTime, w, h);
+  const layer = state.layer, cam = layer?.camera || { scale: 1, x: 0.5, y: 0.45 };
+  if (video.readyState >= 2) drawVideo(ctx, video, state.width, state.height, { x: 0, y: 0, w, h }, { scale: cam.scale, fx: cam.x, fy: cam.y });
+  if (layer?.bitmap) ctx.drawImage(layer.bitmap, 0, 0, w, h);
+  requestLayer(video.currentTime, w, h);
   const d = state.duration || 1;
   $("ms-time").textContent = `${fmt(video.currentTime)} / ${fmt(d)}`;
   if (!seeking) $("ms-seek").value = String(Math.round((video.currentTime / d) * 1000));
@@ -161,13 +165,26 @@ $("ms-play").addEventListener("click", () => { video.paused ? video.play().catch
 canvas.addEventListener("click", () => { video.paused ? video.play().catch(() => {}) : video.pause(); });
 $("ms-seek").addEventListener("input", (e) => { seeking = true; video.currentTime = (Number(e.target.value) / 1000) * (state.duration || 0); });
 $("ms-seek").addEventListener("change", () => { seeking = false; });
-function renderMarks() {
-  const box = $("ms-marks"); box.innerHTML = "";
-  for (const e of state.plan?.elements || []) {
-    const i = document.createElement("i");
-    i.style.left = `${(e.start / state.duration) * 100}%`; i.style.width = `${Math.max(0.6, ((e.end - e.start) / state.duration) * 100)}%`;
-    box.append(i);
-  }
+// The animation layer for the preview: one frame is asked from the sandbox at a time, the newest one is shown.
+let layerBusy = false;
+function requestLayer(at, w, h) {
+  const box = state.sandbox;
+  if (!box || layerBusy || state.exporting) return;
+  layerBusy = true;
+  box.frame(at, w, h).then((layer) => {
+    if (state.sandbox !== box) { layer.bitmap?.close?.(); return; }
+    state.layer?.bitmap?.close?.();
+    state.layer = layer;
+  }, (error) => {
+    if (state.sandbox !== box || error?.message === "closed") return;
+    dropAnimation();
+    showError(t("failed"));
+  }).finally(() => { layerBusy = false; });
+}
+function dropAnimation() {
+  state.sandbox?.close();
+  state.layer?.bitmap?.close?.();
+  state.sandbox = null; state.layer = null;
 }
 
 // ---------- generating ----------
@@ -228,9 +245,9 @@ async function generate() {
     const frames = await stills();
     await api("motion-studio-plan", token, { run_id: runId, words: speech.words, language: speech.language, frames, duration: state.duration, width: state.width, height: state.height });
     setStep("design");
-    const plan = await waitForPlan(runId);
-    state.plan = plan;
-    renderMarks();
+    const design = await waitForDesign(runId);
+    dropAnimation();
+    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), duration: state.duration, width: state.width, height: state.height });
     setStep("ready");
     $("ms-result").hidden = false;
     video.currentTime = 0; video.play().catch(() => {});
@@ -249,14 +266,14 @@ async function generate() {
   }
 }
 
-async function waitForPlan(runId) {
+async function waitForDesign(runId) {
   const until = Date.now() + 17 * 60 * 1000;
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 3000));
     const token = await session();
     let data;
     try { data = await api(`motion-studio-check?run_id=${encodeURIComponent(runId)}`, token, null, "GET"); } catch (error) { if (error.status >= 500) continue; throw error; }
-    if (data.status === "done" && data.plan) return data.plan;
+    if (data.status === "done" && data.code) return data;
     if (data.status === "failed") throw Object.assign(Error(t("failed")), { refunded: data.refunded });
   }
   throw Error(t("failed"));
@@ -267,15 +284,16 @@ $("ms-again").addEventListener("click", generate);
 // ---------- export ----------
 $("ms-export").addEventListener("click", async () => {
   if (state.exporting) { cancelExport(); return; }
-  if (!state.plan) return;
+  if (!state.sandbox) return;
   if (!canExport()) return showError(t("noExport"));
   showError("");
   video.pause();
   state.exporting = true;
+  const box = state.sandbox;
   const bar = $("ms-progress-bar"), text = $("ms-progress-text");
   $("ms-progress").hidden = false;
   try {
-    const blob = await exportVideo({ file: state.file, url: state.url, duration: state.duration, width: state.width, height: state.height, plan: state.plan, shortEdge: Number($("ms-quality").value) }, (p, kind) => {
+    const blob = await exportVideo({ file: state.file, url: state.url, duration: state.duration, width: state.width, height: state.height, overlay: (at, w, h) => box.frame(at, w, h), shortEdge: Number($("ms-quality").value) }, (p, kind) => {
       bar.style.width = `${Math.round(p)}%`;
       text.textContent = kind === "render" ? `${t("render")} ${Math.round(p)}%` : kind === "sound" ? t("sound") : t("done");
     });
