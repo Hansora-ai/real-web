@@ -48,6 +48,23 @@ globalThis.fetch = async (input, init = {}) => {
     const name = url.host === "api.reapi.ai" ? "reapi" : "kie";
     providerCalls.push({ name, body, headers: init.headers });
     if (providerMode === "all-fail" || (providerMode === "reapi-fails" && name === "reapi")) return reply(503, { error: "down" });
+    if (name === "reapi") {
+      // reAPI answers as a stream (server-sent events), like the real service; the text arrives in pieces.
+      assert.equal(body.stream, true);
+      const text = "```javascript\n" + CODE + "\n```", half = Math.floor(text.length / 2);
+      const events = [
+        { type: "message_start", message: { usage: { input_tokens: 10 } } },
+        { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
+        { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "Planning the design..." } },
+        { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
+        { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: text.slice(0, half) } },
+        { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: text.slice(half) } },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 20 } },
+        { type: "message_stop" },
+      ];
+      const sse = events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
     return reply(200, { stop_reason: "end_turn", content: [{ type: "text", text: "```javascript\n" + CODE + "\n```" }], usage: { input_tokens: 10, output_tokens: 20 } });
   }
   throw Error(`unexpected fetch ${url}`);
