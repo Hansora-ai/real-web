@@ -5,6 +5,7 @@ import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { createCaptionToken, elevenLabsKey } from "../../lib/caption-studio/elevenlabs.mjs";
 import { MAX_SECONDS, motionCost } from "../../public/motion-studio/plan.mjs";
 import { configured, readCredits, debit, giveBack, createRun } from "../../lib/motion-studio/store.mjs";
+import { moderateGeneration } from "../../lib/content-safety/creem-moderation.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const recent = new Map();
@@ -23,13 +24,16 @@ export default async function handler(request) {
     if (now - last < 5000) return json(429, { error: "Please wait a few seconds and try again." });
     recent.set(user.id, now);
     if (!configured()) return json(503, { error: "Motion Studio is not available right now." });
+    // Creem Moderation API: every video edit is screened before anything is charged or generated.
+    const screened = await moderateGeneration({ text: prompt || "Add motion-graphics animations to the uploaded talking video.", userId: user.id, tool: "motion-studio" });
+    if (!screened.ok) return json(screened.status, screened.body);
     const cost = motionCost(seconds);
     if ((await readCredits(user.id)) < cost) return json(402, { error: `Not enough credits. This video costs ${cost * 10}⚡.`, cost });
     const { token } = await createCaptionToken({ apiKey: elevenLabsKey() });
     const charged = await debit(user.id, cost);
     if (!charged.ok) return json(402, { error: `Not enough credits. This video costs ${cost * 10}⚡.`, cost });
     const runId = crypto.randomUUID();
-    const row = await createRun(user.id, runId, { status: "transcribing", cost, charged: true, seconds: Math.round(seconds * 10) / 10, user_prompt: prompt, started_at: new Date().toISOString() }, prompt).catch(() => null);
+    const row = await createRun(user.id, runId, { status: "transcribing", cost, charged: true, ...(screened.moderationId ? { creem_moderation_id: screened.moderationId } : {}), seconds: Math.round(seconds * 10) / 10, user_prompt: prompt, started_at: new Date().toISOString() }, prompt).catch(() => null);
     if (!row) {
       // Could not record the run: give the credits back right away.
       await giveBack(user.id, cost).catch((error) => console.error("motion-studio give back failed", { message: error?.message }));

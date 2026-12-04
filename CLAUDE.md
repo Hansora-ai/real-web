@@ -1,0 +1,21 @@
+# Hansora: rules for new features
+
+## Creem content moderation (required by the payment provider)
+
+Creem, the merchant of record, requires every image or video generation or edit to pass the Creem Moderation API
+before it runs. That includes generations without user text: upload-only edits, upscaling, templates and
+animations. Audio, music and text-only features are not covered by this rule.
+
+- `run-*` functions in `netlify/functions/` are moderated automatically at build time
+  (`scripts/build-netlify-functions.mjs` wraps them with `lib/content-safety/creem-moderation.mjs`).
+  They must export a legacy `handler`, not a default export.
+- Any other new feature that makes or edits images or video must call `moderateGeneration()` from
+  `lib/content-safety/creem-moderation.mjs` **before charging credits** and return its response when `ok` is false.
+  See `netlify/functions/motion-studio-start.mjs` for an example.
+- Only `allow` may run. `deny` and `flag` are blocked, and if Creem cannot be reached nothing is generated (fail
+  closed). Never add a fallback that generates without Creem's `allow`.
+- `test/netlify/creem-moderation-coverage.test.mjs` fails if a function charges credits without moderation. Don't
+  silence it; moderate the feature or, if it is not image/video, list it with the reason.
+
+Also keep these Creem rules: no face-swap, deepfake or face-manipulation tools; no NSFW or "uncensored" wording;
+the providers' own safety filters (for example `nsfw_checker`) stay on.
