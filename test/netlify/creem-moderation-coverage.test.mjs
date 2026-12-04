@@ -1,0 +1,37 @@
+// Guard for new features: Creem (merchant of record) requires every image/video generation or edit to pass its
+// Moderation API before it runs. Any server function that charges credits must therefore be either
+//   - a run-* generator (wrapped automatically at build time, see scripts/build-netlify-functions.mjs), or
+//   - call moderateGeneration() from lib/content-safety/creem-moderation.mjs before charging, or
+//   - be listed below with the reason it is not an image/video generation.
+// If this test fails for a new feature that makes or edits images or video, add moderateGeneration() to it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { isModeratedGenerator } from '../../lib/content-safety/creem-moderation.mjs';
+
+const dir = fileURLToPath(new URL('../../netlify/functions/', import.meta.url));
+const NOT_IMAGE_OR_VIDEO = {
+  'caption-studio-token': 'speech-to-text subtitles, no AI image or video',
+  'automation-phone-line': 'phone numbers for Hansora Automation',
+  'automation-test-chat': 'text chat test for Hansora Automation',
+  'hansora-mcp': 'ChatGPT plugin; its generations go through safe-run to run-* generators',
+  'lifecycle-emails': 'gives promotional credits, generates nothing',
+  'unifically-grok-check': 'status check that refunds failed generations',
+  'video-kie-callback': 'provider callback that refunds failed generations',
+};
+const CHARGES = /debit|chargeCredits|deduct|charge_credits|hansora_charge/;
+
+test('every function that charges credits is moderated by Creem or is not an image/video generation', async () => {
+  const missing = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(?:mjs|cjs|js)$/.test(entry.name)) continue;
+    const name = entry.name.replace(/\.(?:mjs|cjs|js)$/, '');
+    if (isModeratedGenerator(name) || name.startsWith('run-') || name.startsWith('automation-') && name.endsWith('-process-background') || name.includes('comment-process-background')) continue;
+    const source = await readFile(dir + entry.name, 'utf8');
+    if (!CHARGES.test(source)) continue;
+    if (source.includes('moderateGeneration(') || NOT_IMAGE_OR_VIDEO[name]) continue;
+    missing.push(name);
+  }
+  assert.deepEqual(missing, [], `These functions charge credits without the Creem Moderation API: ${missing.join(', ')}`);
+});

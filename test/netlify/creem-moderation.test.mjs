@@ -84,3 +84,11 @@ test('a rejected key is not retried', async () => {
   await withCreemModeration(g.handler, 'run-kling-40', { apiKey: 'creem_live1', fetchImpl: c.fetchImpl })(post({ prompt: 'a fox' }));
   assert.equal(c.calls.length, 1);
 });
+
+test('moderateGeneration (Motion Studio and other non run-* features)', async () => {
+  const { moderateGeneration } = await import('../../lib/content-safety/creem-moderation.mjs');
+  assert.deepEqual(await moderateGeneration({ text: 'x', userId: 'u', tool: 't' }, { apiKey: 'creem_live1', fetchImpl: creem('allow').fetchImpl }), { ok: true, moderationId: 'mod_1' });
+  const denied = await moderateGeneration({ text: 'x' }, { apiKey: 'creem_live1', fetchImpl: creem('deny').fetchImpl });
+  assert.equal(denied.ok, false); assert.equal(denied.status, 422);
+  assert.equal((await moderateGeneration({ text: 'x' }, { apiKey: 'creem_live1', fetchImpl: creem('allow', { fail: true }).fetchImpl })).status, 503);
+});
