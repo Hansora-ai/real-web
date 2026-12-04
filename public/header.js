@@ -562,7 +562,8 @@
   const MOTION_STUDIO_TOOL = {
     ...MOTION_STUDIO_COPY[CURRENT_LANGUAGE],
     href: '/motion-studio.html',
-    logoUrl: '/icons/motion-studio.svg'
+    logoUrl: '/icons/motion-studio.svg',
+    badge: 'NEW'
   };
 
   const FEATURE_MENU_ITEMS = [
