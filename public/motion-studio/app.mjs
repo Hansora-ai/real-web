@@ -180,6 +180,7 @@ function renderImages() {
     tile.append(pic, remove); list.insertBefore(tile, add);
   });
   add.hidden = state.images.length >= MAX_IMAGES;
+  list.classList.toggle("empty", !state.images.length);
   add.disabled = state.busy;
 }
 $("ms-image-add").addEventListener("click", () => { if (!state.busy) $("ms-image-file").click(); });
