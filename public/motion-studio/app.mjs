@@ -1,7 +1,7 @@
 // Motion Studio page: upload → transcribe (ElevenLabs, directly from the browser) → still frames →
 // Claude designs and writes the animation code for this video (server) → the code runs in a locked
 // sandbox → live preview → MP4 export in the browser.
-import { MAX_SECONDS, motionCost, frameTimes, wordObjects } from "./plan.mjs";
+import { MAX_SECONDS, MAX_IMAGES, MAX_IMAGE_BYTES, motionCost, frameTimes, wordObjects } from "./plan.mjs";
 import { drawPlan, drawVideo } from "./render.mjs";
 import { exportVideo, cancelExport, canExport } from "./export.mjs";
 import { createSandbox } from "./sandbox.mjs";
@@ -28,6 +28,7 @@ const T = {
     failed: "Something went wrong.", refunded: "Your credits were given back.", noSpeech: "No speech was found in this video.",
     sound: "Preparing sound…", render: "Rendering", done: "Your video is downloaded.", noExport: "This browser can't export video. Please use Chrome, Edge or Safari on a computer.",
     exportFailed: "Export failed. Please try again.", busy: "Please wait, a video is being made.", lengthLabel: "Length",
+    imagesTitle: "Your images", imagesHint: "Logo, product or package photos · up to 3", addImage: "Add image", removeImage: "Remove", imageBad: "This image can't be used. Try a PNG or JPG.",
     chip1t: "Keep it minimal and elegant: few, clean animations.", chip2t: "Make it energetic with lots of pops and emojis.", chip3t: "Highlight every number with an animated counter.", chip4t: "End with a call to action button.",
   },
   ru: {
@@ -50,6 +51,7 @@ const T = {
     failed: "Что-то пошло не так.", refunded: "Кредиты возвращены.", noSpeech: "В этом видео не найдена речь.",
     sound: "Готовим звук…", render: "Рендер", done: "Видео скачано.", noExport: "Этот браузер не может сохранить видео. Используйте Chrome, Edge или Safari на компьютере.",
     exportFailed: "Не удалось сохранить видео. Попробуйте ещё раз.", busy: "Подождите, видео создаётся.", lengthLabel: "Длина",
+    imagesTitle: "Ваши изображения", imagesHint: "Логотип, фото товара или упаковки · до 3", addImage: "Добавить", removeImage: "Удалить", imageBad: "Это изображение не подходит. Попробуйте PNG или JPG.",
     chip1t: "Минимально и элегантно: немного чистых анимаций.", chip2t: "Сделай энергично: много эффектов и эмодзи.", chip3t: "Выдели каждое число анимированным счётчиком.", chip4t: "В конце добавь кнопку с призывом к действию.",
   },
   hy: {
@@ -72,6 +74,7 @@ const T = {
     failed: "Ինչ-որ բան սխալ գնաց։", refunded: "Կրեդիտները վերադարձվել են։", noSpeech: "Այս տեսանյութում խոսք չի գտնվել։",
     sound: "Պատրաստում ենք ձայնը…", render: "Ռենդեր", done: "Տեսանյութը ներբեռնված է։", noExport: "Այս բրաուզերը չի կարող պահել տեսանյութը։ Օգտագործեք Chrome, Edge կամ Safari համակարգչում։",
     exportFailed: "Չհաջողվեց պահել տեսանյութը։ Փորձեք նորից։", busy: "Սպասեք, տեսանյութը ստեղծվում է։", lengthLabel: "Տևողություն",
+    imagesTitle: "Ձեր նկարները", imagesHint: "Լոգո, ապրանքի կամ փաթեթի լուսանկարներ · մինչև 3", addImage: "Ավելացնել", removeImage: "Հեռացնել", imageBad: "Այս նկարը հնարավոր չէ օգտագործել։ Փորձեք PNG կամ JPG։",
     chip1t: "Մինիմալ և էլեգանտ՝ քիչ, մաքուր անիմացիաներ։", chip2t: "Դարձրու էներգիկ՝ շատ էֆեկտներ և էմոջիներ։", chip3t: "Ընդգծիր յուրաքանչյուր թիվ անիմացված հաշվիչով։", chip4t: "Վերջում ավելացրու կոչ գործողության կոճակ։",
   },
 };
@@ -83,7 +86,7 @@ document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el
 document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
 document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
 
-const state = { file: null, url: "", duration: 0, width: 0, height: 0, sandbox: null, layer: null, busy: false, exporting: false };
+const state = { file: null, url: "", duration: 0, width: 0, height: 0, images: [], sandbox: null, layer: null, busy: false, exporting: false };
 const video = $("ms-video"), canvas = $("ms-canvas"), ctx = canvas.getContext("2d");
 const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
@@ -103,6 +106,7 @@ function setBusy(busy) {
   $("ms-note").hidden = !busy;
   $("ms-shimmer").hidden = !busy;
   $("ms-change").disabled = busy;
+  renderImages();
 }
 
 // ---------- loading a video ----------
@@ -141,6 +145,57 @@ document.querySelectorAll("#ms-chips button").forEach((b, i) => b.addEventListen
   const box = $("ms-prompt"), line = t(`chip${i + 1}t`);
   if (!box.value.includes(line)) box.value = box.value ? `${box.value.trim()}\n${line}` : line;
 }));
+
+// ---------- the user's own images (logo, product, package) ----------
+// Each one is made small enough to send (longest side ≤ 768 px, ≤ 300 KB), keeping transparency when possible.
+async function prepareImage(file) {
+  const source = await createImageBitmap(file);
+  try {
+    for (const side of [768, 640, 512, 384]) {
+      const scale = Math.min(1, side / Math.max(source.width, source.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(source.width * scale)); c.height = Math.max(1, Math.round(source.height * scale));
+      c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+      for (const [type, quality] of [["image/webp", 0.88], ["image/png"], ["image/jpeg", 0.86]]) {
+        const url = c.toDataURL(type, quality);
+        if (!url.startsWith(`data:${type}`)) continue; // this browser can't make this type
+        const data = url.split(",")[1];
+        if (data.length * 0.75 > MAX_IMAGE_BYTES) continue;
+        return { name: file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "image", data, width: c.width, height: c.height, thumb: url, bitmap: await createImageBitmap(c) };
+      }
+    }
+  } finally { source.close?.(); }
+  throw Error("too big");
+}
+function renderImages() {
+  const list = $("ms-image-list"), add = $("ms-image-add");
+  list.querySelectorAll(".ms-image").forEach((el) => el.remove());
+  state.images.forEach((img, i) => {
+    const tile = document.createElement("div"); tile.className = "ms-image";
+    const pic = document.createElement("img"); pic.src = img.thumb; pic.alt = img.name;
+    const remove = document.createElement("button"); remove.type = "button"; remove.title = t("removeImage"); remove.setAttribute("aria-label", t("removeImage"));
+    remove.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    remove.disabled = state.busy;
+    remove.addEventListener("click", () => { if (state.busy) return; state.images.splice(i, 1); renderImages(); });
+    tile.append(pic, remove); list.insertBefore(tile, add);
+  });
+  add.hidden = state.images.length >= MAX_IMAGES;
+  list.classList.toggle("empty", !state.images.length);
+  add.disabled = state.busy;
+}
+$("ms-image-add").addEventListener("click", () => { if (!state.busy) $("ms-image-file").click(); });
+$("ms-image-file").addEventListener("change", async (e) => {
+  const files = [...e.target.files].slice(0, MAX_IMAGES - state.images.length);
+  e.target.value = "";
+  showError("");
+  for (const file of files) {
+    try {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error("type");
+      state.images.push(await prepareImage(file));
+    } catch { showError(t("imageBad")); }
+    renderImages();
+  }
+});
 
 // ---------- preview ----------
 function draw() {
@@ -243,11 +298,13 @@ async function generate() {
     if (!speech.words.length) throw Object.assign(Error(t("noSpeech")), { cancel: "no_speech" });
     setStep("watch");
     const frames = await stills();
-    await api("motion-studio-plan", token, { run_id: runId, words: speech.words, language: speech.language, frames, duration: state.duration, width: state.width, height: state.height });
+    const images = state.images.slice();
+    // If the server refuses the pictures or frames, the run is cancelled so the credits come back.
+    await api("motion-studio-plan", token, { run_id: runId, images: images.map(({ name, data, width, height }) => ({ name, data, width, height })), words: speech.words, language: speech.language, frames, duration: state.duration, width: state.width, height: state.height }).catch((error) => { throw Object.assign(error, { cancel: error.status === 400 ? "plan_refused" : "" }); });
     setStep("design");
     const design = await waitForDesign(runId);
     dropAnimation();
-    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), duration: state.duration, width: state.width, height: state.height });
+    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), images, duration: state.duration, width: state.width, height: state.height });
     setStep("ready");
     $("ms-result").hidden = false;
     video.currentTime = 0; video.play().catch(() => {});

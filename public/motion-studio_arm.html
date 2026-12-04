@@ -7,8 +7,9 @@
   <title>Motion Studio · Hansora AI</title>
   <meta name="description" content="Upload a talking video. Hansora AI listens, understands what you say and adds premium motion graphics, perfectly timed to your words." />
   <link rel="icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/search-models-tailwind.css" />
   <link rel="stylesheet" href="/header.css" />
-  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261204a" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261204b" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="/header.js"></script>
   <script type="module" src="/motion-studio/app.mjs?v=20261204a"></script>
@@ -63,6 +64,13 @@
             <button type="button" data-i18n="chip2">Energetic, lots of pops</button>
             <button type="button" data-i18n="chip3">Highlight every number</button>
             <button type="button" data-i18n="chip4">End with a call to action</button>
+          </div>
+          <div class="ms-images">
+            <div class="ms-images-head"><b data-i18n="imagesTitle">Your images</b><span data-i18n="imagesHint">Logo, product or package photos · up to 3</span></div>
+            <div class="ms-image-list empty" id="ms-image-list">
+              <button type="button" class="ms-image-add" id="ms-image-add"><span class="ms-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span data-i18n="addImage">Add image</span></button>
+            </div>
+            <input type="file" id="ms-image-file" accept="image/png,image/jpeg,image/webp" multiple hidden />
           </div>
         </div>
         <div class="ms-block">

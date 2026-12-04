@@ -44,6 +44,8 @@ test("checkCode accepts working code and rejects broken, slow or unsafe code", a
   assert.match(await checkCode("function render() { while (true) {} }", info), /too slow/);
   assert.match(await checkCode("function render() { if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined') throw Error('leak'); }", info), /^$/);
   assert.equal(await checkCode("", info), "no code");
+  const withLogo = "function render(ctx, t, W, H) { var img = M.images[0]; if (!img || img.width !== 400) throw Error('no image info'); ctx.drawImage(img.image, 0, 0, W * 0.2, W * 0.2 * img.height / img.width); }";
+  assert.equal(await checkCode(withLogo, { ...info, images: [{ name: "logo", width: 400, height: 200 }] }), "");
 });
 
 const message = (code) => ({ stop_reason: "end_turn", content: [{ type: "text", text: "```javascript\n" + code + "\n```" }], usage: { input_tokens: 1, output_tokens: 2 } });

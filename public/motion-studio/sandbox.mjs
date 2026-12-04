@@ -46,7 +46,7 @@ const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style
 const escapeScript = (s) => s.replace(/<\/script/gi, "<\\/script");
 
 // Returns { frame(t, W, H) → Promise<{ bitmap, camera }>, close() }. Rejects if the code can't start.
-export async function createSandbox({ code, words, duration, width, height }, { frameTimeout = 4000 } = {}) {
+export async function createSandbox({ code, words, images, duration, width, height }, { frameTimeout = 4000 } = {}) {
   const fonts = await loadFonts();
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
@@ -79,7 +79,7 @@ export async function createSandbox({ code, words, duration, width, height }, { 
   document.body.append(iframe);
   await new Promise((resolve) => iframe.addEventListener("load", resolve, { once: true }));
   const transfer = fonts.map((f) => f.bytes.slice(0));
-  iframe.contentWindow.postMessage({ type: "init", code, info: { words: words || [], duration, width, height }, fonts: fonts.map((f, i) => ({ family: f.family, bytes: transfer[i] })) }, "*", transfer);
+  iframe.contentWindow.postMessage({ type: "init", code, info: { words: words || [], images: (images || []).map(({ name, width: w, height: h, bitmap }) => ({ name, width: w, height: h, bitmap })), duration, width, height }, fonts: fonts.map((f, i) => ({ family: f.family, bytes: transfer[i] })) }, "*", transfer);
   const timer = setTimeout(() => readyReject(Error("the animation did not start")), 15000);
   try { await ready; } catch (error) { close(); throw error; } finally { clearTimeout(timer); }
 
