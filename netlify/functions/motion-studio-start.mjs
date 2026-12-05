@@ -6,6 +6,7 @@ import { createCaptionToken, elevenLabsKey } from "../../lib/caption-studio/elev
 import { MAX_SECONDS, motionCost } from "../../public/motion-studio/plan.mjs";
 import { configured, readCredits, debit, giveBack, createRun } from "../../lib/motion-studio/store.mjs";
 import { moderateGeneration } from "../../lib/content-safety/creem-moderation.mjs";
+import { recordGenerationSpend } from "../../lib/payments/creem-spend.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const recent = new Map();
@@ -39,6 +40,8 @@ export default async function handler(request) {
       await giveBack(user.id, cost).catch((error) => console.error("motion-studio give back failed", { message: error?.message }));
       return json(502, { error: "Could not start. Your credits were not used, please try again." });
     }
+    // Creem Customer Credits: the spend is debited from the user's Creem wallet with this moderation ID.
+    await recordGenerationSpend({ userId: user.id, moderationId: screened.moderationId, cost, tool: "motion-studio", runId });
     return json(200, { run_id: runId, token, cost, credits: charged.credits });
   } catch (error) {
     console.error("motion-studio-start error", { message: error?.message });

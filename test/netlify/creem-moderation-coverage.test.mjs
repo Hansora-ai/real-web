@@ -19,6 +19,7 @@ const NOT_IMAGE_OR_VIDEO = {
   'lifecycle-emails': 'gives promotional credits, generates nothing',
   'unifically-grok-check': 'status check that refunds failed generations',
   'video-kie-callback': 'provider callback that refunds failed generations',
+  'creem-credits-sync': 'debits Creem credit wallets with moderation IDs already recorded; generates nothing',
 };
 const CHARGES = /debit|chargeCredits|deduct|charge_credits|hansora_charge/;
 
