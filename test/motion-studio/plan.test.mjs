@@ -87,3 +87,29 @@ test("requestDesign fails when every provider fails or the code can't be fixed",
     return true;
   });
 });
+
+test("a cut-off answer gets a repair round asking for compact code", async () => {
+  const seen = [];
+  const cut = { stop_reason: "max_tokens", content: [{ type: "text", text: "```javascript\nfunction render(ctx, t) { ctx.fillText('a'," }], usage: {} };
+  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? cut : message(GOOD); } }];
+  const result = await requestDesign({ frames: [], ...info }, { providers, log: quiet });
+  assert.equal(result.code, GOOD);
+  assert.match(seen[1].at(-1).content, /cut off/);
+});
+
+test("an answer with no text at all is asked again without an empty assistant turn", async () => {
+  const seen = [];
+  const empty = { stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "..." }], usage: {} };
+  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? empty : message(GOOD); } }];
+  const result = await requestDesign({ frames: [], ...info }, { providers, log: quiet });
+  assert.equal(result.code, GOOD);
+  assert.equal(seen[1].length, 1);
+  assert.match(seen[1][0].content.at(-1).text, /no usable code/);
+});
+
+test("no provider call starts when there is no time left", async () => {
+  let called = 0;
+  const providers = [{ name: "reapi", key: () => "k", call: async () => { called++; return message(GOOD); } }];
+  await assert.rejects(requestDesign({ frames: [], ...info }, { providers, log: quiet, budgetMs: 1000 }), (error) => /no time left/.test(error.details.join(" ")));
+  assert.equal(called, 0);
+});
