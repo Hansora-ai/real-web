@@ -28,6 +28,7 @@ const T = {
     failed: "Something went wrong.", refunded: "Your credits were given back.", noSpeech: "No speech was found in this video.",
     sound: "Preparing sound…", render: "Rendering", done: "Your video is downloaded.", noExport: "This browser can't export video. Please use Chrome, Edge or Safari on a computer.",
     exportFailed: "Export failed. Please try again.", busy: "Please wait, a video is being made.", lengthLabel: "Length",
+    captionsTitle: "Captions", captionsHint: "Small word-by-word captions for Reels",
     imagesTitle: "Your images", imagesHint: "Logo, product or package photos · up to 3", addImage: "Add image", removeImage: "Remove", imageBad: "This image can't be used. Try a PNG or JPG.",
     chip1t: "Keep it minimal and elegant: few, clean animations.", chip2t: "Make it energetic with lots of pops and emojis.", chip3t: "Highlight every number with an animated counter.", chip4t: "End with a call to action button.",
   },
@@ -51,6 +52,7 @@ const T = {
     failed: "Что-то пошло не так.", refunded: "Кредиты возвращены.", noSpeech: "В этом видео не найдена речь.",
     sound: "Готовим звук…", render: "Рендер", done: "Видео скачано.", noExport: "Этот браузер не может сохранить видео. Используйте Chrome, Edge или Safari на компьютере.",
     exportFailed: "Не удалось сохранить видео. Попробуйте ещё раз.", busy: "Подождите, видео создаётся.", lengthLabel: "Длина",
+    captionsTitle: "Субтитры", captionsHint: "Небольшие субтитры по словам для Reels",
     imagesTitle: "Ваши изображения", imagesHint: "Логотип, фото товара или упаковки · до 3", addImage: "Добавить", removeImage: "Удалить", imageBad: "Это изображение не подходит. Попробуйте PNG или JPG.",
     chip1t: "Минимально и элегантно: немного чистых анимаций.", chip2t: "Сделай энергично: много эффектов и эмодзи.", chip3t: "Выдели каждое число анимированным счётчиком.", chip4t: "В конце добавь кнопку с призывом к действию.",
   },
@@ -74,6 +76,7 @@ const T = {
     failed: "Ինչ-որ բան սխալ գնաց։", refunded: "Կրեդիտները վերադարձվել են։", noSpeech: "Այս տեսանյութում խոսք չի գտնվել։",
     sound: "Պատրաստում ենք ձայնը…", render: "Ռենդեր", done: "Տեսանյութը ներբեռնված է։", noExport: "Այս բրաուզերը չի կարող պահել տեսանյութը։ Օգտագործեք Chrome, Edge կամ Safari համակարգչում։",
     exportFailed: "Չհաջողվեց պահել տեսանյութը։ Փորձեք նորից։", busy: "Սպասեք, տեսանյութը ստեղծվում է։", lengthLabel: "Տևողություն",
+    captionsTitle: "Ենթագրեր", captionsHint: "Փոքր ենթագրեր՝ բառ առ բառ, Reels-ի համար",
     imagesTitle: "Ձեր նկարները", imagesHint: "Լոգո, ապրանքի կամ փաթեթի լուսանկարներ · մինչև 3", addImage: "Ավելացնել", removeImage: "Հեռացնել", imageBad: "Այս նկարը հնարավոր չէ օգտագործել։ Փորձեք PNG կամ JPG։",
     chip1t: "Մինիմալ և էլեգանտ՝ քիչ, մաքուր անիմացիաներ։", chip2t: "Դարձրու էներգիկ՝ շատ էֆեկտներ և էմոջիներ։", chip3t: "Ընդգծիր յուրաքանչյուր թիվ անիմացված հաշվիչով։", chip4t: "Վերջում ավելացրու կոչ գործողության կոճակ։",
   },
@@ -106,6 +109,7 @@ function setBusy(busy) {
   $("ms-note").hidden = !busy;
   $("ms-shimmer").hidden = !busy;
   $("ms-change").disabled = busy;
+  $("ms-captions").disabled = busy;
   renderImages();
 }
 
@@ -298,13 +302,13 @@ async function generate() {
     if (!speech.words.length) throw Object.assign(Error(t("noSpeech")), { cancel: "no_speech" });
     setStep("watch");
     const frames = await stills();
-    const images = state.images.slice();
+    const images = state.images.slice(), captions = $("ms-captions").checked;
     // If the server refuses the pictures or frames, the run is cancelled so the credits come back.
-    await api("motion-studio-plan", token, { run_id: runId, images: images.map(({ name, data, width, height }) => ({ name, data, width, height })), words: speech.words, language: speech.language, frames, duration: state.duration, width: state.width, height: state.height }).catch((error) => { throw Object.assign(error, { cancel: error.status === 400 ? "plan_refused" : "" }); });
+    await api("motion-studio-plan", token, { run_id: runId, images: images.map(({ name, data, width, height }) => ({ name, data, width, height })), words: speech.words, language: speech.language, frames, captions, duration: state.duration, width: state.width, height: state.height }).catch((error) => { throw Object.assign(error, { cancel: error.status === 400 ? "plan_refused" : "" }); });
     setStep("design");
     const design = await waitForDesign(runId);
     dropAnimation();
-    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), images, duration: state.duration, width: state.width, height: state.height });
+    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), images, captions, duration: state.duration, width: state.width, height: state.height });
     setStep("ready");
     $("ms-result").hidden = false;
     video.currentTime = 0; video.play().catch(() => {});

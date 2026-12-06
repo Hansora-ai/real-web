@@ -97,8 +97,8 @@ test("a run charges once, uses reAPI and returns the animation code", async () =
   db.profiles = [{ user_id: "user-1", credits: 50 }];
   providerMode = "ok"; providerCalls.length = 0;
   const { started, status } = await runOnce(20);
-  assert.equal(started.cost, 4);
-  assert.equal(credits(), 46);
+  assert.equal(started.cost, 12);
+  assert.equal(credits(), 38);
   assert.equal(status.status, "done");
   assert.equal(status.code, CODE);
   assert.deepEqual(status.words, [["Hello", 0.5, 0.9], ["world.", 1, 1.4]]);
@@ -106,6 +106,7 @@ test("a run charges once, uses reAPI and returns the animation code", async () =
   const content = providerCalls[0].body.messages[0].content;
   assert.ok(content.some((b) => b.type === "image" && b.source.type === "url" && b.source.url.startsWith("https://db.test/storage/v1/object/public/")));
   assert.match(content.at(-1).text, /Use orange/);
+  assert.match(content.at(-1).text, /Captions are ON/);
   // the user's logo is stored and shown to Claude as M.images[0]
   const logo = content.findIndex((b) => b.type === "text" && /M\.images\[0\] \("logo", 512×256\)/.test(b.text));
   assert.ok(logo > 0);
@@ -120,18 +121,18 @@ test("when reAPI fails, KIE is used; when both fail, credits come back once", as
   assert.equal(first.status.status, "done");
   assert.deepEqual(providerCalls.map((c) => c.name), ["reapi", "kie"]);
   assert.equal(providerCalls.at(-1).headers.Authorization, "Bearer kie-key");
-  assert.equal(credits(), 46);
+  assert.equal(credits(), 38);
 
   providerMode = "all-fail";
   const second = await runOnce(20);
   assert.equal(second.status.status, "failed");
   assert.equal(second.status.refunded, true);
-  assert.equal(credits(), 46); // charged 4, refunded 4
+  assert.equal(credits(), 38); // charged 12, refunded 12
   // running the worker again cannot refund or call the model a second time
   const calls = providerCalls.length;
   await work({ body: JSON.stringify(worker) });
   assert.equal(providerCalls.length, calls);
-  assert.equal(credits(), 46);
+  assert.equal(credits(), 38);
 });
 
 test("not enough credits, too long, and paying for a shorter video are refused", async () => {
@@ -149,7 +150,7 @@ test("not enough credits, too long, and paying for a shorter video are refused",
   const before = credits();
   const cancelled = await (await post(plan, { run_id: started.run_id, cancel: true, reason: "transcription_failed" })).json();
   assert.equal(cancelled.refunded, true);
-  assert.equal(credits(), before + 3);
+  assert.equal(credits(), before + 8);
 });
 
 test("a file that is not a picture is refused as a user image", async () => {
