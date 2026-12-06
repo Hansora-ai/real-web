@@ -6,30 +6,34 @@ export const MAX_FRAMES = 45;
 export const MAX_IMAGES = 3; // the user's own pictures (logo, product, package)
 export const MAX_IMAGE_BYTES = 300 * 1024;
 
-// Credits (1 credit = 10⚡ on the site): 4 + 4 per started 15 seconds (80⚡ for 15 s, 120⚡ for 30 s,
-// 280⚡ for 1 min). Claude Opus writes a whole custom design (about $0.45–0.60 for 15–40 s), so this keeps
-// at least a 30% margin. Even a very short video pays for one full design.
-export const motionCost = (seconds) =>
-  4 + 4 * Math.max(1, Math.ceil(Math.max(0, Number(seconds) || 0) / 15));
+// Credits (1 credit = 10⚡, about $0.09 net). One design by Claude Opus costs about $0.25 + $0.009 per second
+// of video (a 37 s video ≈ $0.57 on reAPI). The price keeps at least a 45% margin, which also covers the runs
+// that need a second (fix) answer: 80⚡ for 15 s, 120⚡ for 37 s, 160⚡ for 1 min, 380⚡ for 3 min.
+export const motionCost = (seconds) => {
+  const s = Math.min(MAX_SECONDS, Math.max(0, Number(seconds) || 0));
+  return Math.ceil((0.25 + 0.009 * s) / 0.55 / 0.09 - 1e-9);
+};
 
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
-// Words from the speech-to-text result → short timed lines for Claude (few tokens, exact times).
+// Words from the speech-to-text result → timed phrases for Claude. Every word carries its number and the
+// second it is spoken ("7:price@3.42"), so each animation can start exactly on its word (M.at(7)).
 export function transcriptLines(words, maxWords = 10) {
   const lines = [];
-  let line = null;
+  let line = null, index = 0;
   for (const w of Array.isArray(words) ? words : []) {
     const text = clip(Array.isArray(w) ? w[0] : w?.text, 40);
     const start = num(Array.isArray(w) ? w[1] : w?.start, NaN);
     const end = num(Array.isArray(w) ? w[2] : w?.end, NaN);
     if (!text || !Number.isFinite(start)) continue;
     const gap = line ? start - line.end : 0;
-    if (!line || line.words.length >= maxWords || gap > 0.7 || /[.!?…]$/.test(line.words[line.words.length - 1])) {
-      line = { start, end: Number.isFinite(end) ? end : start, words: [] };
+    if (!line || line.words.length >= maxWords || gap > 0.7 || /[.!?…]$/.test(line.last)) {
+      line = { start, end: Number.isFinite(end) ? end : start, words: [], last: "" };
       lines.push(line);
     }
-    line.words.push(text);
+    line.words.push(`${index++}:${text}@${start.toFixed(2)}`);
+    line.last = text;
     line.end = Number.isFinite(end) ? end : line.end;
   }
   return lines.map((l) => `[${l.start.toFixed(1)}–${l.end.toFixed(1)}] ${l.words.join(" ")}`).join("\n");

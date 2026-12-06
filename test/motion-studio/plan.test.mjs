@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
-test("price: 4 credits + 4 per started 15 seconds", () => {
-  assert.equal(motionCost(0), 8);
-  assert.equal(motionCost(10), 8);
+test("price: about a 45% margin over the Claude cost ($0.25 + $0.009 per second)", () => {
+  assert.equal(motionCost(0), 6);
   assert.equal(motionCost(15), 8);
-  assert.equal(motionCost(16), 12);
-  assert.equal(motionCost(37), 16);
-  assert.equal(motionCost(60), 20);
-  assert.equal(motionCost(180), 52);
+  assert.equal(motionCost(37), 12);
+  assert.equal(motionCost(60), 16);
+  assert.equal(motionCost(180), 38);
+  assert.equal(motionCost(999), 38);
+  for (const s of [1, 15, 37, 60, 120, 180]) {
+    const cost = 0.25 + 0.009 * s, revenue = motionCost(s) * 10 * 0.009;
+    assert.ok(1 - cost / revenue >= 0.45, `margin at ${s}s`);
+  }
 });
 
 test("words are stored compactly and turned back into objects", () => {
@@ -19,9 +22,9 @@ test("words are stored compactly and turned back into objects", () => {
   assert.deepEqual(wordObjects(rows)[1], { text: "there", start: 0.5, end: 0.9 });
 });
 
-test("transcript lines group words with times", () => {
+test("transcript lines give every word its number and time", () => {
   const text = transcriptLines([["Hi", 0, 0.3], ["there.", 0.35, 0.7], ["Next", 2, 2.3], ["idea", 2.35, 2.7]]);
-  assert.equal(text, "[0.0–0.7] Hi there.\n[2.0–2.7] Next idea");
+  assert.equal(text, "[0.0–0.7] 0:Hi@0.00 1:there.@0.35\n[2.0–2.7] 2:Next@2.00 3:idea@2.35");
 });
 
 test("frame times: one every 4 seconds, capped", () => {
@@ -45,7 +48,7 @@ test("checkCode accepts working code and rejects broken, slow or unsafe code", a
   assert.match(await checkCode("function render() { while (true) {} }", info), /too slow/);
   assert.match(await checkCode("function render() { if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined') throw Error('leak'); }", info), /^$/);
   assert.equal(await checkCode("", info), "no code");
-  const withLogo = "function render(ctx, t, W, H) { var img = M.images[0]; if (!img || img.width !== 400) throw Error('no image info'); ctx.drawImage(img.image, 0, 0, W * 0.2, W * 0.2 * img.height / img.width); }";
+  const withLogo = "function render(ctx, t, W, H) { var img = M.images[0]; if (!img || img.width !== 400) throw Error('no image info'); ctx.drawImage(img.image, W * 0.1, H * 0.15, W * 0.2, W * 0.2 * img.height / img.width); }";
   assert.equal(await checkCode(withLogo, { ...info, images: [{ name: "logo", width: 400, height: 200 }] }), "");
 });
 
@@ -113,6 +116,56 @@ test("no provider call starts when there is no time left", async () => {
   const providers = [{ name: "reapi", key: () => "k", call: async () => { called++; return message(GOOD); } }];
   await assert.rejects(requestDesign({ frames: [], ...info }, { providers, log: quiet, budgetMs: 1000 }), (error) => /no time left/.test(error.details.join(" ")));
   assert.equal(called, 0);
+});
+
+test("the check finds words shown before they are spoken and text on the face", async () => {
+  const words = [{ text: "Hello", start: 0.5, end: 0.9 }, { text: "amazing", start: 4, end: 4.5 }, { text: "price", start: 6, end: 6.4 }];
+  const at = { words, duration: 8, width: 1080, height: 1920 };
+  const placed = "var FACE = [[0, 0.5, 0.4, 0.5, 0.3]];\nfunction render(ctx, t, W, H) { var r = M.freeAreas(t, W, H)[0];" +
+    " if (t >= M.at(1)) { ctx.save(); ctx.font = M.font(80, 800); ctx.textAlign = 'center'; ctx.fillText('AMAZING', r.x + r.w / 2, r.y + r.h / 2); ctx.restore(); }" +
+    " M.icon(ctx, 'star', W * 0.5, H * 0.1, 100, { progress: M.progress(t, 1, 1.5) });" +
+    " if (t > 6 && t < 7) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.font = M.font(200, 900); ctx.textAlign = 'center'; ctx.fillText('PRICE', W / 2, H * 0.4); } }";
+  assert.equal(await checkCode(placed, at), "");
+  const problem = await checkCode("function render(ctx, t, W, H) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Amazing price', W / 2, H * 0.38); }", at);
+  assert.match(problem, /^quality: /);
+  assert.match(problem, /"Amazing" at 0s but spoken at 4s/);
+  assert.match(problem, /cover the speaker's face/);
+  assert.match(await checkCode("function render(ctx, t, W, H) { ctx.font = M.font(60); ctx.fillText('Hi', 4, 40); }", at), /too close to the frame edges/);
+});
+
+test("a design with only quality problems is fixed once, and kept if the fix fails", async () => {
+  const early = "function render(ctx, t, W, H) { ctx.font = M.font(60); ctx.fillText('later', W * 0.1, H * 0.1); }";
+  const words = [{ text: "now", start: 0.5, end: 0.9 }, { text: "later", start: 5, end: 5.4 }];
+  const input = { frames: [], words, duration: 8, width: 1080, height: 1920 };
+  const seen = [];
+  let providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? message(early) : message(GOOD); } }];
+  let result = await requestDesign(input, { providers, log: quiet });
+  assert.equal(result.code, GOOD);
+  assert.match(seen[1].at(-1).content, /BEFORE they are spoken/);
+  providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => (messages.length === 1 ? message(early) : message("function render() { boom(); }")) }];
+  result = await requestDesign(input, { providers, log: quiet });
+  assert.equal(result.code, early);
+  providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { if (messages.length > 1) throw Error("HTTP 500"); return message(early); } }];
+  result = await requestDesign(input, { providers, log: quiet });
+  assert.equal(result.code, early);
+});
+
+test("runtime helpers: word times, icons, face and free areas", async () => {
+  const { RUNTIME } = await import("../../public/motion-studio/runtime.mjs");
+  const { buildScene } = new Function("Path2D", RUNTIME + "\nreturn { buildScene };")(function () {});
+  const scene = buildScene("var FACE = [[0, 0.5, 0.3, 0.4, 0.2], [10, 0.5, 0.5, 0.4, 0.2]];\nfunction render() {}", { words: [{ text: "a", start: 1, end: 1.2 }, { text: "b", start: 2, end: 2.5 }], duration: 10, width: 1080, height: 1920 });
+  const M = scene.M;
+  assert.equal(M.at(1), 2); assert.equal(M.end(1), 2.5); assert.equal(M.at(99), 2);
+  assert.deepEqual(M.face(5), { x: 0.5, y: 0.4, w: 0.4, h: 0.2 });
+  const areas = M.freeAreas(5, 1080, 1920);
+  assert.ok(areas.length >= 2);
+  for (const r of areas) assert.ok(r.y + r.h <= 0.4 * 1920 - 0.1 * 1920 * 1.1 + 1 || r.y >= 0.5 * 1920 || r.x + r.w <= 0.3 * 1080 || r.x >= 0.7 * 1080);
+  assert.ok(M.ICONS.includes("rocket") && M.ICONS.length >= 40);
+  const calls = [];
+  const ctx = new Proxy({}, { get: (s, k) => (k in s ? s[k] : (...a) => calls.push(k)), set: (s, k, v) => { s[k] = v; return true; } });
+  assert.equal(M.icon(ctx, "rocket", 100, 100, 48, { progress: 0.5 }), true);
+  assert.ok(calls.includes("stroke") && calls.includes("clip"));
+  assert.equal(M.icon(ctx, "nope", 0, 0, 10), false);
 });
 
 test("captions: drawn automatically, styled by the design, or turned off", async () => {
