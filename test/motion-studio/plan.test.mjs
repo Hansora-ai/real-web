@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
-test("price: 2 credits per started 15 seconds, at least 3", () => {
-  assert.equal(motionCost(0), 3);
-  assert.equal(motionCost(10), 3);
-  assert.equal(motionCost(15), 3);
-  assert.equal(motionCost(16), 4);
-  assert.equal(motionCost(60), 8);
-  assert.equal(motionCost(180), 24);
+test("price: 4 credits + 4 per started 15 seconds", () => {
+  assert.equal(motionCost(0), 8);
+  assert.equal(motionCost(10), 8);
+  assert.equal(motionCost(15), 8);
+  assert.equal(motionCost(16), 12);
+  assert.equal(motionCost(37), 16);
+  assert.equal(motionCost(60), 20);
+  assert.equal(motionCost(180), 52);
 });
 
 test("words are stored compactly and turned back into objects", () => {
@@ -112,4 +113,35 @@ test("no provider call starts when there is no time left", async () => {
   const providers = [{ name: "reapi", key: () => "k", call: async () => { called++; return message(GOOD); } }];
   await assert.rejects(requestDesign({ frames: [], ...info }, { providers, log: quiet, budgetMs: 1000 }), (error) => /no time left/.test(error.details.join(" ")));
   assert.equal(called, 0);
+});
+
+test("captions: drawn automatically, styled by the design, or turned off", async () => {
+  const { RUNTIME } = await import("../../public/motion-studio/runtime.mjs");
+  const { buildScene } = new Function(RUNTIME + "\nreturn { buildScene };")();
+  const words = [{ text: "Hello", start: 0.5, end: 0.9 }, { text: "world.", start: 1, end: 1.4 }, { text: "Next", start: 3, end: 3.3 }];
+  const fake = () => {
+    const texts = [];
+    const ctx = new Proxy({}, {
+      get: (s, k) => k === "fillText" ? (text) => texts.push(String(text)) : k === "measureText" ? (x) => ({ width: String(x).length * 20 }) : k in s ? s[k] : () => {},
+      set: (s, k, v) => { s[k] = v; return true; },
+    });
+    return { ctx, texts };
+  };
+  const info = (captions) => ({ words, images: [], duration: 5, width: 1080, height: 1920, captions });
+  let a = fake();
+  buildScene("function render(ctx, t, W, H) {}", info(true)).render(a.ctx, 1.2, 1080, 1920);
+  assert.ok(a.texts.includes("Hello") && a.texts.includes("world."));
+  a = fake();
+  buildScene("function render(ctx, t, W, H) {}", info(true)).render(a.ctx, 2.5, 1080, 1920);
+  assert.deepEqual(a.texts, []); // a pause: no caption
+  a = fake();
+  buildScene("function render(ctx, t, W, H) { M.caption(ctx, t, W, H, { uppercase: true }); }", info(true)).render(a.ctx, 1.2, 1080, 1920);
+  assert.deepEqual(a.texts, ["HELLO", "WORLD."]); // drawn once, in the design's style
+  a = fake();
+  buildScene("function render(ctx, t, W, H) { M.caption(ctx, t, W, H, { hide: true }); }", info(true)).render(a.ctx, 1.2, 1080, 1920);
+  assert.deepEqual(a.texts, []);
+  a = fake();
+  buildScene("function render(ctx, t, W, H) {}", info(false)).render(a.ctx, 1.2, 1080, 1920);
+  assert.deepEqual(a.texts, []);
+  assert.equal(await checkCode("function render(ctx, t, W, H) { var p = M.stagger(t, 0, 2); M.caption(ctx, t, W, H, { box: true, y: M.captionY(W, H) }); }", { words, duration: 5, width: 1080, height: 1920 }), "");
 });

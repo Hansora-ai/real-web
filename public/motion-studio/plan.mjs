@@ -6,10 +6,11 @@ export const MAX_FRAMES = 45;
 export const MAX_IMAGES = 3; // the user's own pictures (logo, product, package)
 export const MAX_IMAGE_BYTES = 300 * 1024;
 
-// Credits (1 credit = 10⚡ on the site): 2 credits per started 15 seconds, at least 3 (30⚡), because
-// Claude designs and writes the code for a whole style even for a very short video.
+// Credits (1 credit = 10⚡ on the site): 4 + 4 per started 15 seconds (80⚡ for 15 s, 120⚡ for 30 s,
+// 280⚡ for 1 min). Claude Opus writes a whole custom design (about $0.45–0.60 for 15–40 s), so this keeps
+// at least a 30% margin. Even a very short video pays for one full design.
 export const motionCost = (seconds) =>
-  Math.max(3, Math.ceil(Math.max(0, Number(seconds) || 0) / 15) * 2);
+  4 + 4 * Math.max(1, Math.ceil(Math.max(0, Number(seconds) || 0) / 15));
 
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);

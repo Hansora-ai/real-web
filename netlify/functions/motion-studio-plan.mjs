@@ -75,7 +75,7 @@ export default async function handler(request) {
     const words = compactWords(Array.isArray(body.words) ? body.words.slice(0, 4000) : []);
     const transcript = transcriptLines(words);
     const planning = await moveRun(row, "transcribing", {
-      status: "planning", frames: urls, images, transcript, words, duration: Math.round(duration * 100) / 100, width, height,
+      status: "planning", frames: urls, images, transcript, words, captions: body.captions !== false, duration: Math.round(duration * 100) / 100, width, height,
       language: String(body.language || "").slice(0, 12), planned_at: new Date().toISOString(),
     });
     if (!planning) return json(409, { error: "This run was already started." });
