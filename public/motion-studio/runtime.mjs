@@ -118,6 +118,21 @@ function makeHelpers(info) {
     return { x: L(1), y: L(2), w: L(3), h: L(4) };
   }
   var W0 = Number(info.width) || 1080, H0 = Number(info.height) || 1920;
+  // Where the face is on the screen right now (pixels), after the camera zoom and the speaker frame.
+  var cameraOf = null, inCamera = false;
+  function screenFace(t, W, H) {
+    var f = face(t), cam = { scale: 1, x: 0.5, y: 0.45, frame: null };
+    if (cameraOf && !inCamera) { inCamera = true; try { cam = cameraOf(t); } catch (e) {} finally { inCamera = false; } }
+    var fr = cam.frame || { x: 0, y: 0, w: 1, h: 1 }, dx = fr.x * W, dy = fr.y * H, dw = fr.w * W, dh = fr.h * H;
+    var aspect = dw / dh, sw = W0, sh = W0 / aspect;
+    if (sh > H0) { sh = H0; sw = H0 * aspect; }
+    sw /= Math.max(1, cam.scale); sh /= Math.max(1, cam.scale);
+    var sx = clamp(W0 * cam.x - sw / 2, 0, W0 - sw), sy = clamp(H0 * cam.y - sh / 2, 0, H0 - sh);
+    var kx = dw / sw, ky = dh / sh, x0 = dx + ((f.x - f.w / 2) * W0 - sx) * kx, y0 = dy + ((f.y - f.h / 2) * H0 - sy) * ky;
+    var x1 = x0 + f.w * W0 * kx, y1 = y0 + f.h * H0 * ky;
+    x0 = Math.max(x0, dx); y0 = Math.max(y0, dy); x1 = Math.min(x1, dx + dw); y1 = Math.min(y1, dy + dh);
+    return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+  }
   // The safe frame (pixels): away from the edges that Reels/TikTok/Shorts crop or cover with their buttons.
   function safe(W, H) {
     var p = H > W, x = W * (p ? 0.08 : 0.06), y0 = H * (p ? 0.12 : 0.08), y1 = H * (p ? 0.82 : 0.9);
@@ -125,8 +140,8 @@ function makeHelpers(info) {
   }
   // Free rectangles (pixels) inside the safe frame and around the face where overlays can go, biggest first.
   function freeAreas(t, W, H) {
-    var f = face(t), m = 0.1, z = safe(W, H), s = Math.min(W, H) * 0.05;
-    var fx0 = (f.x - f.w / 2 - m * f.w) * W, fx1 = (f.x + f.w / 2 + m * f.w) * W, fy0 = Math.max(z.y, (f.y - f.h / 2 - m * f.h) * H), fy1 = (f.y + f.h / 2 + m * f.h) * H;
+    var f = screenFace(t, W, H), m = 0.1, z = safe(W, H), s = Math.min(W, H) * 0.05;
+    var fx0 = f.x - m * f.w, fx1 = f.x + f.w + m * f.w, fy0 = Math.max(z.y, f.y - m * f.h), fy1 = f.y + f.h + m * f.h;
     var bottom = captionsOn ? H * (H > W ? 0.7 : 0.84) - Math.min(W, H) * 0.06 : z.y + z.h;
     var list = [
       { name: "top", x: z.x, y: z.y, w: z.w, h: fy0 - z.y },
@@ -172,6 +187,8 @@ function makeHelpers(info) {
     icon: icon,
     ICONS: Object.freeze(Object.keys(ICONS)),
     face: face,
+    screenFace: screenFace,
+    _setCamera: function (fn) { cameraOf = fn; },
     freeAreas: freeAreas,
     wrap: function (ctx, text, maxWidth) {
       var words = String(text == null ? "" : text).split(/\s+/).filter(Boolean), lines = [], line = "";
@@ -192,9 +209,10 @@ function makeHelpers(info) {
 }
 function buildScene(code, info) {
   var M = makeHelpers(info);
-  var scene = new Function("M", '"use strict";\n' + code + '\n;return { render: typeof render === "function" ? render : null, camera: typeof camera === "function" ? camera : null, face: typeof FACE !== "undefined" ? FACE : null };')(M);
+  var scene = new Function("M", '"use strict";\n' + code + '\n;return { render: typeof render === "function" ? render : null, camera: typeof camera === "function" ? camera : null, face: typeof FACE !== "undefined" ? FACE : null, background: typeof background === "function" ? background : null };')(M);
   M._setFace(scene.face);
   scene.M = M;
+  M._setCamera(function (t) { return readCamera(scene, t); });
   if (!scene.render) throw new Error("render function missing");
   var draw = scene.render;
   // Captions are always there (unless turned off): if the code did not draw them this frame, they are added on top.
@@ -206,9 +224,12 @@ function buildScene(code, info) {
   return scene;
 }
 function readCamera(scene, t) {
-  if (!scene.camera) return { scale: 1, x: 0.5, y: 0.45 };
+  if (!scene.camera) return { scale: 1, x: 0.5, y: 0.45, frame: null };
   var c = scene.camera(t) || {};
-  var n = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
-  return { scale: Math.min(1.5, Math.max(1, n(c.scale, 1))), x: Math.min(1, Math.max(0, n(c.x, 0.5))), y: Math.min(1, Math.max(0, n(c.y, 0.45))) };
+  var n = function (v, d, a, b) { v = Number(v); return Math.min(b, Math.max(a, isFinite(v) ? v : d)); };
+  var f = c.frame && typeof c.frame === "object" ? c.frame : null;
+  var frame = f ? { x: n(f.x, 0, -1, 1), y: n(f.y, 0, -1, 1), w: n(f.w, 1, 0, 1.5), h: n(f.h, 1, 0, 1.5), r: n(f.r, 0, 0, 1) } : null;
+  if (frame && Math.abs(frame.x) < 1e-4 && Math.abs(frame.y) < 1e-4 && Math.abs(frame.w - 1) < 1e-4 && Math.abs(frame.h - 1) < 1e-4 && frame.r < 1e-4) frame = null;
+  return { scale: n(c.scale, 1, 1, 1.5), x: n(c.x, 0.5, 0, 1), y: n(c.y, 0.45, 0, 1), frame: frame };
 }
 `;

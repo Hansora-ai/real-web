@@ -10,7 +10,7 @@ const loadFonts = () => (fontBytes ||= Promise.all(FONTS.map(async ([family, url
 })).then((list) => list.filter(Boolean)));
 
 const INNER = String.raw`
-var scene = null, canvas = null, ctx = null, parentWindow = window.parent;
+var scene = null, canvas = null, ctx = null, backCanvas = null, backCtx = null, parentWindow = window.parent;
 function reply(message, transfer) { parentWindow.postMessage(message, "*", transfer || []); }
 function surface(W, H) {
   if (!canvas || canvas.width !== W || canvas.height !== H) {
@@ -19,6 +19,18 @@ function surface(W, H) {
   }
   return ctx;
 }
+function backSurface(W, H) {
+  if (!backCanvas || backCanvas.width !== W || backCanvas.height !== H) {
+    backCanvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
+    backCtx = backCanvas.getContext("2d");
+  }
+  return backCtx;
+}
+function reset(c, W, H) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.filter = "none";
+  c.shadowBlur = 0; c.shadowColor = "transparent"; c.clearRect(0, 0, W, H);
+}
+function snapshot(cv) { return cv.transferToImageBitmap ? Promise.resolve(cv.transferToImageBitmap()) : createImageBitmap(cv); }
 window.addEventListener("message", function (event) {
   if (event.source !== parentWindow) return;
   var m = event.data || {};
@@ -30,14 +42,18 @@ window.addEventListener("message", function (event) {
     });
   } else if (m.type === "frame") {
     try {
-      var c = surface(m.W, m.H);
-      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.filter = "none";
-      c.shadowBlur = 0; c.shadowColor = "transparent"; c.clearRect(0, 0, m.W, m.H);
+      var camera = readCamera(scene, m.t), back = null;
+      if (scene.background) {
+        var bc = backSurface(m.W, m.H); reset(bc, m.W, m.H);
+        bc.save(); scene.background(bc, m.t, m.W, m.H); bc.restore();
+        back = snapshot(backCanvas);
+      }
+      var c = surface(m.W, m.H); reset(c, m.W, m.H);
       c.save(); scene.render(c, m.t, m.W, m.H); c.restore();
-      var camera = readCamera(scene, m.t);
-      var bitmap = canvas.transferToImageBitmap ? Promise.resolve(canvas.transferToImageBitmap()) : createImageBitmap(canvas);
-      bitmap.then(function (b) { reply({ type: "frame", id: m.id, bitmap: b, camera: camera }, [b]); },
-        function (e) { reply({ type: "frame", id: m.id, error: String(e && e.message || e) }); });
+      Promise.all([snapshot(canvas), back]).then(function (b) {
+        var list = b[1] ? [b[0], b[1]] : [b[0]];
+        reply({ type: "frame", id: m.id, bitmap: b[0], back: b[1] || null, camera: camera }, list);
+      }, function (e) { reply({ type: "frame", id: m.id, error: String(e && e.message || e) }); });
     } catch (e) { reply({ type: "frame", id: m.id, error: String(e && e.message || e) }); }
   }
 });`;
@@ -64,7 +80,7 @@ export async function createSandbox({ code, words, images, duration, width, heig
     else if (m.type === "error") readyReject(Error(m.message || "the animation could not start"));
     else if (m.type === "frame" && pending.has(m.id)) {
       const p = pending.get(m.id); pending.delete(m.id); clearTimeout(p.timer);
-      m.error ? p.reject(Error(m.error)) : p.resolve({ bitmap: m.bitmap, camera: m.camera });
+      m.error ? p.reject(Error(m.error)) : p.resolve({ bitmap: m.bitmap, back: m.back || null, camera: m.camera });
     }
   };
   window.addEventListener("message", onMessage);

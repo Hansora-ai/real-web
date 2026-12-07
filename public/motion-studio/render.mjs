@@ -425,10 +425,24 @@ export function zoomAt(plan, t) {
 }
 
 // Draws the video picture with the current zoom into a box.
+// Draws the speaker's video into its frame (zoom.frame: x, y, w, h as fractions of the box, r = corner
+// roundness 0..1; default the whole box). The picture is cropped to the frame's shape around fx/fy and zoomed.
 export function drawVideo(ctx, image, iw, ih, box, zoom) {
-  const { scale, fx, fy } = zoom;
-  if (scale <= 1.0001) { ctx.drawImage(image, box.x, box.y, box.w, box.h); return; }
-  const sw = iw / scale, sh = ih / scale;
+  const { scale = 1, fx = 0.5, fy = 0.45, frame } = zoom;
+  const f = frame || { x: 0, y: 0, w: 1, h: 1, r: 0 };
+  const dx = box.x + f.x * box.w, dy = box.y + f.y * box.h, dw = f.w * box.w, dh = f.h * box.h;
+  if (!(dw >= 1 && dh >= 1)) return;
+  const aspect = dw / dh;
+  let sw = iw, sh = iw / aspect;
+  if (sh > ih) { sh = ih; sw = ih * aspect; }
+  sw /= Math.max(1, scale); sh /= Math.max(1, scale);
   const sx = clamp(iw * fx - sw / 2, 0, iw - sw), sy = clamp(ih * fy - sh / 2, 0, ih - sh);
-  ctx.drawImage(image, sx, sy, sw, sh, box.x, box.y, box.w, box.h);
+  const r = (Math.min(dw, dh) / 2) * clamp(Number(f.r) || 0);
+  if (r < 0.5) { ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(dx, dy, dw, dh, r); else ctx.rect(dx, dy, dw, dh);
+  ctx.clip();
+  ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.restore();
 }
