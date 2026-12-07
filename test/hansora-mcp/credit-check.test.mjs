@@ -1758,3 +1758,10 @@ test('Sound Effects without a specific sound opens the picker card: nothing star
   const real = await callTool('create_generation', { model_id: 'sound-effects', prompt: 'A lion roar' }, { credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true } }) });
   assert.equal(real.submitted.length, 1);
 });
+
+test('Motion Studio in the chat: without the render server it says so and charges nothing', async () => {
+  const { result, submitted } = await callTool('create_generation', { model_id: 'motion-studio', prompt: 'picker' }, { credits: 100, rest: returningUser });
+  assert.equal(result.structuredContent.error, 'motion_unavailable');
+  assert.equal(result.structuredContent.credits_used, 0);
+  assert.equal(submitted.length, 0);
+});

@@ -5,12 +5,11 @@
 // reach anything. Each job gets a fresh browser context; Cloud Run runs one job per instance (--concurrency=1).
 import http from "node:http";
 import { chromium } from "playwright";
+import { allowedOrigin } from "./origin.mjs";
 
 const SECRET = process.env.RENDER_SECRET || "";
 const PORT = Number(process.env.PORT) || 8080;
 const JOB_TIMEOUT_MS = 50 * 60 * 1000;
-// Only Hansora's own site (and its Netlify previews) may be opened: the server can't be used as an open browser.
-export const allowedOrigin = (origin) => /^https:\/\/(hansora\.co|www\.hansora\.co|[a-z0-9-]+--webhansora\.netlify\.app)$/.test(String(origin || ""));
 
 let browser = null;
 async function getBrowser() {
