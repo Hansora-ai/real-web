@@ -86,7 +86,7 @@ async function runOnce(seconds = 20) {
   await sleep(5100); // start is limited to one request per 5 seconds per user
   const started = await (await post(start, { seconds, prompt: "Use orange" })).json();
   assert.ok(started.run_id, JSON.stringify(started));
-  const planned = await post(plan, { run_id: started.run_id, images: [{ name: "logo", data: png, width: 512, height: 256 }], words: [["Hello", 0.5, 0.9], ["world.", 1, 1.4]], frames: [{ t: 0.5, data: jpeg }], duration: seconds, width: 1080, height: 1920 });
+  const planned = await post(plan, { run_id: started.run_id, images: [{ name: "logo", data: png, width: 512, height: 256 }], words: [["Hello", 0.5, 0.9], ["world.", 1, 1.4]], frames: [{ t: 0.5, data: jpeg }], face: [[0.5, 0.5, 0.4, 0.4, 0.25], ["bad"], [1, 9, 9, 9, 9]], duration: seconds, width: 1080, height: 1920 });
   assert.equal(planned.status, 202);
   await work({ body: JSON.stringify(worker) });
   const status = await (await check(new Request(`https://site.test/x?run_id=${started.run_id}`, { headers: auth }))).json();
@@ -107,6 +107,7 @@ test("a run charges once, uses reAPI and returns the animation code", async () =
   assert.ok(content.some((b) => b.type === "image" && b.source.type === "url" && b.source.url.startsWith("https://db.test/storage/v1/object/public/")));
   assert.match(content.at(-1).text, /Use orange/);
   assert.match(content.at(-1).text, /Captions are ON/);
+  assert.match(content.at(-1).text, /head \(incl\. hair\) was measured.*\[\[0\.5,0\.5,0\.4,0\.4,0\.25\]\]/);
   // the user's logo is stored and shown to Claude as M.images[0]
   const logo = content.findIndex((b) => b.type === "text" && /M\.images\[0\] \("logo", 512×256\)/.test(b.text));
   assert.ok(logo > 0);

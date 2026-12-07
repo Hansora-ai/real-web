@@ -61,4 +61,17 @@ export function compactWords(words, limit = 4000) {
   return out;
 }
 
+// The measured head positions [[t, cx, cy, w, h], ...] (fractions), cleaned and limited.
+export function faceTrack(rows, duration = MAX_SECONDS) {
+  const out = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!Array.isArray(r) || r.length < 5) continue;
+    const [t, x, y, w, h] = r.slice(0, 5).map(Number);
+    if (![t, x, y, w, h].every(Number.isFinite) || t < 0 || t > duration + 1 || w <= 0.01 || h <= 0.01 || w > 1.5 || h > 1.5 || x < -0.5 || x > 1.5 || y < -0.5 || y > 1.5) continue;
+    out.push([t, x, y, w, h].map((v) => Math.round(v * 1000) / 1000));
+    if (out.length >= 240) break;
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
 export const wordObjects = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ text: String(r[0]), start: Number(r[1]), end: Number(r[2]) }));

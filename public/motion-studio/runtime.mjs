@@ -32,9 +32,14 @@ function makeHelpers(info) {
   var captionState = { drawn: false };
   var captionsOn = info.captions !== false;
   // Small, word-synced captions for Reels/TikTok: the spoken word lights up and pops.
+  // The design picks the caption style; the captions are drawn last, on top of everything (see buildScene).
   function caption(ctx, t, W, H, o) {
     captionState.drawn = true;
-    o = o || {};
+    captionState.style = o || {};
+  }
+  function flushCaption(ctx, t, W, H) {
+    var o = captionState.drawn ? captionState.style || {} : {};
+    captionState.drawn = false; captionState.style = null;
     if (!captionsOn || o.hide) return;
     captionState.busy = true;
     try { drawCaption(ctx, t, W, H, o); } finally { captionState.busy = false; }
@@ -106,7 +111,7 @@ function makeHelpers(info) {
     return true;
   }
   // Where the speaker's face is: the code's FACE track ([[t, cx, cy, w, h], ...], fractions of the frame).
-  var faceTrack = null;
+  var faceTrack = null, measured = false;
   function face(t) {
     var f = faceTrack;
     if (!f || !f.length) return { x: 0.5, y: H0 > W0 ? 0.36 : 0.4, w: H0 > W0 ? 0.5 : 0.3, h: H0 > W0 ? 0.3 : 0.5 };
@@ -137,6 +142,24 @@ function makeHelpers(info) {
   function safe(W, H) {
     var p = H > W, x = W * (p ? 0.08 : 0.06), y0 = H * (p ? 0.12 : 0.08), y1 = H * (p ? 0.82 : 0.9);
     return { x: x, y: y0, w: W - 2 * x, h: y1 - y0 };
+  }
+  // The camera may zoom and frame the speaker, but never crops her head: the zoom is limited and the crop is
+  // moved so the whole head (with some room) stays in the picture; if it can't fit, the top of the head wins.
+  function fitCamera(c, t) {
+    if (!faceTrack || !faceTrack.length) return c;
+    var f = face(t), fr = c.frame || { x: 0, y: 0, w: 1, h: 1 }, aspect = (fr.w * W0) / (fr.h * H0);
+    if (!(aspect > 0) || !isFinite(aspect)) return c;
+    var mw = W0, mh = W0 / aspect;
+    if (mh > H0) { mh = H0; mw = H0 * aspect; }
+    var hw = f.w * W0 * 1.3, hh = f.h * H0 * 1.25;
+    var scale = Math.max(1, Math.min(c.scale, Math.max(1, Math.min(mw / hw, mh / hh))));
+    var sw = mw / scale, sh = mh / scale;
+    var x0 = (f.x - f.w * 0.65) * W0, x1 = (f.x + f.w * 0.65) * W0, y0 = (f.y - f.h * 0.62) * H0, y1 = (f.y + f.h * 0.62) * H0;
+    var cx = c.x * W0, cy = c.y * H0;
+    cx = x1 - x0 <= sw ? Math.min(Math.max(cx, x1 - sw / 2), x0 + sw / 2) : f.x * W0;
+    cy = y1 - y0 <= sh ? Math.min(Math.max(cy, y1 - sh / 2), y0 + sh / 2) : y0 + sh / 2;
+    cx = Math.min(Math.max(cx, sw / 2), W0 - sw / 2); cy = Math.min(Math.max(cy, sh / 2), H0 - sh / 2);
+    return { scale: scale, x: cx / W0, y: cy / H0, frame: c.frame };
   }
   // Free rectangles (pixels) inside the safe frame and around the face where overlays can go, biggest first.
   function freeAreas(t, W, H) {
@@ -176,9 +199,11 @@ function makeHelpers(info) {
     captionY: function (W, H) { return H > W ? 0.7 : 0.84; },
     safe: safe,
     captionsOn: captionsOn,
+    _flushCaption: flushCaption,
     _captionState: captionState,
-    _setFace: function (track) {
-      if (!Array.isArray(track)) return;
+    _setFace: function (track, fromVideo) {
+      if (!Array.isArray(track) || (measured && !fromVideo)) return;
+      if (fromVideo) measured = true;
       faceTrack = track.filter(function (r) { return Array.isArray(r) && r.length >= 5 && r.every(function (v) { return isFinite(Number(v)); }); })
         .map(function (r) { return r.slice(0, 5).map(Number); }).sort(function (p, q) { return p[0] - q[0]; });
     },
@@ -188,6 +213,8 @@ function makeHelpers(info) {
     ICONS: Object.freeze(Object.keys(ICONS)),
     face: face,
     screenFace: screenFace,
+    _fitCamera: fitCamera,
+    hasFace: function () { return !!(faceTrack && faceTrack.length); },
     _setCamera: function (fn) { cameraOf = fn; },
     freeAreas: freeAreas,
     wrap: function (ctx, text, maxWidth) {
@@ -210,26 +237,32 @@ function makeHelpers(info) {
 function buildScene(code, info) {
   var M = makeHelpers(info);
   var scene = new Function("M", '"use strict";\n' + code + '\n;return { render: typeof render === "function" ? render : null, camera: typeof camera === "function" ? camera : null, face: typeof FACE !== "undefined" ? FACE : null, background: typeof background === "function" ? background : null };')(M);
+  M._setFace(info.face, true);
   M._setFace(scene.face);
   scene.M = M;
   M._setCamera(function (t) { return readCamera(scene, t); });
   if (!scene.render) throw new Error("render function missing");
   var draw = scene.render;
   // Captions are always there (unless turned off): if the code did not draw them this frame, they are added on top.
+  // After the design: the face is protected (in the browser, see sandbox.mjs), then the captions are drawn.
   scene.render = function (ctx, t, W, H) {
-    M._captionState.drawn = false;
-    draw(ctx, t, W, H);
-    if (!M._captionState.drawn) M.caption(ctx, t, W, H, {});
+    M._captionState.drawn = false; M._captionState.style = null;
+    try { draw(ctx, t, W, H); }
+    finally {
+      if (scene.protect) scene.protect(ctx, t, W, H);
+      M._flushCaption(ctx, t, W, H);
+    }
   };
   return scene;
 }
 function readCamera(scene, t) {
-  if (!scene.camera) return { scale: 1, x: 0.5, y: 0.45, frame: null };
+  if (!scene.camera) return scene.M ? scene.M._fitCamera({ scale: 1, x: 0.5, y: 0.45, frame: null }, t) : { scale: 1, x: 0.5, y: 0.45, frame: null };
   var c = scene.camera(t) || {};
   var n = function (v, d, a, b) { v = Number(v); return Math.min(b, Math.max(a, isFinite(v) ? v : d)); };
   var f = c.frame && typeof c.frame === "object" ? c.frame : null;
   var frame = f ? { x: n(f.x, 0, -1, 1), y: n(f.y, 0, -1, 1), w: n(f.w, 1, 0, 1.5), h: n(f.h, 1, 0, 1.5), r: n(f.r, 0, 0, 1) } : null;
   if (frame && Math.abs(frame.x) < 1e-4 && Math.abs(frame.y) < 1e-4 && Math.abs(frame.w - 1) < 1e-4 && Math.abs(frame.h - 1) < 1e-4 && frame.r < 1e-4) frame = null;
-  return { scale: n(c.scale, 1, 1, 1.5), x: n(c.x, 0.5, 0, 1), y: n(c.y, 0.45, 0, 1), frame: frame };
+  var cam = { scale: n(c.scale, 1, 1, 1.5), x: n(c.x, 0.5, 0, 1), y: n(c.y, 0.45, 0, 1), frame: frame };
+  return scene.M ? scene.M._fitCamera(cam, t) : cam;
 }
 `;
