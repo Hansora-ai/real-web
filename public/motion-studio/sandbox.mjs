@@ -18,7 +18,8 @@ function protectFace(c, t, W, H) {
   if (!M.hasFace()) return;
   var f = M.screenFace(t, W, H);
   if (!(f.w > 2 && f.h > 2)) return;
-  try {
+  // A full-screen scene may hide the speaker only where the user's settings allow it.
+  if (coverAllowed(scene.options, t)) try {
     if (!probe) probe = new OffscreenCanvas(16, 16).getContext("2d", { willReadFrequently: true });
     probe.clearRect(0, 0, 16, 16); probe.drawImage(c.canvas, 0, 0, 16, 16);
     var px = probe.getImageData(0, 0, 16, 16).data, solid = true;
@@ -89,7 +90,7 @@ const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style
 const escapeScript = (s) => s.replace(/<\/script/gi, "<\\/script");
 
 // Returns { frame(t, W, H) → Promise<{ bitmap, camera }>, close() }. Rejects if the code can't start.
-export async function createSandbox({ code, words, images, duration, width, height, captions = true, face = [] }, { frameTimeout = 4000 } = {}) {
+export async function createSandbox({ code, words, images, duration, width, height, captions = true, face = [], options = null }, { frameTimeout = 4000 } = {}) {
   const fonts = await loadFonts();
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
@@ -122,7 +123,7 @@ export async function createSandbox({ code, words, images, duration, width, heig
   document.body.append(iframe);
   await new Promise((resolve) => iframe.addEventListener("load", resolve, { once: true }));
   const transfer = fonts.map((f) => f.bytes.slice(0));
-  iframe.contentWindow.postMessage({ type: "init", code, info: { words: words || [], images: (images || []).map(({ name, width: w, height: h, bitmap }) => ({ name, width: w, height: h, bitmap })), duration, width, height, captions: captions !== false, face }, fonts: fonts.map((f, i) => ({ family: f.family, bytes: transfer[i] })) }, "*", transfer);
+  iframe.contentWindow.postMessage({ type: "init", code, info: { words: words || [], images: (images || []).map(({ name, width: w, height: h, bitmap }) => ({ name, width: w, height: h, bitmap })), duration, width, height, captions: captions !== false, face, options }, fonts: fonts.map((f, i) => ({ family: f.family, bytes: transfer[i] })) }, "*", transfer);
   const timer = setTimeout(() => readyReject(Error("the animation did not start")), 15000);
   try { await ready; } catch (error) { close(); throw error; } finally { clearTimeout(timer); }
 
