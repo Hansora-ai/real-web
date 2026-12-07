@@ -222,14 +222,50 @@ function readOptions(duration) {
   return { speaker: form.speaker, fullscreen: form.fullscreen, style: form.style, moments: form.fullscreen === "times" ? moments : [] };
 }
 
-// ---------- the viewer (left) ----------
+// ---------- the result popup (like the models page: the video on the left, details and buttons on the right) ----------
+const pv = $("ms-pv");
 function showPanel(which) {
-  for (const [id, name] of [["ms-empty", "empty"], ["ms-wait", "wait"], ["ms-relink", "relink"], ["ms-stage", "stage"]]) $(id).hidden = which !== name;
+  for (const [id, name] of [["ms-wait", "wait"], ["ms-relink", "relink"], ["ms-stage", "stage"]]) $(id).hidden = which !== name;
+  $("ms-viewer").classList.toggle("loading", which === "loading");
+  $("ms-export").disabled = $("ms-again").disabled = which !== "stage";
 }
+function openPv(job) {
+  pv.hidden = false;
+  document.body.classList.add("ms-pv-open");
+  $("ms-pv-prompt").textContent = job.prompt || t("noPrompt");
+  $("ms-pv-copy").hidden = !job.prompt;
+  const o = job.options || {};
+  const rows = [
+    [t("lengthLabel"), job.duration ? fmt(job.duration) : "—"],
+    [t("speakerTitle"), o.speaker ? t(o.speaker === "move" ? "spMove" : "spStay") : "—"],
+    [t("fsTitle"), o.fullscreen ? t({ auto: "fsAuto", times: "fsTimes", off: "fsOff" }[o.fullscreen] || "fsAuto") : "—"],
+    [t("styleTitle"), o.style ? t(`st_${o.style}`) : "—"],
+    [t("captionsTitle"), t(job.captions === false ? "off" : "on")],
+    [t("created"), job.created_at ? new Date(job.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—"],
+  ];
+  const box = $("ms-pv-details"); box.innerHTML = "";
+  for (const [k, v] of rows) { const row = document.createElement("div"); const a = document.createElement("span"); const b = document.createElement("strong"); a.textContent = k; b.textContent = v; row.append(a, b); box.append(row); }
+}
+function closePv() {
+  if (state.exporting) cancelExport();
+  opening++;
+  closeStage();
+  view.job = null;
+  pv.hidden = true;
+  document.body.classList.remove("ms-pv-open");
+  viewError("");
+  renderHistory();
+}
+$("ms-pv-close").addEventListener("click", closePv);
+pv.addEventListener("click", (e) => { if (e.target === pv) closePv(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pv.hidden) closePv(); });
+$("ms-pv-copy").addEventListener("click", () => {
+  navigator.clipboard?.writeText($("ms-pv-prompt").textContent).then(() => { $("ms-pv-copy").textContent = t("copied"); setTimeout(() => { $("ms-pv-copy").textContent = t("copy"); }, 1500); }).catch(() => {});
+});
 const STAGE_TEXT = { listen: "hListen", transcribing: "hListen", watch: "hWatch", planning: "hDesign", designing: "hDesign", design: "hDesign" };
 function renderViewer() {
   const job = view.job;
-  if (!job) return showPanel("empty");
+  if (!job) return;
   if (job.status === "working") {
     showPanel("wait");
     const pic = $("ms-wait-pic");
@@ -241,10 +277,11 @@ function renderViewer() {
 function selectJob(job) {
   if (state.exporting) return viewError(t("busy"));
   viewError("");
-  if (job.status === "done") return openResult(job);
+  if (job.status === "done") { view.job = job; openPv(job); showPanel("loading"); return openResult(job); }
   if (job.status !== "working") return;
   closeStage();
   view.job = job;
+  openPv(job);
   renderViewer(); renderHistory();
 }
 function closeStage() {
@@ -266,10 +303,12 @@ async function openResult(job, { autoplay = true } = {}) {
     if (ticket !== opening) return;
     if (data.status !== "done" || !data.code) return;
     job.design = data;
+    if (data.options && !job.options) job.options = data.options;
     const local = job.file || await readLocal(job.run_id);
     const url = job.url && job.file ? job.url : local ? URL.createObjectURL(local) : data.video_url;
     closeStage();
     view.job = job; renderHistory();
+    openPv(job); showPanel("loading");
     if (!url) { showPanel("relink"); return; }
     video.crossOrigin = "anonymous";
     video.src = url;
@@ -286,7 +325,6 @@ async function openResult(job, { autoplay = true } = {}) {
     if (ticket !== opening) { sandbox.close(); return; }
     view.sandbox = sandbox;
     showPanel("stage");
-    $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "nearest" });
     video.currentTime = 0;
     if (autoplay) video.play().catch(() => {});
   } catch (error) {
@@ -416,7 +454,8 @@ async function generate(source = null) {
   const errorOut = fromForm ? formError : viewError;
   errorOut("");
   let options;
-  try { options = readOptions(src.duration); } catch (error) { return formError(error.message); }
+  try { options = source?.options || readOptions(src.duration); } catch (error) { return formError(error.message); }
+  const prompt = source ? source.prompt || "" : $("ms-prompt").value.trim();
   const token = await session();
   if (!token) { errorOut(t("signIn")); window.HansoraHeader?.openAuth?.("login"); return; }
   state.starting = true; refreshGenerate();
@@ -424,7 +463,7 @@ async function generate(source = null) {
   try {
     file = src.file || await (async () => { const blob = await (await fetch(src.url)).blob(); return new File([blob], src.name || "video.mp4", { type: blob.type || "video/mp4" }); })();
     const ext = (src.name.match(/\.(mp4|mov|m4v|webm)$/i)?.[1] || "mp4").toLowerCase();
-    start = await api("motion-studio-start", token, { seconds: src.duration, prompt: $("ms-prompt").value.trim(), ext });
+    start = await api("motion-studio-start", token, { seconds: src.duration, prompt, ext });
   } catch (error) {
     errorOut(error?.message || t("failed"));
     return;
@@ -432,18 +471,17 @@ async function generate(source = null) {
   const job = {
     run_id: start.run_id, status: "working", stage: "listen", local: true, created_at: new Date().toISOString(), thumb: src.poster || src.thumb || "",
     file, url: src.url, name: src.name, duration: src.duration, width: src.width, height: src.height,
-    images: form.images.slice(), captions: $("ms-captions").checked, options,
+    images: source?.images || form.images.slice(), captions: source ? source.captions !== false : $("ms-captions").checked, options, prompt,
   };
   history.set(job.run_id, job);
   if (fromForm) {
-    // The form is free for the next video right away; this one goes on on the left.
+    // The form is free for the next video right away; this one shows as a card in "Your videos".
     input.url = ""; clearInput();
     $("ms-note").textContent = `${t("started")} ${t("keepOpen")}`; $("ms-note").hidden = false;
   }
-  closeStage();
-  view.job = job;
-  renderViewer(); renderHistory();
-  $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (!fromForm) closePv();
+  renderHistory();
+  $("ms-history").scrollIntoView({ behavior: "smooth", block: "nearest" });
   window.HansoraHeader?.refreshCredits?.()?.catch?.(() => {});
   saveLocal(job.run_id, file);
   if (start.upload_url) fetch(start.upload_url, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4", "x-upsert": "true" }, body: file }).catch(() => {});
@@ -480,7 +518,7 @@ async function runJob(job, token, speechToken) {
   }
 }
 function jobFailed(job) {
-  if (view.job === job) { view.job = null; renderViewer(); viewError(job.error || t("failed")); }
+  if (view.job === job) { showPanel("none"); viewError(job.error || t("failed")); }
   if (![...history.values()].some((j) => j.local)) $("ms-note").hidden = true;
   renderHistory();
   window.HansoraHeader?.refreshCredits?.()?.catch?.(() => {});
@@ -512,15 +550,15 @@ async function poll() {
 $("ms-generate").addEventListener("click", () => generate());
 $("ms-again").addEventListener("click", () => {
   const job = view.job;
-  if (!job || !view.url) return;
-  generate({ file: view.file, url: view.url, name: view.name, duration: view.duration, width: view.width, height: view.height, thumb: job.thumb });
+  if (!job || !view.url || state.exporting) return;
+  generate({ file: view.file, url: view.url, name: view.name, duration: view.duration, width: view.width, height: view.height, thumb: job.thumb, prompt: job.prompt, options: job.options, captions: job.captions, images: job.images });
 });
 
 // ---------- history: the last 12 results ----------
 function renderHistory() {
   const grid = $("ms-history-grid");
   const jobs = [...history.values()].sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)).slice(0, 12);
-  $("ms-history").hidden = !jobs.length;
+  $("ms-empty").hidden = jobs.length > 0;
   const cards = new Map([...grid.children].map((el) => [el.dataset.run, el]));
   jobs.forEach((job, i) => {
     let card = cards.get(job.run_id);
@@ -533,7 +571,6 @@ function renderHistory() {
     if (grid.children[i] !== card) grid.insertBefore(card, grid.children[i] || null);
     card.dataset.status = job.status;
     card.classList.toggle("current", view.job === job);
-    card.style.aspectRatio = job.width && job.height ? `${job.width} / ${job.height}` : "9 / 16";
     const pic = card.querySelector(".ms-card-pic");
     if (job.thumb && pic.dataset.src !== job.thumb) { pic.dataset.src = job.thumb; pic.style.backgroundImage = `url("${job.thumb.replace(/"/g, "%22")}")`; }
     card.querySelector(".ms-card-veil b").textContent = job.status === "failed" ? t("hFailed") : job.status === "working" ? t("hGenerating") : "";
@@ -615,7 +652,7 @@ $("ms-export").addEventListener("click", async () => {
   }
 });
 
-renderImages(); renderMoments(); refreshGenerate(); renderViewer();
+renderImages(); renderMoments(); refreshGenerate();
 
 // ---------- gallery of live examples ----------
 const SAMPLES = [

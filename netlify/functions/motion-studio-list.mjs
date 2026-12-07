@@ -19,6 +19,7 @@ export default async function handler(request) {
       return {
         run_id: r.run_id, status, stage: r.status, created_at: r.created_at, duration: Number(r.duration) || 0, width: Number(r.width) || 0, height: Number(r.height) || 0,
         thumb: r.thumb || "", video_url: r.status === "done" ? r.video_url || "" : "", refunded: r.refunded === true,
+        prompt: typeof r.prompt === "string" ? r.prompt : "", options: r.options && typeof r.options === "object" ? r.options : null, captions: r.captions !== false,
       };
     });
     return json(200, { runs });
