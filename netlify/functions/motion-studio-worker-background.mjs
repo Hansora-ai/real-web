@@ -4,6 +4,7 @@
 import { getRun, moveRun, failAndRefund } from "../../lib/motion-studio/store.mjs";
 import { requestDesign } from "../../lib/motion-studio/claude.mjs";
 import { wordObjects } from "../../public/motion-studio/plan.mjs";
+import { startBackground } from "../../lib/motion-studio/remote.mjs";
 
 export async function handler(event) {
   let row = null;
@@ -16,8 +17,11 @@ export async function handler(event) {
     if (!row) return { statusCode: 200, body: "already running" };
     const m = row.meta;
     const result = await requestDesign({ frames: m.frames || [], transcript: m.transcript || "", words: wordObjects(m.words), images: m.images || [], duration: m.duration, width: m.width, height: m.height, prompt: m.user_prompt || "", captions: m.captions !== false, face: m.face || [], options: m.options });
-    const done = await moveRun(row, "designing", { status: "done", code: result.code, provider: result.provider, usage: result.usage, finished_at: new Date().toISOString() });
+    // A background run (ChatGPT) is not done yet: the render server still paints the design onto the video.
+    const next = m.remote ? { status: "designed", designed_at: new Date().toISOString() } : { status: "done", finished_at: new Date().toISOString() };
+    const done = await moveRun(row, "designing", { ...next, code: result.code, provider: result.provider, usage: result.usage });
     if (!done) console.warn("motion-studio worker: run changed while designing", { id: row.id });
+    else if (m.remote && !(await startBackground("render", done.id))) await failAndRefund(done, "designed", "render_unavailable");
     return { statusCode: 200, body: "done" };
   } catch (error) {
     console.error("motion-studio worker failed", { id: row?.id, message: error?.message, details: error?.details });

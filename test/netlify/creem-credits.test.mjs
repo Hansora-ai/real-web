@@ -113,19 +113,28 @@ function syncStore(spends, { refunded = false } = {}) {
 const now = Date.parse('2026-12-05T12:00:00Z');
 const spend = (extra = {}) => ({ moderation_id: 'mod_1', account_id: 'cca_1', cost: 4, tool: 'run-x', run_id: 'r1', user_id: 'u1', created_at: '2026-12-05T11:59:00Z', ...extra });
 
-test('pending spends are debited in Creem units, capped at the wallet balance', async () => {
-  const debits = [];
-  const client = { balance: async () => 25, debit: async (acc, d) => { debits.push(d); return { id: 'cct_7' }; } };
+test('pending spends are debited in Creem units with the moderation ID', async () => {
+  const debits = [], credits = [];
+  const client = { balance: async () => 100, credit: async (acc, c) => credits.push(c), debit: async (acc, d) => { debits.push(d); return { id: 'cct_7' }; } };
   const store = syncStore([spend()]);
   await debitPending({ client, store, now });
-  assert.equal(debits[0].amount, 25);
+  assert.equal(credits.length, 0);
+  assert.equal(debits[0].amount, 40);
   assert.equal(debits[0].moderationId, 'mod_1');
   assert.equal(debits[0].idempotencyKey, 'hansora_debit_mod_1');
-  assert.deepEqual(store.updates[0], { id: 'mod_1', status: 'debited', debit_id: 'cct_7', debited_units: 25, error: null });
+  assert.deepEqual(store.updates[0], { id: 'mod_1', status: 'debited', debit_id: 'cct_7', debited_units: 40, error: null });
+});
+
+test('a short wallet is first topped up with the Hansora balance, then the full cost is debited', async () => {
+  const debits = [], credits = [];
+  const client = { balance: async () => 25, credit: async (acc, c) => credits.push(c), debit: async (acc, d) => { debits.push(d); return { id: 'cct_8' }; } };
+  await debitPending({ client, store: syncStore([spend()]), now });
+  assert.deepEqual(credits, [{ amount: 15, reference: 'hansora_balance:mod_1', idempotencyKey: 'hansora_topup_mod_1' }]);
+  assert.equal(debits[0].amount, 40);
 });
 
 test('an empty wallet, an old moderation ID or a refused debit is never retried forever', async () => {
-  const empty = syncStore([spend()]);
+  const empty = syncStore([spend({ cost: 0.01 })]);
   await debitPending({ client: { balance: async () => 0 }, store: empty, now });
   assert.equal(empty.updates[0].status, 'no_creem_balance');
 
@@ -135,12 +144,12 @@ test('an empty wallet, an old moderation ID or a refused debit is never retried 
 
   const refused = syncStore([spend()]);
   const err = Object.assign(new Error('creem_http_422'), { status: 422, code: 'moderation_expired' });
-  await debitPending({ client: { balance: async () => 100, debit: async () => { throw err; } }, store: refused, now });
+  await debitPending({ client: { balance: async () => 100, credit: async () => {}, debit: async () => { throw err; } }, store: refused, now });
   assert.equal(refused.updates[0].status, 'failed');
 
   const flaky = syncStore([spend()]);
   const down = Object.assign(new Error('creem_http_503'), { status: 503 });
-  await debitPending({ client: { balance: async () => 100, debit: async () => { throw down; } }, store: flaky, now });
+  await debitPending({ client: { balance: async () => 100, credit: async () => {}, debit: async () => { throw down; } }, store: flaky, now });
   assert.equal(flaky.updates[0].status, 'pending');
   assert.equal(flaky.updates[0].attempts, 1);
 });

@@ -27,6 +27,9 @@ function backSurface(W, H) {
   return backCtx;
 }
 function reset(c, W, H) {
+  // A full reset each frame: animation code that saves its drawing state more often than it restores it would
+  // otherwise leave a clip (for example a scene's wipe circle) on the canvas for every later frame.
+  if (typeof c.reset === "function") c.reset(); else c.canvas.width = W;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.filter = "none";
   c.shadowBlur = 0; c.shadowColor = "transparent"; c.clearRect(0, 0, W, H);
 }
