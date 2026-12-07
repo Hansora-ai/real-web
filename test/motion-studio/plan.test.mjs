@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, faceTrack, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
-test("price: at least a 40% margin over the Claude cost ($0.60 + $0.012 per second)", () => {
-  assert.equal(motionCost(0), 12);
-  assert.equal(motionCost(15), 15);
-  assert.equal(motionCost(37), 20);
-  assert.equal(motionCost(60), 25);
-  assert.equal(motionCost(180), 52);
-  assert.equal(motionCost(999), 52);
+test("price: at least a 30% margin over the Claude cost ($0.50 + $0.006 per second)", () => {
+  assert.equal(motionCost(0), 8);
+  assert.equal(motionCost(15), 10);
+  assert.equal(motionCost(37), 12);
+  assert.equal(motionCost(60), 14);
+  assert.equal(motionCost(180), 26);
+  assert.equal(motionCost(999), 26);
   for (const s of [1, 15, 37, 60, 120, 180]) {
-    const cost = 0.6 + 0.012 * s, revenue = motionCost(s) * 10 * 0.009;
-    assert.ok(1 - cost / revenue >= 0.4, `margin at ${s}s`);
+    const cost = 0.5 + 0.006 * s, revenue = motionCost(s) * 10 * 0.009;
+    assert.ok(1 - cost / revenue >= 0.3, `margin at ${s}s`);
   }
 });
 

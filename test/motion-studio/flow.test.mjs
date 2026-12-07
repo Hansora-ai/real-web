@@ -97,8 +97,8 @@ test("a run charges once, uses reAPI and returns the animation code", async () =
   db.profiles = [{ user_id: "user-1", credits: 50 }];
   providerMode = "ok"; providerCalls.length = 0;
   const { started, status } = await runOnce(20);
-  assert.equal(started.cost, 16);
-  assert.equal(credits(), 34);
+  assert.equal(started.cost, 10);
+  assert.equal(credits(), 40);
   assert.equal(status.status, "done");
   assert.equal(status.code, CODE);
   assert.deepEqual(status.words, [["Hello", 0.5, 0.9], ["world.", 1, 1.4]]);
@@ -126,18 +126,18 @@ test("when reAPI fails, KIE is used; when both fail, credits come back once", as
   assert.equal(first.status.status, "done");
   assert.deepEqual(providerCalls.map((c) => c.name), ["reapi", "kie"]);
   assert.equal(providerCalls.at(-1).headers.Authorization, "Bearer kie-key");
-  assert.equal(credits(), 34);
+  assert.equal(credits(), 40);
 
   providerMode = "all-fail";
   const second = await runOnce(20);
   assert.equal(second.status.status, "failed");
   assert.equal(second.status.refunded, true);
-  assert.equal(credits(), 34); // charged 16, refunded 16
+  assert.equal(credits(), 40); // charged 10, refunded 10
   // running the worker again cannot refund or call the model a second time
   const calls = providerCalls.length;
   await work({ body: JSON.stringify(worker) });
   assert.equal(providerCalls.length, calls);
-  assert.equal(credits(), 34);
+  assert.equal(credits(), 40);
 });
 
 test("not enough credits, too long, and paying for a shorter video are refused", async () => {
@@ -155,7 +155,7 @@ test("not enough credits, too long, and paying for a shorter video are refused",
   const before = credits();
   const cancelled = await (await post(plan, { run_id: started.run_id, cancel: true, reason: "transcription_failed" })).json();
   assert.equal(cancelled.refunded, true);
-  assert.equal(credits(), before + 14);
+  assert.equal(credits(), before + 9);
 });
 
 test("a file that is not a picture is refused as a user image", async () => {

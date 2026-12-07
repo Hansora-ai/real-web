@@ -9,63 +9,15 @@
   <link rel="icon" href="/favicon.png" />
   <link rel="stylesheet" href="/search-models-tailwind.css" />
   <link rel="stylesheet" href="/header.css" />
-  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261208a" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261208d" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="/header.js"></script>
-  <script type="module" src="/motion-studio/app.mjs?v=20261208a"></script>
+  <script type="module" src="/motion-studio/app.mjs?v=20261208d"></script>
 </head>
-<body class="ms">
+<body class="ms ms-ws">
   <div id="sharedHeader"></div>
   <main class="ms-main">
-    <section class="ms-hero">
-      <span class="ms-pill"><i></i><span data-i18n="pill">New · Motion Studio</span></span>
-      <h1><span data-i18n="h1a">Turn any talking video into</span> <span class="ms-grad" data-i18n="h1b">a motion-graphics edit.</span></h1>
-      <p class="ms-sub" data-i18n="sub">Upload a video of someone speaking. AI listens to every word and adds animated scenes that show what you say, timed to the word.</p>
-    </section>
-
     <section class="ms-app" aria-label="Motion Studio">
-      <div class="ms-results">
-        <div class="ms-viewer" id="ms-viewer">
-          <div class="ms-empty" id="ms-empty">
-            <span class="ms-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span>
-            <b data-i18n="emptyTitle">Your animated videos appear here</b>
-            <p data-i18n="emptyText">Upload a video on the right and press “Add animations”. You can make several at once.</p>
-          </div>
-          <div class="ms-wait" id="ms-wait" hidden>
-            <div class="ms-wait-pic" id="ms-wait-pic"></div>
-            <div class="ms-wait-info"><i></i><b data-i18n="hGenerating">Generating…</b><small id="ms-wait-step"></small><p data-i18n="waitNote">It usually takes a few minutes. You can upload the next video meanwhile.</p></div>
-          </div>
-          <div class="ms-relink" id="ms-relink" hidden>
-            <b data-i18n="relinkTitle">Upload the original video</b>
-            <p data-i18n="pickOriginal">This result was made before videos were saved. Upload the same original video and it will play with its animations.</p>
-            <button class="ms-btn ms-btn-ghost" id="ms-relink-btn" type="button" data-i18n="relinkBtn">Choose the video</button>
-            <input type="file" id="ms-relink-file" accept="video/*" hidden />
-          </div>
-          <div class="ms-stage" id="ms-stage" hidden>
-            <div class="ms-screen" id="ms-screen">
-              <canvas id="ms-canvas"></canvas>
-              <video id="ms-video" playsinline preload="auto"></video>
-            </div>
-            <div class="ms-controls">
-              <button class="ms-icon-btn" id="ms-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="ms-play-icon"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></svg></button>
-              <div class="ms-seek-wrap"><input type="range" id="ms-seek" min="0" max="1000" value="0" aria-label="Seek" /></div>
-              <span class="ms-time" id="ms-time">0:00 / 0:00</span>
-            </div>
-            <div class="ms-actions">
-              <button class="ms-btn ms-btn-primary" id="ms-export" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg><span data-i18n="download">Download MP4</span></button>
-              <button class="ms-btn ms-btn-ghost" id="ms-again" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0113.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 01-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg><span data-i18n="again">Make another version</span></button>
-            </div>
-            <div class="ms-progress" id="ms-progress" hidden><div><span id="ms-progress-bar"></span></div><small id="ms-progress-text"></small></div>
-          </div>
-          <p class="ms-error" id="ms-view-error" hidden></p>
-        </div>
-
-        <div class="ms-history" id="ms-history" hidden>
-          <div class="ms-history-head"><h2 data-i18n="historyTitle">Your videos</h2><span data-i18n="historyHint">Your last 12 results. Click one to watch or download it.</span></div>
-          <div class="ms-history-grid" id="ms-history-grid"></div>
-        </div>
-      </div>
-
       <aside class="ms-panel" aria-label="Create">
         <h2 class="ms-panel-title" data-i18n="create">Create</h2>
 
@@ -140,19 +92,85 @@
           <p class="ms-error" id="ms-error" hidden></p>
         </div>
       </aside>
+      <div class="ms-results">
+        <div class="ms-board">
+          <div class="ms-toolbar">
+            <h1><span data-i18n="h1a">Turn any talking video into</span> <span class="ms-grad" data-i18n="h1b">a motion-graphics edit.</span></h1>
+            <span class="ms-pill"><i></i><span data-i18n="pill">New · Motion Studio</span></span>
+          </div>
+          <div class="ms-history" id="ms-history">
+            <div class="ms-history-head"><h2 data-i18n="historyTitle">Your videos</h2><span data-i18n="historyHint">Your last 12 results. Click one to watch or download it.</span></div>
+            <div class="ms-empty" id="ms-empty">
+              <span class="ms-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span>
+              <b data-i18n="emptyTitle">Your animated videos appear here</b>
+              <p data-i18n="emptyText">Upload a video on the right and press “Add animations”. You can make several at once.</p>
+            </div>
+            <div class="ms-history-grid" id="ms-history-grid"></div>
+          </div>
+        </div>
+
+        <p class="ms-sub" data-i18n="sub">Upload a video of someone speaking. AI listens to every word and adds animated scenes that show what you say, timed to the word.</p>
+        <section class="ms-gallery-wrap">
+          <span class="ms-eyebrow" data-i18n="galleryKicker">A few things the AI can create</span>
+          <h2 data-i18n="galleryTitle">Every video gets its own, brand-new design</h2>
+          <div class="ms-gallery" id="ms-gallery"></div>
+        </section>
+
+        <section class="ms-how">
+          <div><span>1</span><b data-i18n="how1t">Upload</b><p data-i18n="how1">Any talking video up to 3 minutes. No script or captions needed.</p></div>
+          <div><span>2</span><b data-i18n="how2t">AI understands</b><p data-i18n="how2">It listens to every word and draws scenes that show what you mean.</p></div>
+          <div><span>3</span><b data-i18n="how3t">Download</b><p data-i18n="how3">Watch the preview, then download a ready MP4 for Reels, TikTok or YouTube.</p></div>
+        </section>
+      </div>
+
     </section>
 
-    <section class="ms-gallery-wrap">
-      <span class="ms-eyebrow" data-i18n="galleryKicker">A few things the AI can create</span>
-      <h2 data-i18n="galleryTitle">Every video gets its own, brand-new design</h2>
-      <div class="ms-gallery" id="ms-gallery"></div>
-    </section>
-
-    <section class="ms-how">
-      <div><span>1</span><b data-i18n="how1t">Upload</b><p data-i18n="how1">Any talking video up to 3 minutes. No script or captions needed.</p></div>
-      <div><span>2</span><b data-i18n="how2t">AI understands</b><p data-i18n="how2">It listens to every word and draws scenes that show what you mean.</p></div>
-      <div><span>3</span><b data-i18n="how3t">Download</b><p data-i18n="how3">Watch the preview, then download a ready MP4 for Reels, TikTok or YouTube.</p></div>
-    </section>
   </main>
+
+  <div class="ms-pv" id="ms-pv" hidden>
+    <div class="ms-pv-card" role="dialog" aria-modal="true" aria-labelledby="ms-pv-title">
+      <button class="ms-pv-close" id="ms-pv-close" type="button" data-i18n-title="close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="ms-pv-media" id="ms-viewer">
+        <div class="ms-wait" id="ms-wait" hidden>
+          <div class="ms-wait-pic" id="ms-wait-pic"></div>
+          <div class="ms-wait-info"><i></i><b data-i18n="hGenerating">Generating…</b><small id="ms-wait-step"></small><p data-i18n="waitNote">It usually takes a few minutes. You can upload the next video meanwhile.</p></div>
+        </div>
+        <div class="ms-relink" id="ms-relink" hidden>
+          <b data-i18n="relinkTitle">Upload the original video</b>
+          <p data-i18n="pickOriginal">This result was made before videos were saved. Upload the same original video and it will play with its animations.</p>
+          <button class="ms-btn ms-btn-ghost" id="ms-relink-btn" type="button" data-i18n="relinkBtn">Choose the video</button>
+          <input type="file" id="ms-relink-file" accept="video/*" hidden />
+        </div>
+        <div class="ms-stage" id="ms-stage" hidden>
+          <div class="ms-screen" id="ms-screen">
+            <canvas id="ms-canvas"></canvas>
+            <video id="ms-video" playsinline preload="auto"></video>
+          </div>
+          <div class="ms-controls">
+            <button class="ms-icon-btn" id="ms-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="ms-play-icon"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></svg></button>
+            <div class="ms-seek-wrap"><input type="range" id="ms-seek" min="0" max="1000" value="0" aria-label="Seek" /></div>
+            <span class="ms-time" id="ms-time">0:00 / 0:00</span>
+          </div>
+        </div>
+      </div>
+      <aside class="ms-pv-info">
+        <div class="ms-pv-author"><i aria-hidden="true"></i><div><strong id="ms-pv-title">Motion Studio</strong><span data-i18n="pvKind">Video animation</span></div></div>
+        <section class="ms-pv-section" id="ms-pv-prompt-box">
+          <div class="ms-pv-head"><span data-i18n="s2">Instructions</span><button type="button" class="ms-pv-copy" id="ms-pv-copy" data-i18n="copy">Copy</button></div>
+          <div class="ms-pv-prompt" id="ms-pv-prompt"></div>
+        </section>
+        <section class="ms-pv-section">
+          <div class="ms-pv-head"><span data-i18n="details">Details</span></div>
+          <div class="ms-pv-details" id="ms-pv-details"></div>
+        </section>
+        <div class="ms-progress" id="ms-progress" hidden><div><span id="ms-progress-bar"></span></div><small id="ms-progress-text"></small></div>
+        <p class="ms-error" id="ms-view-error" hidden></p>
+        <div class="ms-pv-actions">
+          <button class="ms-pv-btn" id="ms-again" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0113.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 01-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg><span data-i18n="again">Make another version</span></button>
+          <button class="ms-pv-btn primary" id="ms-export" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg><span data-i18n="download">Download MP4</span></button>
+        </div>
+      </aside>
+    </div>
+  </div>
 </body>
 </html>
