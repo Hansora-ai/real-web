@@ -74,4 +74,48 @@ export function faceTrack(rows, duration = MAX_SECONDS) {
   return out.sort((a, b) => a[0] - b[0]);
 }
 
+// The user's choices for the design. Unknown values fall back to the defaults.
+export const STYLES = ["auto", "minimal", "neon", "luxury", "editorial", "playful", "corporate", "pastel"];
+export const SPEAKER_MODES = ["stay", "move"];
+export const FULLSCREEN_MODES = ["auto", "times", "off"];
+export const DEFAULT_OPTIONS = Object.freeze({ speaker: "stay", fullscreen: "auto", style: "auto", moments: [], away: [] });
+
+// Time ranges [[start, end], ...] in seconds: inside the video, at least 0.5 s long, sorted, not overlapping.
+export function timeRanges(rows, duration = MAX_SECONDS, limit = 12) {
+  const list = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!Array.isArray(r)) continue;
+    let [a, b] = r.slice(0, 2).map(Number);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    if (b < a) [a, b] = [b, a];
+    a = Math.max(0, a); b = Math.min(duration, b);
+    if (b - a < 0.5) continue;
+    list.push([Math.round(a * 10) / 10, Math.round(b * 10) / 10]);
+  }
+  list.sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const r of list) {
+    const last = out.at(-1);
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else out.push(r);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export function cleanOptions(raw, duration = MAX_SECONDS) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const pick = (v, list, d) => (list.includes(v) ? v : d);
+  const moments = timeRanges(o.moments, duration);
+  let fullscreen = pick(o.fullscreen, FULLSCREEN_MODES, DEFAULT_OPTIONS.fullscreen);
+  if (fullscreen === "times" && !moments.length) fullscreen = "auto";
+  return {
+    speaker: pick(o.speaker, SPEAKER_MODES, DEFAULT_OPTIONS.speaker),
+    fullscreen,
+    style: pick(o.style, STYLES, DEFAULT_OPTIONS.style),
+    moments: fullscreen === "times" ? moments : [],
+    away: timeRanges(o.away, duration, 20),
+  };
+}
+
 export const wordObjects = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ text: String(r[0]), start: Number(r[1]), end: Number(r[2]) }));

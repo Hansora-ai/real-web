@@ -143,7 +143,7 @@ function makeHelpers(info) {
     var p = H > W, x = W * (p ? 0.08 : 0.06), y0 = H * (p ? 0.12 : 0.08), y1 = H * (p ? 0.82 : 0.9);
     return { x: x, y: y0, w: W - 2 * x, h: y1 - y0 };
   }
-  // The camera may zoom and frame the speaker, but never crops her head: the zoom is limited and the crop is
+  // The camera may zoom and frame the speaker, but never crops the head: the zoom is limited and the crop is
   // moved so the whole head (with some room) stays in the picture; if it can't fit, the top of the head wins.
   function fitCamera(c, t) {
     if (!faceTrack || !faceTrack.length) return c;
@@ -240,6 +240,7 @@ function buildScene(code, info) {
   M._setFace(info.face, true);
   M._setFace(scene.face);
   scene.M = M;
+  scene.options = info.options && typeof info.options === "object" ? info.options : null;
   M._setCamera(function (t) { return readCamera(scene, t); });
   if (!scene.render) throw new Error("render function missing");
   var draw = scene.render;
@@ -255,6 +256,14 @@ function buildScene(code, info) {
   };
   return scene;
 }
+// May a full-screen scene hide the speaker at time t? (user settings; no settings = old runs = yes)
+function coverAllowed(options, t) {
+  if (!options || options.fullscreen === "auto" || !options.fullscreen) return true;
+  if (options.fullscreen === "off") return false;
+  var list = options.moments || [];
+  for (var i = 0; i < list.length; i++) if (t >= list[i][0] - 0.4 && t <= list[i][1] + 0.4) return true;
+  return false;
+}
 function readCamera(scene, t) {
   if (!scene.camera) return scene.M ? scene.M._fitCamera({ scale: 1, x: 0.5, y: 0.45, frame: null }, t) : { scale: 1, x: 0.5, y: 0.45, frame: null };
   var c = scene.camera(t) || {};
@@ -263,6 +272,8 @@ function readCamera(scene, t) {
   var frame = f ? { x: n(f.x, 0, -1, 1), y: n(f.y, 0, -1, 1), w: n(f.w, 1, 0, 1.5), h: n(f.h, 1, 0, 1.5), r: n(f.r, 0, 0, 1) } : null;
   if (frame && Math.abs(frame.x) < 1e-4 && Math.abs(frame.y) < 1e-4 && Math.abs(frame.w - 1) < 1e-4 && Math.abs(frame.h - 1) < 1e-4 && frame.r < 1e-4) frame = null;
   var cam = { scale: n(c.scale, 1, 1, 1.5), x: n(c.x, 0.5, 0, 1), y: n(c.y, 0.45, 0, 1), frame: frame };
+  // The user chose "speaker stays in place": only a gentle push-in, never a frame.
+  if (scene.options && scene.options.speaker === "stay") { cam.frame = null; cam.scale = Math.min(cam.scale, 1.12); }
   return scene.M ? scene.M._fitCamera(cam, t) : cam;
 }
 `;

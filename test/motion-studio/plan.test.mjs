@@ -269,3 +269,29 @@ test("the measured head track is cleaned, wins over Claude's guess, and the came
   const free = buildScene("function render() {}\nfunction camera() { return { scale: 1.4, x: 0.5, y: 0.8 }; }", { ...info, face: [] });
   assert.equal(readCamera(free, 1).scale, 1.4);
 });
+
+test("cleanOptions keeps only valid settings and clean time ranges", async () => {
+  const { cleanOptions, timeRanges } = await import("../../public/motion-studio/plan.mjs");
+  assert.deepEqual(timeRanges([[3, 1], [2, 4], [9, 9.2], ["x", 2], [50, 80]], 60), [[1, 4], [50, 60]]);
+  assert.deepEqual(cleanOptions(null, 30), { speaker: "stay", fullscreen: "auto", style: "auto", moments: [], away: [] });
+  assert.deepEqual(cleanOptions({ speaker: "move", fullscreen: "times", style: "neon", moments: [[5, 8]], away: [[1, 3]] }, 30),
+    { speaker: "move", fullscreen: "times", style: "neon", moments: [[5, 8]], away: [[1, 3]] });
+  assert.equal(cleanOptions({ fullscreen: "times", moments: [] }, 30).fullscreen, "auto");
+  assert.deepEqual(cleanOptions({ fullscreen: "off", moments: [[5, 8]], speaker: "fly", style: "nsfw" }, 30),
+    { speaker: "stay", fullscreen: "off", style: "auto", moments: [], away: [] });
+});
+
+test("settingsText tells Claude the user's speaker, full-screen and style choices", async () => {
+  const { settingsText } = await import("../../lib/motion-studio/claude.mjs");
+  assert.equal(settingsText(null), "");
+  const stay = settingsText({ speaker: "stay", fullscreen: "off", style: "luxury", moments: [], away: [] });
+  assert.match(stay, /STAYS IN PLACE/);
+  assert.match(stay, /NO full-screen/);
+  assert.match(stay, /chosen by the user/);
+  const times = settingsText({ speaker: "move", fullscreen: "times", style: "auto", moments: [[5, 8.5]], away: [] }, () => 0);
+  assert.match(times, /can MOVE/);
+  assert.match(times, /0:05/);
+  assert.match(times, /start from this direction/);
+  const auto = settingsText({ speaker: "stay", fullscreen: "auto", style: "auto", moments: [], away: [[2, 4]] }, () => 0.5);
+  assert.match(auto, /looks away from the camera/);
+});

@@ -22,7 +22,7 @@ export default async function handler(request) {
       return json(200, { status: "failed", refunded: result.refunded, error: "This took too long." });
     }
     if (m.status === "done") return json(200, {
-      status: "done", code: m.code, words: m.words || [], duration: m.duration, width: m.width, height: m.height, captions: m.captions !== false, face: m.face || [],
+      status: "done", code: m.code, words: m.words || [], duration: m.duration, width: m.width, height: m.height, captions: m.captions !== false, face: m.face || [], options: m.options || null,
       images: (m.images || []).map(({ url, name, width, height }) => ({ url, name, width, height })), video_url: m.video_url || "", thumb: m.frames?.[0]?.url || "",
     });
     if (m.status === "failed") return json(200, { status: "failed", refunded: Boolean(m.refunded) });
