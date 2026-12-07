@@ -31,7 +31,7 @@ const T = {
     exportFailed: "Export failed. Please try again.", busy: "Please wait, a video is being made.", lengthLabel: "Length",
     captionsTitle: "Captions", captionsHint: "Small word-by-word captions for Reels",
     imagesTitle: "Your images", imagesHint: "Logo, product or package photos · up to 3", addImage: "Add image", removeImage: "Remove", imageBad: "This image can't be used. Try a PNG or JPG.",
-    historyTitle: "Your videos", historyHint: "Your last 12 results. Click one to watch or download it.", hListen: "Listening…", hWatch: "Looking at the framing…", hDesign: "Designing animations…", hGenerating: "Generating…", hFailed: "Failed", hRefunded: "credits returned", started: "Started! You can upload another video while this one is being made. Keep this tab open until its card says “Designing animations”.", videoGone: "The original video of this result is not saved any more.", opening: "Opening…",
+    historyTitle: "Your videos", historyHint: "Your last 12 results. Click one to watch or download it.", hListen: "Listening…", hWatch: "Looking at the framing…", hDesign: "Designing animations…", hGenerating: "Generating…", hFailed: "Failed", hRefunded: "credits returned", started: "Started! You can upload another video while this one is being made. Keep this tab open until its card says “Designing animations”.", videoGone: "The original video of this result is not saved any more.", pickOriginal: "This result was made before videos were saved. Upload the same original video and it will play with its animations.", notOriginal: "This is a different video (the length does not match). Upload the original one to watch that result.", opening: "Opening…",
     chip1t: "Keep it minimal and elegant: few, clean animations.", chip2t: "Make it energetic with lots of pops and emojis.", chip3t: "Highlight every number with an animated counter.", chip4t: "End with a call to action button.",
   },
   ru: {
@@ -56,7 +56,7 @@ const T = {
     exportFailed: "Не удалось сохранить видео. Попробуйте ещё раз.", busy: "Подождите, видео создаётся.", lengthLabel: "Длина",
     captionsTitle: "Субтитры", captionsHint: "Небольшие субтитры по словам для Reels",
     imagesTitle: "Ваши изображения", imagesHint: "Логотип, фото товара или упаковки · до 3", addImage: "Добавить", removeImage: "Удалить", imageBad: "Это изображение не подходит. Попробуйте PNG или JPG.",
-    historyTitle: "Ваши видео", historyHint: "Последние 12 результатов. Нажмите, чтобы посмотреть или скачать.", hListen: "Слушаем…", hWatch: "Смотрим на кадр…", hDesign: "Создаём анимации…", hGenerating: "Генерируется…", hFailed: "Ошибка", hRefunded: "кредиты возвращены", started: "Запущено! Пока это видео делается, можно загрузить следующее. Не закрывайте вкладку, пока на карточке не появится «Создаём анимации».", videoGone: "Исходное видео этого результата больше не сохранено.", opening: "Открываем…",
+    historyTitle: "Ваши видео", historyHint: "Последние 12 результатов. Нажмите, чтобы посмотреть или скачать.", hListen: "Слушаем…", hWatch: "Смотрим на кадр…", hDesign: "Создаём анимации…", hGenerating: "Генерируется…", hFailed: "Ошибка", hRefunded: "кредиты возвращены", started: "Запущено! Пока это видео делается, можно загрузить следующее. Не закрывайте вкладку, пока на карточке не появится «Создаём анимации».", videoGone: "Исходное видео этого результата больше не сохранено.", pickOriginal: "Этот результат сделан до того, как видео начали сохраняться. Загрузите то же исходное видео, и оно воспроизведётся с анимациями.", notOriginal: "Это другое видео (длина не совпадает). Загрузите исходное, чтобы посмотреть этот результат.", opening: "Открываем…",
     chip1t: "Минимально и элегантно: немного чистых анимаций.", chip2t: "Сделай энергично: много эффектов и эмодзи.", chip3t: "Выдели каждое число анимированным счётчиком.", chip4t: "В конце добавь кнопку с призывом к действию.",
   },
   hy: {
@@ -81,7 +81,7 @@ const T = {
     exportFailed: "Չհաջողվեց պահել տեսանյութը։ Փորձեք նորից։", busy: "Սպասեք, տեսանյութը ստեղծվում է։", lengthLabel: "Տևողություն",
     captionsTitle: "Ենթագրեր", captionsHint: "Փոքր ենթագրեր՝ բառ առ բառ, Reels-ի համար",
     imagesTitle: "Ձեր նկարները", imagesHint: "Լոգո, ապրանքի կամ փաթեթի լուսանկարներ · մինչև 3", addImage: "Ավելացնել", removeImage: "Հեռացնել", imageBad: "Այս նկարը հնարավոր չէ օգտագործել։ Փորձեք PNG կամ JPG։",
-    historyTitle: "Ձեր տեսանյութերը", historyHint: "Վերջին 12 արդյունքները։ Սեղմեք՝ դիտելու կամ ներբեռնելու համար։", hListen: "Լսում ենք…", hWatch: "Նայում ենք կադրին…", hDesign: "Ստեղծում ենք անիմացիաները…", hGenerating: "Ստեղծվում է…", hFailed: "Սխալ", hRefunded: "կրեդիտները վերադարձվել են", started: "Սկսված է։ Մինչ այս տեսանյութը պատրաստվում է, կարող եք վերբեռնել հաջորդը։ Մի փակեք էջը, մինչև քարտի վրա գրված լինի «Ստեղծում ենք անիմացիաները»։", videoGone: "Այս արդյունքի բնօրինակ տեսանյութն այլևս պահված չէ։", opening: "Բացում ենք…",
+    historyTitle: "Ձեր տեսանյութերը", historyHint: "Վերջին 12 արդյունքները։ Սեղմեք՝ դիտելու կամ ներբեռնելու համար։", hListen: "Լսում ենք…", hWatch: "Նայում ենք կադրին…", hDesign: "Ստեղծում ենք անիմացիաները…", hGenerating: "Ստեղծվում է…", hFailed: "Սխալ", hRefunded: "կրեդիտները վերադարձվել են", started: "Սկսված է։ Մինչ այս տեսանյութը պատրաստվում է, կարող եք վերբեռնել հաջորդը։ Մի փակեք էջը, մինչև քարտի վրա գրված լինի «Ստեղծում ենք անիմացիաները»։", videoGone: "Այս արդյունքի բնօրինակ տեսանյութն այլևս պահված չէ։", pickOriginal: "Այս արդյունքը ստեղծվել է նախքան տեսանյութերի պահպանումը։ Վերբեռնեք նույն բնօրինակ տեսանյութը, և այն կխաղա իր անիմացիաներով։", notOriginal: "Սա այլ տեսանյութ է (տևողությունը չի համընկնում)։ Վերբեռնեք բնօրինակը՝ այդ արդյունքը դիտելու համար։", opening: "Բացում ենք…",
     chip1t: "Մինիմալ և էլեգանտ՝ քիչ, մաքուր անիմացիաներ։", chip2t: "Դարձրու էներգիկ՝ շատ էֆեկտներ և էմոջիներ։", chip3t: "Ընդգծիր յուրաքանչյուր թիվ անիմացված հաշվիչով։", chip4t: "Վերջում ավելացրու կոչ գործողության կոճակ։",
   },
 };
@@ -112,6 +112,16 @@ async function loadFile(file) {
   const url = URL.createObjectURL(file);
   const shown = await showVideo({ file, url, name: file.name });
   if (!shown) { URL.revokeObjectURL(url); return; }
+  // An older result whose video was never saved: the user uploads the same original again to watch it.
+  const waiting = relink; relink = null;
+  if (waiting) {
+    if (Math.abs((waiting.duration || 0) - state.duration) <= 0.6) {
+      Object.assign(waiting, { file, url, name: file.name });
+      saveLocal(waiting.run_id, file);
+      return openResult(waiting);
+    }
+    showError(t("notOriginal"));
+  }
   state.current = "";
   $("ms-result").hidden = true;
   refreshControls();
@@ -154,7 +164,7 @@ async function videoFile() {
   state.file = new File([blob], state.name || "video.mp4", { type: blob.type || "video/mp4" });
   return state.file;
 }
-$("ms-file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+$("ms-file").addEventListener("change", (e) => { const file = e.target.files[0]; e.target.value = ""; loadFile(file); });
 $("ms-change").addEventListener("click", () => { if (!state.exporting) $("ms-file").click(); });
 const drop = $("ms-drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
@@ -403,6 +413,7 @@ async function poll() {
 }
 
 // Opens a finished result: its video (from this tab, this device or the saved copy) with its animation.
+let relink = null;
 async function openResult(job) {
   if (state.exporting) return showError(t("busy"));
   showError("");
@@ -415,9 +426,8 @@ async function openResult(job) {
     if (!(state.url && state.url === job.url)) {
       const local = job.file || await readLocal(job.run_id);
       const url = job.url && job.file ? job.url : local ? URL.createObjectURL(local) : data.video_url;
-      if (!url) return showError(t("videoGone"));
-      const shown = await showVideo({ file: local || null, url, name: job.name || local?.name || "video.mp4" });
-      if (!shown) return showError(t("videoGone"));
+      const shown = url ? await showVideo({ file: local || null, url, name: job.name || local?.name || "video.mp4" }) : false;
+      if (!shown) { relink = job; showError(t("pickOriginal")); $("ms-drop").scrollIntoView({ behavior: "smooth", block: "center" }); $("ms-file").click(); return; }
       Object.assign(job, { url, file: local || null });
     }
     state.current = job.run_id;
