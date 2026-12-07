@@ -215,3 +215,63 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .ms-card[data-status="done"] .ms-card-play { display: grid; }
 .ms-card-time { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 8px; background: rgba(0,0,0,.55); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .ms-history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* Work-app layout, same as the models page: a fixed "Create" panel on the left, the work area on the right */
+body.ms-ws { --tool-line: rgba(255,255,255,.08); background: #08090c; }
+body.ms-ws::before { display: none; }
+@media (min-width: 981px) {
+  body.ms-ws { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  .ms-ws .ms-main { flex: 1; min-height: 0; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; }
+}
+.ms-ws .ms-main { width: auto; margin: 0; padding: 9px 14px 40px 364px; }
+.ms-ws .ms-app { display: block; }
+.ms-ws .ms-panel { position: fixed; z-index: 24; left: 14px; top: 78px; bottom: 14px; width: 336px; box-sizing: border-box; max-height: none; overflow-y: auto; padding: 14px; gap: 12px; border-radius: 18px; border: 1px solid var(--tool-line); background: rgba(16,18,23,.96); box-shadow: none; }
+.ms-ws .ms-panel-title { font-size: 20px; font-weight: 760; margin: 2px 0 0; }
+.ms-ws .ms-field { padding: 10px; gap: 9px; border: 1px solid rgba(255,255,255,.10); border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)); }
+.ms-ws .ms-field-head b { font-size: 13.5px; }
+.ms-ws .ms-field-head span, .ms-ws .ms-hint { font-size: 12px; }
+.ms-ws .ms-drop { min-height: 128px; border-radius: 14px; }
+.ms-ws .ms-input { padding: 0; border: 0; background: none; grid-template-columns: 96px minmax(0, 1fr); }
+.ms-ws .ms-input video { width: 96px; }
+.ms-ws .ms-image-list.empty .ms-image-add { min-height: 76px; }
+.ms-ws .ms-styles { gap: 5px; }
+.ms-ws .ms-styles button { padding: 8px 2px 7px; font-size: 11.5px; }
+.ms-ws .ms-seg button { min-height: 34px; font-size: 12.5px; }
+.ms-ws .ms-panel textarea { min-height: 72px; background: rgba(0,0,0,.3); }
+.ms-ws .ms-toggle { margin-top: 2px; padding: 10px 12px; }
+.ms-ws .ms-go { position: sticky; bottom: -14px; z-index: 2; margin: 0 -14px -14px; padding: 12px 14px 14px; border: 0; border-top: 1px solid var(--tool-line); border-radius: 0 0 18px 18px; background: rgba(16,18,23,.98); }
+.ms-ws .ms-go .ms-btn-primary { min-height: 54px; border-radius: 14px; }
+
+.ms-ws .ms-results { gap: 16px; }
+.ms-board { border: 1px solid var(--tool-line); border-radius: 18px; background: #0d0f13; overflow: hidden; }
+.ms-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 10px 20px; border-bottom: 1px solid var(--tool-line); background: rgba(255,255,255,.018); }
+.ms-toolbar h1 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 760; letter-spacing: -.01em; }
+.ms-toolbar .ms-pill { flex: none; padding: 4px 11px 4px 8px; font-size: 12px; }
+.ms-ws .ms-viewer { min-height: calc(100vh - 330px); padding: 18px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ms-ws .ms-empty, .ms-ws .ms-relink { min-height: calc(100vh - 380px); border: 0; background: radial-gradient(50% 50% at 50% 45%, rgba(124,92,255,.08), transparent 70%); }
+.ms-ws .ms-wait, .ms-ws .ms-screen { width: min(100%, calc((100vh - 400px) * var(--ratio, 9 / 16))); min-width: min(100%, 220px); }
+.ms-ws .ms-stage { width: min(100%, 720px); align-self: center; }
+.ms-ws .ms-history { padding: 14px; border: 1px solid var(--tool-line); border-radius: 18px; background: rgba(13,15,19,.92); }
+.ms-ws .ms-history-head h2 { font-size: 17px; }
+.ms-ws .ms-history-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.ms-ws .ms-sub { margin: 30px auto 0; text-align: center; font-size: 15px; }
+.ms-ws .ms-gallery-wrap { margin-top: 18px; }
+.ms-ws .ms-gallery-wrap h2 { font-size: clamp(22px, 2.6vw, 32px); }
+.ms-ws .ms-how { margin-top: 36px; }
+
+@media (max-width: 980px) {
+  .ms-ws .ms-main { padding: 10px 12px 32px; }
+  .ms-ws .ms-app { display: flex; flex-direction: column; gap: 14px; }
+  .ms-ws .ms-panel { position: static; width: auto; overflow: visible; }
+  .ms-ws .ms-go { position: static; margin: 0; padding: 0; border: 0; background: none; }
+  .ms-ws .ms-viewer { min-height: 0; padding: 12px; }
+  .ms-ws .ms-empty, .ms-ws .ms-relink { min-height: 200px; }
+  .ms-ws .ms-wait, .ms-ws .ms-screen { width: min(100%, calc(70vh * var(--ratio, 9 / 16))); }
+  .ms-toolbar { padding: 10px 14px; }
+  .ms-toolbar h1 { font-size: 15px; }
+  .ms-toolbar .ms-pill { display: none; }
+}
+@media (max-width: 640px) {
+  .ms-ws .ms-history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) { .ms-actions { grid-template-columns: 1fr; } }

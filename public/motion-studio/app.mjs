@@ -18,7 +18,6 @@ document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeh
 document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); el.setAttribute("aria-label", t(el.dataset.i18nTitle)); });
 
 const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-const mobile = () => window.matchMedia("(max-width: 980px)").matches;
 const remember = (key, value) => { try { localStorage.setItem(`ms-${key}`, JSON.stringify(value)); } catch {} };
 const recall = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(`ms-${key}`)); return v ?? fallback; } catch { return fallback; } };
 
@@ -287,7 +286,7 @@ async function openResult(job, { autoplay = true } = {}) {
     if (ticket !== opening) { sandbox.close(); return; }
     view.sandbox = sandbox;
     showPanel("stage");
-    if (mobile()) $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "nearest" });
     video.currentTime = 0;
     if (autoplay) video.play().catch(() => {});
   } catch (error) {
@@ -444,7 +443,7 @@ async function generate(source = null) {
   closeStage();
   view.job = job;
   renderViewer(); renderHistory();
-  if (mobile()) $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("ms-viewer").scrollIntoView({ behavior: "smooth", block: "nearest" });
   window.HansoraHeader?.refreshCredits?.()?.catch?.(() => {});
   saveLocal(job.run_id, file);
   if (start.upload_url) fetch(start.upload_url, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4", "x-upsert": "true" }, body: file }).catch(() => {});
