@@ -128,7 +128,8 @@ export async function exportVideo({ file, url, duration, width: sw, height: sh, 
       const v = await source.frame(t);
       const layer = await overlay(t, width, height);
       const cam = layer.camera || { scale: 1, x: 0.5, y: 0.45 };
-      drawVideo(ctx, v.image, v.width, v.height, { x: 0, y: 0, w: width, h: height }, { scale: cam.scale, fx: cam.x, fy: cam.y });
+      if (layer.back) { ctx.drawImage(layer.back, 0, 0, width, height); layer.back.close?.(); }
+      drawVideo(ctx, v.image, v.width, v.height, { x: 0, y: 0, w: width, h: height }, { scale: cam.scale, fx: cam.x, fy: cam.y, frame: cam.frame });
       if (layer.bitmap) { ctx.drawImage(layer.bitmap, 0, 0, width, height); layer.bitmap.close?.(); }
       const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
       encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });

@@ -208,7 +208,8 @@ function draw() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
   const layer = state.layer, cam = layer?.camera || { scale: 1, x: 0.5, y: 0.45 };
-  if (video.readyState >= 2) drawVideo(ctx, video, state.width, state.height, { x: 0, y: 0, w, h }, { scale: cam.scale, fx: cam.x, fy: cam.y });
+  if (layer?.back) ctx.drawImage(layer.back, 0, 0, w, h);
+  if (video.readyState >= 2) drawVideo(ctx, video, state.width, state.height, { x: 0, y: 0, w, h }, { scale: cam.scale, fx: cam.x, fy: cam.y, frame: cam.frame });
   if (layer?.bitmap) ctx.drawImage(layer.bitmap, 0, 0, w, h);
   requestLayer(video.currentTime, w, h);
   const d = state.duration || 1;
@@ -231,8 +232,8 @@ function requestLayer(at, w, h) {
   if (!box || layerBusy || state.exporting) return;
   layerBusy = true;
   box.frame(at, w, h).then((layer) => {
-    if (state.sandbox !== box) { layer.bitmap?.close?.(); return; }
-    state.layer?.bitmap?.close?.();
+    if (state.sandbox !== box) { layer.bitmap?.close?.(); layer.back?.close?.(); return; }
+    state.layer?.bitmap?.close?.(); state.layer?.back?.close?.();
     state.layer = layer;
   }, (error) => {
     if (state.sandbox !== box || error?.message === "closed") return;
@@ -242,7 +243,7 @@ function requestLayer(at, w, h) {
 }
 function dropAnimation() {
   state.sandbox?.close();
-  state.layer?.bitmap?.close?.();
+  state.layer?.bitmap?.close?.(); state.layer?.back?.close?.();
   state.sandbox = null; state.layer = null;
 }
 

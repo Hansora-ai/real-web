@@ -198,3 +198,37 @@ test("captions: drawn automatically, styled by the design, or turned off", async
   assert.deepEqual(a.texts, []);
   assert.equal(await checkCode("function render(ctx, t, W, H) { var p = M.stagger(t, 0, 2); M.caption(ctx, t, W, H, { box: true, y: M.captionY(W, H) }); }", { words, duration: 5, width: 1080, height: 1920 }), "");
 });
+
+test("the design can move the speaker into a frame and draw a background behind her", async () => {
+  const { RUNTIME } = await import("../../public/motion-studio/runtime.mjs");
+  const { buildScene, readCamera } = new Function("Path2D", RUNTIME + "\nreturn { buildScene, readCamera };")(function () {});
+  const code = "var FACE = [[0, 0.5, 0.35, 0.4, 0.2]];\nfunction background(ctx, t, W, H) { ctx.fillRect(0, 0, W, H); }\nfunction render() {}\n" +
+    "function camera(t) { return t < 5 ? { scale: 1 } : { scale: 1, x: 0.5, y: 0.35, frame: { x: 0.1, y: 0.5, w: 0.8, h: 0.4, r: 0.2 } }; }";
+  const scene = buildScene(code, { words: [], duration: 10, width: 1080, height: 1920 });
+  assert.equal(typeof scene.background, "function");
+  assert.equal(readCamera(scene, 1).frame, null);
+  assert.deepEqual(readCamera(scene, 6).frame, { x: 0.1, y: 0.5, w: 0.8, h: 0.4, r: 0.2 });
+  const full = scene.M.screenFace(1, 1080, 1920);
+  assert.ok(Math.abs(full.x - 0.3 * 1080) < 1 && Math.abs(full.w - 0.4 * 1080) < 1 && Math.abs(full.y - 0.25 * 1920) < 1);
+  const card = scene.M.screenFace(6, 1080, 1920);
+  assert.ok(card.y >= 0.5 * 1920 - 1 && card.y + card.h <= 0.9 * 1920 + 1, "the face moves with the speaker's frame");
+  // text in the top half is fine once the speaker sits in the lower card
+  const moved = code.replace("function render() {}", "function render(ctx, t, W, H) { if (t >= 5) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.fillText('BIG', W / 2, H * 0.3); } }");
+  assert.equal(await checkCode(moved, { words: [], duration: 10, width: 1080, height: 1920 }), "");
+  const covered = code.replace("function render() {}", "function render(ctx, t, W, H) { if (t >= 5) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.fillText('BIG', W / 2, H * 0.68); } }");
+  assert.match(await checkCode(covered, { words: [], duration: 10, width: 1080, height: 1920 }), /cover the speaker's face/);
+});
+
+test("drawVideo fills the speaker frame with a crop of the same shape", async () => {
+  const { drawVideo } = await import("../../public/motion-studio/render.mjs");
+  const calls = [];
+  const ctx = { drawImage: (...a) => calls.push(["draw", ...a.slice(1)]), save() {}, restore() {}, beginPath() {}, clip() { calls.push(["clip"]); }, roundRect() {}, rect() {} };
+  drawVideo(ctx, {}, 1080, 1920, { x: 0, y: 0, w: 1080, h: 1920 }, { scale: 1, fx: 0.5, fy: 0.45 });
+  assert.deepEqual(calls.pop(), ["draw", 0, 0, 1080, 1920, 0, 0, 1080, 1920]);
+  drawVideo(ctx, {}, 1080, 1920, { x: 0, y: 0, w: 1080, h: 1920 }, { scale: 1, fx: 0.5, fy: 0.35, frame: { x: 0, y: 0.5, w: 1, h: 0.5, r: 0.3 } });
+  const [, sx, sy, sw, sh, dx, dy, dw, dh] = calls.pop();
+  assert.equal(calls.pop()[0], "clip");
+  assert.ok(Math.abs(sw / sh - dw / dh) < 1e-9);
+  assert.deepEqual([dx, dy, dw, dh], [0, 960, 1080, 960]);
+  assert.ok(Math.abs(sy + sh / 2 - 0.35 * 1920) < 1);
+});
