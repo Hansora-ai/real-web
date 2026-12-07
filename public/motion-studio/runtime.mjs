@@ -1,6 +1,7 @@
 // The helpers (M) that Claude's animation code can use, as source text, so exactly the same code runs
 // in the browser sandbox and in the server's test run. buildScene(code, info) returns { render, camera }.
 export const RUNTIME = String.raw`
+var ICONS = {"check":"M5 12.5l4.5 4.5L19 7","cross":"M6 6l12 12M18 6L6 18","plus":"M12 5v14M5 12h14","arrowRight":"M4 12h15M13 6l6 6-6 6","arrowUp":"M12 20V5M6 11l6-6 6 6","trendUp":"M3 17l6-6 4 4 8-8M15 7h6v6","trendDown":"M3 7l6 6 4-4 8 8M15 17h6v-6","chart":"M4 20h16M7 20v-6M12 20V8M17 20V10","star":"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z","heart":"M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z","clock":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.5 2","lightning":"M13 2L4 14h7l-1 8 9-12h-7z","fire":"M12 22c-4 0-7-2.8-7-6.8 0-3.5 2.5-5.6 4-8.2.6 2 1.8 3 3 3.5C12 7 13 4.5 15 2c.5 3.5 4 6 4 11.5 0 5-3 8.5-7 8.5z","bell":"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20.5a2 2 0 0 0 4 0","lock":"M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3","shield":"M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6zM8.5 12l2.5 2.5 4.5-4.5","globe":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18","user":"M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5","users":"M9 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M2.5 20c0-3.6 2.9-5.7 6.5-5.7s6.5 2.1 6.5 5.7M16 5.3a3.3 3.3 0 0 1 0 6.4M18 14.6c2.2.6 3.5 2.6 3.5 5.4","chat":"M4 5h16v11H9l-5 4z","phone":"M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5zM10.5 18.5h3","money":"M2.5 6.5h19v11h-19zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M6 9.5v5M18 9.5v5","dollar":"M12 2.5v19M16.5 6.5c-1-1.3-2.6-2-4.5-2-2.6 0-4.5 1.4-4.5 3.5s2 3 4.5 3.5 4.5 1.4 4.5 3.5-1.9 3.5-4.5 3.5c-2 0-3.7-.8-4.7-2.2","cart":"M2.5 4h3l2.5 11h11l2-8H6.6M10.5 20a1.5 1.5 0 1 0-3 0a1.5 1.5 0 1 0 3 0M18.5 20a1.5 1.5 0 1 0-3 0a1.5 1.5 0 1 0 3 0","gift":"M3.5 8.5h17v4h-17zM5 12.5h14V21H5zM12 8.5V21M12 8.5C10.5 5 6.5 4.5 6.5 7S10 8.5 12 8.5zM12 8.5c1.5-3.5 5.5-4 5.5-1.5S14 8.5 12 8.5z","play":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M10 8.5v7l6-3.5z","camera":"M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7","mail":"M3 5.5h18v13H3zM3 6.5l9 7 9-7","calendar":"M4 5.5h16v15H4zM4 10h16M8.5 3v5M15.5 3v5","target":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2","bulb":"M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z","rocket":"M12 2.5c3 2 4.5 5.5 4.5 9.5l-1.5 4H9l-1.5-4c0-4 1.5-7.5 4.5-9.5zM12 8a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M7.5 12.5L5 15.5v3l4-1.5M16.5 12.5l2.5 3v3l-4-1.5M10.5 19.5L12 22l1.5-2.5","search":"M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5l5 5","sparkle":"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z","thumbsUp":"M7 10.5V20H4v-9.5zM7 10.5l4-7.5c1.7 0 2.7 1.2 2.4 2.8L12.8 9H19a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7","home":"M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5","warning":"M12 3.5L2.5 20h19zM12 10v4.5M12 17.2v.3","question":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.8v.3","eye":"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6","crown":"M3.5 18h17M4 16L3 7l5 4 4-6 4 6 5-4-1 9z","music":"M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","wifi":"M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.3","link":"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1","megaphone":"M3.5 10v4h3l9 5V5l-9 5zM6.5 14l1.5 5.5h3L10 15.5M18.5 9.5a3 3 0 0 1 0 5","trophy":"M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.5 4.5 3.5 4.5M17 6h3c0 3-1.5 4.5-3.5 4.5M12 14v4M8.5 21h7M9.5 18h5v3h-5z","brain":"M12 5v14M12 5a3 3 0 0 0-5.5-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 5 3.5 3.5 0 0 0 3 5.5A3 3 0 0 0 12 19M12 5a3 3 0 0 1 5.5-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 5 3.5 3.5 0 0 1-3 5.5A3 3 0 0 1 12 19"};
 function makeHelpers(info) {
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
   var ease = {
@@ -35,12 +36,16 @@ function makeHelpers(info) {
     captionState.drawn = true;
     o = o || {};
     if (!captionsOn || o.hide) return;
+    captionState.busy = true;
+    try { drawCaption(ctx, t, W, H, o); } finally { captionState.busy = false; }
+  }
+  function drawCaption(ctx, t, W, H, o) {
     var c = null;
     for (var i = 0; i < chunks.length; i++) if (t >= chunks[i].start - 0.05 && t < chunks[i].until) { c = chunks[i]; break; }
     if (!c) return;
     var portrait = H > W, s = Math.min(W, H);
     var size = s * (o.size || (portrait ? 0.05 : 0.042));
-    var y = H * (o.y != null ? o.y : (portrait ? 0.76 : 0.86));
+    var y = H * (o.y != null ? o.y : (portrait ? 0.7 : 0.84));
     var appear = ease.out((t - c.start + 0.05) / 0.16), leave = ease.out((c.until - t) / 0.12), a = Math.min(appear, leave);
     if (a <= 0) return;
     ctx.save();
@@ -49,7 +54,7 @@ function makeHelpers(info) {
     ctx.font = font(size, o.weight || 800, o.family);
     ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.lineJoin = "round";
     var texts = c.words.map(function (w) { var x = w.text; return o.uppercase ? x.toUpperCase() : x; });
-    var space = ctx.measureText(" ").width, maxW = W * 0.84, lines = [[]], widths = [0];
+    var space = ctx.measureText(" ").width, maxW = W * (portrait ? 0.76 : 0.8), lines = [[]], widths = [0];
     for (var k = 0; k < texts.length; k++) {
       var tw = ctx.measureText(texts[k]).width, L = lines.length - 1;
       if (lines[L].length && widths[L] + space + tw > maxW) { lines.push([]); widths.push(0); L++; }
@@ -79,6 +84,60 @@ function makeHelpers(info) {
     }
     ctx.restore();
   }
+  // Vector icons (24-unit line drawings), drawn centered at x, y. o.progress 0..1 wipes the icon in from the left.
+  var paths = {};
+  function icon(ctx, name, x, y, size, o) {
+    o = o || {};
+    var d = ICONS[name];
+    if (!d) return false;
+    var path = paths[name] || (paths[name] = typeof Path2D === "function" ? new Path2D(d) : null);
+    if (!path) return false;
+    var k = size / 24, p = o.progress == null ? 1 : clamp(o.progress, 0, 1);
+    if (p <= 0) return true;
+    ctx.save();
+    ctx.translate(x - size / 2, y - size / 2); ctx.scale(k, k);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.lineWidth = o.width || 2; ctx.strokeStyle = o.color || "#FFFFFF";
+    if (o.fill && p >= 1) { ctx.fillStyle = o.fill; ctx.fill(path); }
+    if (p < 1) { ctx.beginPath(); ctx.rect(-2, -2, 28 * p, 28); ctx.clip(); }
+    if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = size * 0.35; }
+    ctx.stroke(path);
+    ctx.restore();
+    return true;
+  }
+  // Where the speaker's face is: the code's FACE track ([[t, cx, cy, w, h], ...], fractions of the frame).
+  var faceTrack = null;
+  function face(t) {
+    var f = faceTrack;
+    if (!f || !f.length) return { x: 0.5, y: H0 > W0 ? 0.36 : 0.4, w: H0 > W0 ? 0.5 : 0.3, h: H0 > W0 ? 0.3 : 0.5 };
+    var a = f[0], b = f[f.length - 1];
+    for (var i = 0; i < f.length - 1; i++) if (t >= f[i][0] && t <= f[i + 1][0]) { a = f[i]; b = f[i + 1]; break; }
+    if (t <= f[0][0]) b = a = f[0];
+    if (t >= f[f.length - 1][0]) a = b = f[f.length - 1];
+    var k = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0, L = function (j) { return a[j] + (b[j] - a[j]) * k; };
+    return { x: L(1), y: L(2), w: L(3), h: L(4) };
+  }
+  var W0 = Number(info.width) || 1080, H0 = Number(info.height) || 1920;
+  // The safe frame (pixels): away from the edges that Reels/TikTok/Shorts crop or cover with their buttons.
+  function safe(W, H) {
+    var p = H > W, x = W * (p ? 0.08 : 0.06), y0 = H * (p ? 0.12 : 0.08), y1 = H * (p ? 0.82 : 0.9);
+    return { x: x, y: y0, w: W - 2 * x, h: y1 - y0 };
+  }
+  // Free rectangles (pixels) inside the safe frame and around the face where overlays can go, biggest first.
+  function freeAreas(t, W, H) {
+    var f = face(t), m = 0.1, z = safe(W, H), s = Math.min(W, H) * 0.05;
+    var fx0 = (f.x - f.w / 2 - m * f.w) * W, fx1 = (f.x + f.w / 2 + m * f.w) * W, fy0 = Math.max(z.y, (f.y - f.h / 2 - m * f.h) * H), fy1 = (f.y + f.h / 2 + m * f.h) * H;
+    var bottom = captionsOn ? H * (H > W ? 0.7 : 0.84) - Math.min(W, H) * 0.06 : z.y + z.h;
+    var list = [
+      { name: "top", x: z.x, y: z.y, w: z.w, h: fy0 - z.y },
+      { name: "below", x: z.x, y: fy1, w: z.w, h: bottom - fy1 },
+      { name: "left", x: z.x, y: fy0, w: fx0 - z.x, h: Math.min(fy1, bottom) - fy0 },
+      { name: "right", x: fx1, y: fy0, w: z.x + z.w - fx1, h: Math.min(fy1, bottom) - fy0 }
+    ].filter(function (r) { return r.w > s && r.h > s; });
+    list.sort(function (p, q) { return q.w * q.h - p.w * p.h; });
+    return list;
+  }
+  var wordAt = function (i) { var w = words[clamp(Math.round(Number(i) || 0), 0, Math.max(0, words.length - 1))]; return w || { start: 0, end: 0 }; };
   function roundRect(ctx, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, h / 2, w / 2));
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
@@ -99,9 +158,21 @@ function makeHelpers(info) {
     roundRect: roundRect,
     stagger: function (t, start, index, gap, duration) { return clamp((t - start - index * (gap == null ? 0.06 : gap)) / (duration || 0.45), 0, 1); },
     caption: caption,
-    captionY: function (W, H) { return H > W ? 0.76 : 0.86; },
+    captionY: function (W, H) { return H > W ? 0.7 : 0.84; },
+    safe: safe,
     captionsOn: captionsOn,
     _captionState: captionState,
+    _setFace: function (track) {
+      if (!Array.isArray(track)) return;
+      faceTrack = track.filter(function (r) { return Array.isArray(r) && r.length >= 5 && r.every(function (v) { return isFinite(Number(v)); }); })
+        .map(function (r) { return r.slice(0, 5).map(Number); }).sort(function (p, q) { return p[0] - q[0]; });
+    },
+    at: function (i) { return wordAt(i).start; },
+    end: function (i) { return wordAt(i).end; },
+    icon: icon,
+    ICONS: Object.freeze(Object.keys(ICONS)),
+    face: face,
+    freeAreas: freeAreas,
     wrap: function (ctx, text, maxWidth) {
       var words = String(text == null ? "" : text).split(/\s+/).filter(Boolean), lines = [], line = "";
       for (var i = 0; i < words.length; i++) {
@@ -121,7 +192,9 @@ function makeHelpers(info) {
 }
 function buildScene(code, info) {
   var M = makeHelpers(info);
-  var scene = new Function("M", '"use strict";\n' + code + '\n;return { render: typeof render === "function" ? render : null, camera: typeof camera === "function" ? camera : null };')(M);
+  var scene = new Function("M", '"use strict";\n' + code + '\n;return { render: typeof render === "function" ? render : null, camera: typeof camera === "function" ? camera : null, face: typeof FACE !== "undefined" ? FACE : null };')(M);
+  M._setFace(scene.face);
+  scene.M = M;
   if (!scene.render) throw new Error("render function missing");
   var draw = scene.render;
   // Captions are always there (unless turned off): if the code did not draw them this frame, they are added on top.

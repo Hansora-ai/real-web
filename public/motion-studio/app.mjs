@@ -354,7 +354,7 @@ $("ms-export").addEventListener("click", async () => {
   const bar = $("ms-progress-bar"), text = $("ms-progress-text");
   $("ms-progress").hidden = false;
   try {
-    const blob = await exportVideo({ file: state.file, url: state.url, duration: state.duration, width: state.width, height: state.height, overlay: (at, w, h) => box.frame(at, w, h), shortEdge: Number($("ms-quality").value) }, (p, kind) => {
+    const blob = await exportVideo({ file: state.file, url: state.url, duration: state.duration, width: state.width, height: state.height, overlay: (at, w, h) => box.frame(at, w, h), shortEdge: Math.min(state.width, state.height) }, (p, kind) => {
       bar.style.width = `${Math.round(p)}%`;
       text.textContent = kind === "render" ? `${t("render")} ${Math.round(p)}%` : kind === "sound" ? t("sound") : t("done");
     });
