@@ -266,15 +266,24 @@ body.ms-ws::before { display: none; }
 }
 @media (max-width: 640px) { .ms-actions { grid-template-columns: 1fr; } }
 
-/* "Your videos" inside the board: a grid of results like the models page */
+/* "Your videos" inside the board: the same results gallery as the models page */
 .ms-ws .ms-history { padding: 16px 18px 20px; min-height: calc(100vh - 190px); box-sizing: border-box; }
-.ms-ws .ms-history-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.ms-ws .ms-card { aspect-ratio: 4 / 5; border-radius: 14px; border-color: rgba(255,255,255,.1); }
-.ms-ws .ms-empty { min-height: calc(100vh - 300px); border: 0; background: radial-gradient(50% 50% at 50% 45%, rgba(124,92,255,.08), transparent 70%); }
-@media (max-width: 1280px) { .ms-ws .ms-history-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .ms-ws .ms-history-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 980px) { .ms-ws .ms-history { min-height: 0; padding: 14px; } .ms-ws .ms-empty { min-height: 200px; } }
-@media (max-width: 640px) { .ms-ws .ms-history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.ms-ws .ms-history-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 330px; gap: 14px; }
+.ms-ws .ms-card { height: 330px; aspect-ratio: auto; border-radius: 16px; border-color: rgba(255,255,255,.1); }
+.ms-ws .ms-empty { min-height: 330px; padding: 14px; border: 1px dashed rgba(255,255,255,.18); border-radius: 18px; background: none; color: rgba(255,255,255,.55); }
+.ms-ws .ms-empty b { font-size: 15px; color: rgba(255,255,255,.85); }
+.ms-ws .ms-empty p { max-width: 260px; font-size: 12.5px; line-height: 1.4; }
+.ms-ws .ms-empty-icon { width: 54px; height: 54px; border-radius: 18px; border: 1px solid rgba(255,255,255,.12); background: rgba(99,102,241,.12); box-shadow: none; }
+.ms-ws .ms-empty-icon svg { width: 24px; height: 24px; }
+@media (max-width: 1180px) { .ms-ws .ms-history-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 980px) {
+  .ms-ws .ms-history { min-height: 0; padding: 14px; }
+  .ms-ws .ms-empty { min-height: 180px; }
+  .ms-ws .ms-history-grid { display: flex; grid-auto-rows: auto; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; }
+  .ms-ws .ms-history-grid:empty { display: none; }
+  .ms-ws .ms-card { flex: 0 0 78%; height: auto; aspect-ratio: 2 / 3; scroll-snap-align: start; }
+}
+@media (min-width: 600px) and (max-width: 980px) { .ms-ws .ms-card { flex-basis: 40%; } }
 
 /* The result popup, same as the models page preview */
 .ms-pv { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.85); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -318,3 +327,9 @@ body.ms-pv-open .site-header, body.ms-pv-open #sharedHeader { visibility: hidden
   .ms-pv-actions .primary { order: -1; }
   .ms-pv-close { top: 14px; right: 14px; border-color: rgba(221,255,55,.55); box-shadow: 0 0 0 2px rgba(221,255,55,.15); }
 }
+.ms-ws .ms-card-play { width: 58px; height: 58px; margin: -29px 0 0 -29px; }
+.ms-ws .ms-card-play svg { width: 26px; height: 26px; }
+.ms-ws .ms-card-veil i { width: 36px; height: 36px; border-width: 3px; }
+.ms-ws .ms-card-veil b { font-size: 16px; }
+.ms-ws .ms-card-veil small { font-size: 13px; }
+.ms-ws .ms-card-time { right: 10px; bottom: 10px; padding: 3px 9px; font-size: 13px; }

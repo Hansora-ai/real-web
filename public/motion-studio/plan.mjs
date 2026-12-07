@@ -6,12 +6,13 @@ export const MAX_FRAMES = 45;
 export const MAX_IMAGES = 3; // the user's own pictures (logo, product, package)
 export const MAX_IMAGE_BYTES = 300 * 1024;
 
-// Credits (1 credit = 10⚡, about $0.09 net). One design by Claude Opus costs about $0.25 + $0.009 per second
-// of video (a 37 s video ≈ $0.57 on reAPI). The price keeps at least a 45% margin, which also covers the runs
-// that need a second (fix) answer: 80⚡ for 15 s, 120⚡ for 37 s, 160⚡ for 1 min, 380⚡ for 3 min.
+// Credits (1 credit = 10⚡, about $0.09 net). One design by Claude Opus costs about $0.35–0.85 on reAPI, mostly
+// the answer itself (a similar size for any length); the estimate used here is $0.50 + $0.006 per second, above
+// the measured average. The price keeps at least a 30% margin over it: 100⚡ for 15 s, 120⚡ for 37 s, 140⚡ for
+// 1 min, 260⚡ for 3 min.
 export const motionCost = (seconds) => {
   const s = Math.min(MAX_SECONDS, Math.max(0, Number(seconds) || 0));
-  return Math.ceil((0.6 + 0.012 * s) / 0.6 / 0.09 - 1e-9);
+  return Math.ceil((0.5 + 0.006 * s) / 0.7 / 0.09 - 1e-9);
 };
 
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
