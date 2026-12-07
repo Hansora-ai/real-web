@@ -21,7 +21,10 @@ export default async function handler(request) {
       const result = await failAndRefund(row, m.status, "timed_out");
       return json(200, { status: "failed", refunded: result.refunded, error: "This took too long." });
     }
-    if (m.status === "done") return json(200, { status: "done", code: m.code, words: m.words || [], duration: m.duration, width: m.width, height: m.height });
+    if (m.status === "done") return json(200, {
+      status: "done", code: m.code, words: m.words || [], duration: m.duration, width: m.width, height: m.height, captions: m.captions !== false, face: m.face || [],
+      images: (m.images || []).map(({ url, name, width, height }) => ({ url, name, width, height })), video_url: m.video_url || "", thumb: m.frames?.[0]?.url || "",
+    });
     if (m.status === "failed") return json(200, { status: "failed", refunded: Boolean(m.refunded) });
     return json(200, { status: m.status || "pending" });
   } catch (error) {

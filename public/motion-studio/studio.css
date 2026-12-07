@@ -146,3 +146,29 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .ms-toggle-text { display: flex; flex-direction: column; gap: 2px; }
 .ms-toggle-text b { font-size: 14px; }
 .ms-toggle-text span { font-size: 12.5px; color: var(--muted, #9aa0b4); }
+
+/* History: the last 12 results, with a blurred first frame while a video is being made. */
+.ms-history { margin-top: 40px; }
+.ms-history-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 16px; }
+.ms-history-head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.ms-history-head span { color: var(--muted); font-size: 14px; }
+.ms-history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; align-items: start; }
+.ms-card { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #0d0d16; color: #fff; cursor: pointer; transition: transform .2s, border-color .2s; }
+.ms-card:not(:disabled):hover { transform: translateY(-2px); border-color: rgba(167,139,250,.6); }
+.ms-card:disabled { cursor: default; }
+.ms-card.current { border-color: var(--violet); box-shadow: 0 0 0 2px rgba(167,139,250,.35); }
+.ms-card-pic { position: absolute; inset: 0; background: #151528 center / cover no-repeat; transition: filter .4s, transform .4s; }
+.ms-card[data-status="working"] .ms-card-pic { filter: blur(7px) brightness(.62) saturate(1.1); transform: scale(1.12); }
+.ms-card[data-status="failed"] .ms-card-pic { filter: grayscale(1) brightness(.4); }
+.ms-card-veil { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; text-align: center; }
+.ms-card[data-status="working"] .ms-card-veil, .ms-card[data-status="failed"] .ms-card-veil { display: flex; }
+.ms-card-veil i { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.25); border-top-color: var(--violet); animation: msSpin .9s linear infinite; }
+.ms-card[data-status="failed"] .ms-card-veil i { display: none; }
+.ms-card-veil b { font-size: 14px; font-weight: 800; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.ms-card-veil small { font-size: 12px; color: rgba(255,255,255,.78); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.ms-card[data-status="working"]::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(110deg, transparent 35%, rgba(167,139,250,.16) 50%, transparent 65%); animation: msSweep 1.8s linear infinite; pointer-events: none; }
+.ms-card-play { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; display: none; place-items: center; border-radius: 50%; background: rgba(0,0,0,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ms-card-play svg { width: 22px; height: 22px; }
+.ms-card[data-status="done"] .ms-card-play { display: grid; }
+.ms-card-time { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 8px; background: rgba(0,0,0,.55); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .ms-history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }

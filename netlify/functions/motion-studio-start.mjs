@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { createCaptionToken, elevenLabsKey } from "../../lib/caption-studio/elevenlabs.mjs";
 import { MAX_SECONDS, motionCost } from "../../public/motion-studio/plan.mjs";
-import { configured, readCredits, debit, giveBack, createRun } from "../../lib/motion-studio/store.mjs";
+import { configured, readCredits, debit, giveBack, createRun, signUpload, publicUrl } from "../../lib/motion-studio/store.mjs";
 import { moderateGeneration } from "../../lib/content-safety/creem-moderation.mjs";
 import { recordGenerationSpend } from "../../lib/payments/creem-spend.mjs";
 
@@ -34,7 +34,8 @@ export default async function handler(request) {
     const charged = await debit(user.id, cost);
     if (!charged.ok) return json(402, { error: `Not enough credits. This video costs ${cost * 10}⚡.`, cost });
     const runId = crypto.randomUUID();
-    const row = await createRun(user.id, runId, { status: "transcribing", cost, charged: true, ...(screened.moderationId ? { creem_moderation_id: screened.moderationId } : {}), seconds: Math.round(seconds * 10) / 10, user_prompt: prompt, started_at: new Date().toISOString() }, prompt).catch(() => null);
+    const videoName = `video.${["mp4", "mov", "m4v", "webm"].includes(String(body.ext || "").toLowerCase()) ? String(body.ext).toLowerCase() : "mp4"}`;
+    const row = await createRun(user.id, runId, { status: "transcribing", cost, video_url: publicUrl(user.id, runId, videoName), charged: true, ...(screened.moderationId ? { creem_moderation_id: screened.moderationId } : {}), seconds: Math.round(seconds * 10) / 10, user_prompt: prompt, started_at: new Date().toISOString() }, prompt).catch(() => null);
     if (!row) {
       // Could not record the run: give the credits back right away.
       await giveBack(user.id, cost).catch((error) => console.error("motion-studio give back failed", { message: error?.message }));
@@ -42,7 +43,9 @@ export default async function handler(request) {
     }
     // Creem Customer Credits: the spend is debited from the user's Creem wallet with this moderation ID.
     await recordGenerationSpend({ userId: user.id, moderationId: screened.moderationId, cost, tool: "motion-studio", runId });
-    return json(200, { run_id: runId, token, cost, credits: charged.credits });
+    // The browser uploads the original video here so the result can be watched again later (optional).
+    const uploadUrl = await signUpload(user.id, runId, videoName).catch((error) => { console.warn("motion-studio sign upload failed", { message: error?.message }); return ""; });
+    return json(200, { run_id: runId, token, cost, credits: charged.credits, upload_url: uploadUrl });
   } catch (error) {
     console.error("motion-studio-start error", { message: error?.message });
     return json(Number(error?.status) >= 400 ? Number(error.status) : 500, { error: error?.status === 409 ? error.message : "Could not start Motion Studio. Please try again." });
