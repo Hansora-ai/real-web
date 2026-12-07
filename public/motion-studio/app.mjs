@@ -6,7 +6,7 @@ import { MAX_SECONDS, MAX_IMAGES, MAX_IMAGE_BYTES, STYLES, DEFAULT_OPTIONS, moti
 import { drawPlan, drawVideo } from "./render.mjs";
 import { exportVideo, cancelExport, canExport } from "./export.mjs";
 import { createSandbox } from "./sandbox.mjs";
-import { faceDetector, findHead, awayRanges } from "./face.mjs";
+import { transcribe, stills } from "./pipeline.mjs";
 import { T } from "./i18n.mjs";
 
 const LANG = /_arm(\.html)?$/i.test(location.pathname) ? "hy" : /_ru(\.html)?$/i.test(location.pathname) ? "ru" : "en";
@@ -406,43 +406,6 @@ async function api(path, token, body, method = "POST") {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(Error(data.error || t("failed")), { status: r.status, data });
   return data;
-}
-
-async function transcribe(token, file) {
-  const body = new FormData();
-  body.append("file", file);
-  body.append("model_id", "scribe_v2");
-  body.append("timestamps_granularity", "word");
-  const r = await fetch(`https://api.elevenlabs.io/v1/speech-to-text?token=${encodeURIComponent(token)}`, { method: "POST", body, signal: AbortSignal.timeout(600000) });
-  if (!r.ok) throw Error(`transcription ${r.status}`);
-  const result = await r.json();
-  const words = (result.words || []).filter((w) => w.type === "word" && String(w.text || "").trim()).map((w) => [String(w.text).trim(), Number(w.start), Number(w.end)]);
-  return { words, language: result.language_code || "" };
-}
-
-// Still pictures for Claude (every few seconds), the speaker's head (about every second) and the stretches where
-// the speaker looks away from the camera (good places for full-screen scenes).
-async function stills(job) {
-  const detector = await faceDetector();
-  const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.src = job.url;
-  await new Promise((resolve, reject) => { v.onloadeddata = resolve; v.onerror = reject; });
-  const scale = Math.min(1, 640 / Math.max(job.width, job.height));
-  const c = document.createElement("canvas"); c.width = Math.round(job.width * scale); c.height = Math.round(job.height * scale);
-  const cx = c.getContext("2d"), out = [], face = [], looks = [];
-  const pictures = new Set(frameTimes(job.duration));
-  const times = new Set(pictures);
-  if (detector) for (let at = 0.2, step = Math.max(0.5, Math.min(1, job.duration / 120)); at < job.duration; at += step) times.add(Math.round(at * 10) / 10);
-  for (const at of [...times].sort((a, b) => a - b)) {
-    await new Promise((resolve) => { const done = () => { clearTimeout(timer); v.removeEventListener("seeked", done); resolve(); }; const timer = setTimeout(done, 4000); v.addEventListener("seeked", done); v.currentTime = at; });
-    cx.drawImage(v, 0, 0, c.width, c.height);
-    if (pictures.has(at)) out.push({ t: at, data: c.toDataURL("image/jpeg", 0.72).split(",")[1] });
-    const head = findHead(detector, c);
-    if (head) face.push([at, ...head]);
-    if (detector) looks.push([at, !head || head.turned]);
-  }
-  v.removeAttribute("src"); v.load();
-  return { frames: out, face: face.filter((_, i) => i % Math.ceil(face.length / 240) === 0), away: awayRanges(looks, job.duration) };
 }
 
 // ---------- generating (several videos can be made at once) ----------
