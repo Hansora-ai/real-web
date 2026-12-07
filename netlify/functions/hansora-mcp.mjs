@@ -125,6 +125,17 @@ function creditFailureMessage(meta) {
   return `Not enough credits for this generation.${amounts} Nothing was generated and no credits were used. Do not retry on your own; tell the user and let them choose how to continue. ${ACCOUNT_LINE}`;
 }
 
+// A Motion Studio run keeps its working data in meta (the animation code, the transcript, face positions and
+// stills). ChatGPT and the card need none of it, and the card fetches the run every few seconds, so leave it out.
+// Only for what is sent out: rows written back to the database keep their full meta.
+const MOTION_WORK_FIELDS = ['code', 'face', 'words', 'frames', 'transcript', 'usage', 'images', 'provider'];
+export function publicGeneration(generation) {
+  if (generation?.meta?.source !== 'motion-studio') return generation;
+  const meta = { ...generation.meta };
+  for (const key of MOTION_WORK_FIELDS) delete meta[key];
+  return { ...generation, meta };
+}
+
 function presentGeneration(generation, runId, unavailable = new Set()) {
   const meta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
   const status = generation?.result_url ? 'ready' : String(meta.status || 'processing');
@@ -164,7 +175,7 @@ function presentGeneration(generation, runId, unavailable = new Set()) {
     };
   }
   return {
-    ...generation,
+    ...publicGeneration(generation),
     model_name: displayModelName(generation),
     run_id: String(meta.run_id || runId || ''),
     status,
@@ -1914,7 +1925,7 @@ export function createHansoraServer(ctx) {
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ limit, status }) => {
-    try { return jsonText({ generations: await listGenerations(userId, limit, status) }); } catch (error) { return toolError(error); }
+    try { return jsonText({ generations: (await listGenerations(userId, limit, status)).map(publicGeneration) }); } catch (error) { return toolError(error); }
   });
 
   return server;
