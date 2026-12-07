@@ -11,7 +11,7 @@ export const MAX_IMAGE_BYTES = 300 * 1024;
 // that need a second (fix) answer: 80⚡ for 15 s, 120⚡ for 37 s, 160⚡ for 1 min, 380⚡ for 3 min.
 export const motionCost = (seconds) => {
   const s = Math.min(MAX_SECONDS, Math.max(0, Number(seconds) || 0));
-  return Math.ceil((0.25 + 0.009 * s) / 0.55 / 0.09 - 1e-9);
+  return Math.ceil((0.6 + 0.012 * s) / 0.6 / 0.09 - 1e-9);
 };
 
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);

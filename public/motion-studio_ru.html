@@ -9,10 +9,10 @@
   <link rel="icon" href="/favicon.png" />
   <link rel="stylesheet" href="/search-models-tailwind.css" />
   <link rel="stylesheet" href="/header.css" />
-  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261206a" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261207a" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="/header.js"></script>
-  <script type="module" src="/motion-studio/app.mjs?v=20261204a"></script>
+  <script type="module" src="/motion-studio/app.mjs?v=20261207a"></script>
 </head>
 <body class="ms">
   <div id="sharedHeader"></div>
@@ -96,6 +96,11 @@
           <button class="ms-btn ms-btn-ghost" id="ms-again" type="button" data-i18n="again">Generate again</button>
         </div>
       </aside>
+    </section>
+
+    <section class="ms-history" id="ms-history" aria-label="Your videos" hidden>
+      <div class="ms-history-head"><h2 data-i18n="historyTitle">Your videos</h2><span data-i18n="historyHint">Your last 12 results. Click one to watch or download it.</span></div>
+      <div class="ms-history-grid" id="ms-history-grid"></div>
     </section>
 
     <section class="ms-gallery-wrap">

@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, faceTrack, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
-test("price: about a 45% margin over the Claude cost ($0.25 + $0.009 per second)", () => {
-  assert.equal(motionCost(0), 6);
-  assert.equal(motionCost(15), 8);
-  assert.equal(motionCost(37), 12);
-  assert.equal(motionCost(60), 16);
-  assert.equal(motionCost(180), 38);
-  assert.equal(motionCost(999), 38);
+test("price: at least a 40% margin over the Claude cost ($0.60 + $0.012 per second)", () => {
+  assert.equal(motionCost(0), 12);
+  assert.equal(motionCost(15), 15);
+  assert.equal(motionCost(37), 20);
+  assert.equal(motionCost(60), 25);
+  assert.equal(motionCost(180), 52);
+  assert.equal(motionCost(999), 52);
   for (const s of [1, 15, 37, 60, 120, 180]) {
-    const cost = 0.25 + 0.009 * s, revenue = motionCost(s) * 10 * 0.009;
-    assert.ok(1 - cost / revenue >= 0.45, `margin at ${s}s`);
+    const cost = 0.6 + 0.012 * s, revenue = motionCost(s) * 10 * 0.009;
+    assert.ok(1 - cost / revenue >= 0.4, `margin at ${s}s`);
   }
 });
 
@@ -92,13 +92,28 @@ test("requestDesign fails when every provider fails or the code can't be fixed",
   });
 });
 
-test("a cut-off answer gets a repair round asking for compact code", async () => {
+test("a cut-off answer is continued where it stopped and the parts are joined", async () => {
   const seen = [];
-  const cut = { stop_reason: "max_tokens", content: [{ type: "text", text: "```javascript\nfunction render(ctx, t) { ctx.fillText('a'," }], usage: {} };
-  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? cut : message(GOOD); } }];
+  const half = GOOD.length >> 1;
+  const cut = { stop_reason: "max_tokens", content: [{ type: "text", text: "```javascript\n" + GOOD.slice(0, half) }], usage: { output_tokens: 5 } };
+  const rest = { stop_reason: "end_turn", content: [{ type: "text", text: "```javascript\n" + GOOD.slice(half) + "\n```" }], usage: { output_tokens: 3 } };
+  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? cut : rest; } }];
   const result = await requestDesign({ frames: [], ...info }, { providers, log: quiet });
   assert.equal(result.code, GOOD);
-  assert.match(seen[1].at(-1).content, /cut off/);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].at(-2).role, "assistant");
+  assert.match(seen[1].at(-1).content, /Continue EXACTLY/);
+  assert.equal(result.usage.length, 2);
+});
+
+test("an answer still cut off after continuing gets a repair round", async () => {
+  const seen = [];
+  const cut = { stop_reason: "max_tokens", content: [{ type: "text", text: "```javascript\nfunction render(ctx, t) { ctx.fillText('a'," }], usage: {} };
+  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length <= 3 ? cut : message(GOOD); } }];
+  const result = await requestDesign({ frames: [], ...info }, { providers, log: quiet });
+  assert.equal(result.code, GOOD);
+  assert.equal(seen.length, 4);
+  assert.match(seen[3].at(-1).content, /cut off/);
 });
 
 test("an answer with no text at all is asked again without an empty assistant turn", async () => {
