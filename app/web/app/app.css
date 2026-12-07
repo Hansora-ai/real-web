@@ -349,3 +349,17 @@ html.hansora-app .auto-lang, html.hansora-app .auto-lang-item, html.hansora-app 
 .hs-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); z-index: 2147483647; padding: 12px 18px; border-radius: 999px;
   background: rgba(20,22,30,.95); color: #fff; font: 600 14px/1.2 Inter, -apple-system, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: opacity .35s; white-space: nowrap; }
 .hs-toast.out { opacity: 0; }
+
+/* Third-party AI permission (app-shim.js, Apple 5.1.2(i)). */
+.ai-consent { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.6); padding: 0 0 env(safe-area-inset-bottom); font-family: Inter, -apple-system, sans-serif; }
+.ai-consent-card { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #12131a; color: #f3f4f6; border: 1px solid rgba(255,255,255,.12); border-radius: 24px 24px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.ai-consent-card h2 { font-size: 21px; font-weight: 800; margin: 0 0 8px; }
+.ai-consent-card h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; color: #c4b5fd; text-transform: uppercase; letter-spacing: .04em; }
+.ai-consent-card p, .ai-consent-card li { font-size: 14.5px; line-height: 1.5; color: rgba(255,255,255,.82); margin: 0 0 6px; }
+.ai-consent-card ul { margin: 0; padding-left: 18px; }
+.ai-consent-card a { color: #a78bfa; }
+.ai-consent-small { font-size: 12.5px !important; color: rgba(255,255,255,.6) !important; margin-top: 10px !important; }
+.ai-consent-actions { display: flex; gap: 10px; margin-top: 16px; }
+.ai-consent-actions button { flex: 1; height: 50px; border-radius: 14px; font: 700 16px/1 Inter, -apple-system, sans-serif; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; }
+.ai-consent-actions .ai-consent-yes { border: 0; background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb); }
+.ai-consent-card ul { list-style: disc !important; } .ai-consent-card li { display: list-item !important; }

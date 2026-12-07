@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.03-1';
+  var HANSORA_BUILD = '2026.12.07-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
@@ -43,9 +43,26 @@
     if (s.indexOf(location.origin + '/.netlify/') === 0) return SITE + s.slice(location.origin.length);
     return url;
   }
+  // ---------- Third-party AI consent (Apple 5.1.2(i)) ----------
+  var AI_KEY = 'hansora.aiConsent.v1';
+  function aiConsent() { try { return localStorage.getItem(AI_KEY) || ''; } catch (_) { return ''; } }
+  var AI_FREE = /^automation-(business-delete|meta-data-deletion|subscription-cancel|channel-disconnect|notifications|flow-stats|day-view|outcome-update|contact-photos|instagram-diagnose)$/;
+  function sendsToAI(u) {
+    var m = String(u || '').match(/\/\.netlify\/functions\/([a-zA-Z0-9_-]+)/); if (!m) return false;
+    var f = m[1];
+    if (AI_FREE.test(f)) return false;
+    return /^(run-|safe-run$|sign-upload|save-generation-inputs$|sales-chat$|automation-)/.test(f);
+  }
   var nativeFetch = window.fetch;
   var isStorageUpload = function (m, u) { return /^(PUT|POST)$/i.test(m || '') && /\/storage\/v1\/object\/(upload\/sign|sign)\//.test(String(u)); };
   window.fetch = function (input, init) {
+    // Third-party AI (Apple 5.1.2(i)): nothing goes to an AI service until the person has allowed it.
+    var gateUrl = typeof input === 'string' || input instanceof URL ? String(input) : input && input.url;
+    var gateMethod = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (native && gateMethod !== 'GET' && sendsToAI(gateUrl) && aiConsent() !== 'yes') {
+      setTimeout(function () { window.HansoraAIConsent && window.HansoraAIConsent.open(); }, 0);
+      return Promise.reject(new Error('Please allow AI data sharing to continue.'));
+    }
     // File uploads to the storage's signed link: the WebView's own fetch (see the XMLHttpRequest note below).
     var u = typeof input === 'string' || input instanceof URL ? String(input) : input && input.url;
     if (native && window.CapacitorWebFetch && isStorageUpload((init && init.method) || (input && input.method), u)) return window.CapacitorWebFetch.call(window, input, init);
@@ -722,7 +739,7 @@
       if (!host || host.querySelector('.app-report-link')) return;
       var before = host.querySelector('.app-version') || (host.id === 'navMenu' ? document.getElementById('btnLogout') : null);
       if (before && before.parentNode !== host) before = null;
-      [['Share Hansora', shareApp], ['Rate Hansora', rateApp], ['Report content', openReport]].forEach(function (item) {
+      [['Share Hansora', shareApp], ['Rate Hansora', rateApp], ['AI data sharing', function () { openAIConsent(true); }], ['Report content', openReport]].forEach(function (item) {
         var a = document.createElement('a');
         a.href = '#'; a.className = 'app-report-link'; a.textContent = item[0];
         a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); item[1](); });
@@ -839,7 +856,7 @@
     document.body.appendChild(box);
     var track = box.querySelector('.app-intro-track'), dots = box.querySelectorAll('.app-intro-dots i'), next = box.querySelector('.app-intro-next'), i = 0;
     function go(n) { i = n; track.style.transform = 'translateX(' + (-100 * i) + '%)'; dots.forEach(function (d, k) { d.classList.toggle('on', k === i); }); next.textContent = i === slides.length - 1 ? 'Get started' : 'Next'; }
-    function done() { try { localStorage.setItem(KEY, '1'); } catch (_) {} box.classList.add('closing'); setTimeout(function () { box.remove(); }, 250); }
+    function done() { try { localStorage.setItem(KEY, '1'); } catch (_) {} box.classList.add('closing'); setTimeout(function () { box.remove(); maybeAskAIConsent(); }, 250); }
     next.addEventListener('click', function () { if (i < slides.length - 1) go(i + 1); else done(); });
     box.querySelector('.app-intro-skip').addEventListener('click', done);
     var x0 = null;
@@ -848,6 +865,38 @@
     go(0);
   }
   onReady(showIntro);
+
+  // The permission screen: what is sent, who receives it, Allow / Not now. Shown once (after the intro), again when an
+  // AI feature is used without permission, and from the menu ("AI data sharing").
+  function openAIConsent(fromMenu) {
+    if (document.getElementById('aiConsent')) return;
+    var cur = aiConsent();
+    var box = document.createElement('div'); box.id = 'aiConsent'; box.className = 'ai-consent';
+    box.innerHTML = '<div class="ai-consent-card" role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">' +
+      '<h2 id="aiConsentTitle">Hansora uses third-party AI</h2>' +
+      '<p>To create your images, videos, music and voices, and to run your AI employee, Hansora sends some of your data to outside AI services.</p>' +
+      '<h3>What is sent</h3><ul>' +
+      '<li>Your prompts (the text you type for a creation)</li>' +
+      '<li>Photos, videos and audio you choose to upload for a creation</li>' +
+      '<li>Hansora Automation only: your business information (products, prices, hours) and the messages and calls of your customers, so your AI employee can answer them</li></ul>' +
+      '<h3>Who receives it</h3><ul>' +
+      '<li><b>OpenAI</b>: safety check of prompts, uploaded photos and results</li>' +
+      '<li><b>Google</b> (Gemini, Veo, Imagen), <b>KIE AI</b>, <b>reAPI</b>, <b>BytePlus</b>, <b>Replicate</b>, <b>HeyGen</b>: create your images, videos and AI employee replies, depending on the model you choose</li>' +
+      '<li><b>ElevenLabs</b>: voices, music, sound effects and AI phone calls</li></ul>' +
+      '<p>Your name, email, phone number and payment details are not sent to them. These services use the data only to create your result, not for advertising, and must protect it as described in our <a href="https://hansora.co/policy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
+      '<p class="ai-consent-small">Without permission you can still browse the app, but you cannot create or use the AI employee. You can change this any time in Menu → AI data sharing.</p>' +
+      '<div class="ai-consent-actions"><button type="button" class="ai-consent-no">' + (cur === 'yes' && fromMenu ? 'Turn off' : 'Not now') + '</button><button type="button" class="ai-consent-yes">Allow</button></div></div>';
+    document.body.appendChild(box);
+    function close(v) { try { if (v) localStorage.setItem(AI_KEY, v); } catch (_) {} box.remove(); }
+    box.querySelector('.ai-consent-yes').addEventListener('click', function () { close('yes'); });
+    box.querySelector('.ai-consent-no').addEventListener('click', function () { close('no'); });
+  }
+  window.HansoraAIConsent = { open: function () { openAIConsent(false); }, status: aiConsent };
+  function maybeAskAIConsent() {
+    if (!native || aiConsent() || document.getElementById('appIntro')) return;
+    openAIConsent(false);
+  }
+  onReady(function () { setTimeout(maybeAskAIConsent, 600); });
 
   // Audio results (music, voices): the phone's built-in audio controls inside the app can stay at 0:00 and stop answering
   // Pause or seeking while the sound plays. In the app every <audio controls> gets Hansora's own player instead:
