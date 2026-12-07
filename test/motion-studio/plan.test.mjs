@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
+import { motionCost, transcriptLines, frameTimes, compactWords, wordObjects, faceTrack, MAX_FRAMES } from "../../public/motion-studio/plan.mjs";
 import { extractCode, checkCode, requestDesign } from "../../lib/motion-studio/claude.mjs";
 
 test("price: about a 45% margin over the Claude cost ($0.25 + $0.009 per second)", () => {
@@ -231,4 +231,26 @@ test("drawVideo fills the speaker frame with a crop of the same shape", async ()
   assert.ok(Math.abs(sw / sh - dw / dh) < 1e-9);
   assert.deepEqual([dx, dy, dw, dh], [0, 960, 1080, 960]);
   assert.ok(Math.abs(sy + sh / 2 - 0.35 * 1920) < 1);
+});
+
+test("the measured head track is cleaned, wins over Claude's guess, and the camera never crops the head", async () => {
+  assert.deepEqual(faceTrack([[2, 0.5, 0.4, 0.3, 0.2], [1, 0.5, 0.41, 0.3, 0.2], ["x"], [3, 5, 5, 5, 5], [1.5, 0.5, NaN, 0.3, 0.2]], 10),
+    [[1, 0.5, 0.41, 0.3, 0.2], [2, 0.5, 0.4, 0.3, 0.2]]);
+  const { RUNTIME } = await import("../../public/motion-studio/runtime.mjs");
+  const { buildScene, readCamera } = new Function("Path2D", RUNTIME + "\nreturn { buildScene, readCamera };")(function () {});
+  const info = { words: [], duration: 10, width: 1080, height: 1920, face: [[0, 0.5, 0.3, 0.4, 0.22]] };
+  // a punch-in aimed at the chest would cut the head off: the zoom is limited and moved up
+  const zoom = buildScene("var FACE = [[0, 0.5, 0.7, 0.2, 0.1]];\nfunction render() {}\nfunction camera() { return { scale: 1.5, x: 0.5, y: 0.8 }; }", info);
+  assert.deepEqual(zoom.M.face(1), { x: 0.5, y: 0.3, w: 0.4, h: 0.22 });
+  const cam = readCamera(zoom, 1);
+  const sh = 1920 / cam.scale, top = cam.y * 1920 - sh / 2, bottom = cam.y * 1920 + sh / 2;
+  assert.ok(top <= (0.3 - 0.22 * 0.5) * 1920 && bottom >= (0.3 + 0.22 * 0.5) * 1920, "whole head inside the zoomed picture");
+  // a wide, short card: the crop is moved so the head (from the top) stays inside
+  const card = buildScene("function render() {}\nfunction camera() { return { scale: 1, x: 0.5, y: 0.9, frame: { x: 0, y: 0.6, w: 1, h: 0.4, r: 0.1 } }; }", info);
+  const c = readCamera(card, 1);
+  const aspect = 1080 / (0.4 * 1920), cropH = 1080 / aspect, cropTop = c.y * 1920 - cropH / 2;
+  assert.ok(cropTop <= (0.3 - 0.22 * 0.62) * 1920 + 1, "the top of the head is not cut");
+  // no measured head and no FACE: the camera is left as designed
+  const free = buildScene("function render() {}\nfunction camera() { return { scale: 1.4, x: 0.5, y: 0.8 }; }", { ...info, face: [] });
+  assert.equal(readCamera(free, 1).scale, 1.4);
 });

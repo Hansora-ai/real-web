@@ -5,6 +5,7 @@ import { MAX_SECONDS, MAX_IMAGES, MAX_IMAGE_BYTES, motionCost, frameTimes, wordO
 import { drawPlan, drawVideo } from "./render.mjs";
 import { exportVideo, cancelExport, canExport } from "./export.mjs";
 import { createSandbox } from "./sandbox.mjs";
+import { faceDetector, findHead } from "./face.mjs";
 
 const LANG = /_arm(\.html)?$/i.test(location.pathname) ? "hy" : /_ru(\.html)?$/i.test(location.pathname) ? "ru" : "en";
 const T = {
@@ -226,7 +227,8 @@ canvas.addEventListener("click", () => { video.paused ? video.play().catch(() =>
 $("ms-seek").addEventListener("input", (e) => { seeking = true; video.currentTime = (Number(e.target.value) / 1000) * (state.duration || 0); });
 $("ms-seek").addEventListener("change", () => { seeking = false; });
 // The animation layer for the preview: one frame is asked from the sandbox at a time, the newest one is shown.
-let layerBusy = false;
+// One bad frame doesn't stop the animation: the last good frame stays; only repeated failures stop it.
+let layerBusy = false, layerFailures = 0;
 function requestLayer(at, w, h) {
   const box = state.sandbox;
   if (!box || layerBusy || state.exporting) return;
@@ -234,9 +236,11 @@ function requestLayer(at, w, h) {
   box.frame(at, w, h).then((layer) => {
     if (state.sandbox !== box) { layer.bitmap?.close?.(); layer.back?.close?.(); return; }
     state.layer?.bitmap?.close?.(); state.layer?.back?.close?.();
-    state.layer = layer;
+    state.layer = layer; layerFailures = 0;
   }, (error) => {
     if (state.sandbox !== box || error?.message === "closed") return;
+    console.warn("Motion Studio: frame failed", at, error?.message);
+    if (++layerFailures < 8) return;
     dropAnimation();
     showError(t("failed"));
   }).finally(() => { layerBusy = false; });
@@ -269,20 +273,27 @@ async function transcribe(token) {
 }
 
 // One still picture every few seconds, longest side 640 px, as JPEG.
+// Still pictures for Claude (every few seconds) and the speaker's head position (every second or so).
 async function stills() {
+  const detector = await faceDetector();
   const v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = state.url;
   await new Promise((resolve, reject) => { v.onloadeddata = resolve; v.onerror = reject; });
   const scale = Math.min(1, 640 / Math.max(state.width, state.height));
   const c = document.createElement("canvas"); c.width = Math.round(state.width * scale); c.height = Math.round(state.height * scale);
-  const cx = c.getContext("2d"), out = [];
-  for (const at of frameTimes(state.duration)) {
+  const cx = c.getContext("2d"), out = [], face = [];
+  const pictures = new Set(frameTimes(state.duration));
+  const times = new Set(pictures);
+  if (detector) for (let t = 0.2, step = Math.max(1, state.duration / 60); t < state.duration; t += step) times.add(Math.round(t * 10) / 10);
+  for (const at of [...times].sort((a, b) => a - b)) {
     await new Promise((resolve) => { const done = () => { clearTimeout(timer); v.removeEventListener("seeked", done); resolve(); }; const timer = setTimeout(done, 4000); v.addEventListener("seeked", done); v.currentTime = at; });
     cx.drawImage(v, 0, 0, c.width, c.height);
-    out.push({ t: at, data: c.toDataURL("image/jpeg", 0.72).split(",")[1] });
+    if (pictures.has(at)) out.push({ t: at, data: c.toDataURL("image/jpeg", 0.72).split(",")[1] });
+    const head = findHead(detector, c);
+    if (head) face.push([at, ...head]);
   }
   v.removeAttribute("src"); v.load();
-  return out;
+  return { frames: out, face };
 }
 
 async function generate() {
@@ -302,14 +313,14 @@ async function generate() {
     catch (error) { throw Object.assign(Error(t("failed")), { cancel: "transcription_failed" }); }
     if (!speech.words.length) throw Object.assign(Error(t("noSpeech")), { cancel: "no_speech" });
     setStep("watch");
-    const frames = await stills();
+    const { frames, face } = await stills();
     const images = state.images.slice(), captions = $("ms-captions").checked;
     // If the server refuses the pictures or frames, the run is cancelled so the credits come back.
-    await api("motion-studio-plan", token, { run_id: runId, images: images.map(({ name, data, width, height }) => ({ name, data, width, height })), words: speech.words, language: speech.language, frames, captions, duration: state.duration, width: state.width, height: state.height }).catch((error) => { throw Object.assign(error, { cancel: error.status === 400 ? "plan_refused" : "" }); });
+    await api("motion-studio-plan", token, { run_id: runId, images: images.map(({ name, data, width, height }) => ({ name, data, width, height })), words: speech.words, language: speech.language, frames, face, captions, duration: state.duration, width: state.width, height: state.height }).catch((error) => { throw Object.assign(error, { cancel: error.status === 400 ? "plan_refused" : "" }); });
     setStep("design");
     const design = await waitForDesign(runId);
     dropAnimation();
-    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), images, captions, duration: state.duration, width: state.width, height: state.height });
+    state.sandbox = await createSandbox({ code: design.code, words: wordObjects(design.words), images, captions, face, duration: state.duration, width: state.width, height: state.height });
     setStep("ready");
     $("ms-result").hidden = false;
     video.currentTime = 0; video.play().catch(() => {});

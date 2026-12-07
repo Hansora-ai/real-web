@@ -119,6 +119,7 @@ export async function exportVideo({ file, url, duration, width: sw, height: sh, 
   const ctx = canvas.getContext("2d", { alpha: false });
   const source = await frameSource(file, url, duration);
   const frames = Math.max(1, Math.round(duration * FPS));
+  let skipped = 0;
   try {
     for (let i = 0; i < frames; i++) {
       stop();
@@ -126,7 +127,13 @@ export async function exportVideo({ file, url, duration, width: sw, height: sh, 
       const t = i / FPS;
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, width, height);
       const v = await source.frame(t);
-      const layer = await overlay(t, width, height);
+      // A frame the animation can't draw is retried once, then left without graphics (the video still plays).
+      let layer;
+      try { layer = await overlay(t, width, height); }
+      catch (error) {
+        try { layer = await overlay(t, width, height); }
+        catch { if (++skipped > Math.max(3, frames * 0.05)) throw error; layer = {}; }
+      }
       const cam = layer.camera || { scale: 1, x: 0.5, y: 0.45 };
       if (layer.back) { ctx.drawImage(layer.back, 0, 0, width, height); layer.back.close?.(); }
       drawVideo(ctx, v.image, v.width, v.height, { x: 0, y: 0, w: width, h: height }, { scale: cam.scale, fx: cam.x, fy: cam.y, frame: cam.frame });
