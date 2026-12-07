@@ -33,3 +33,13 @@ test('Motion Studio is listed for ChatGPT with the website price', () => {
   assert.equal(quote('motion-studio', { duration: 60 }).displayedCredits, motionCost(60) * 10);
   assert.throws(() => quote('motion-studio', {}), /price_unavailable/);
 });
+
+test('ChatGPT does not receive the working data of a Motion Studio run', async () => {
+  const { publicGeneration } = await import('../../netlify/functions/hansora-mcp.mjs');
+  const row = { id: 'x', provider: 'Motion Studio', result_url: null, meta: { source: 'motion-studio', status: 'designing', run_id: 'r', cost: 12, video_url: 'v', code: 'function render(){}', face: [[0, 0.1, 0.2, 0.3, 0.4]], words: [['hi', 0, 1]], frames: [{ t: 0, url: 'f' }], transcript: 't', usage: [{}], images: [], provider: 'reapi' } };
+  const out = publicGeneration(row);
+  assert.deepEqual(Object.keys(out.meta).sort(), ['cost', 'run_id', 'source', 'status', 'video_url']);
+  assert.equal(row.meta.code, 'function render(){}'); // the row itself is untouched
+  const other = { meta: { source: 'kie', code: 'keep' } };
+  assert.equal(publicGeneration(other), other);
+});
