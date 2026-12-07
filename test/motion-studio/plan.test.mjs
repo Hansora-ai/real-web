@@ -133,7 +133,7 @@ test("no provider call starts when there is no time left", async () => {
   assert.equal(called, 0);
 });
 
-test("the check finds words shown before they are spoken and text on the face", async () => {
+test("the check finds words shown before they are spoken; text on the face is left to the design", async () => {
   const words = [{ text: "Hello", start: 0.5, end: 0.9 }, { text: "amazing", start: 4, end: 4.5 }, { text: "price", start: 6, end: 6.4 }];
   const at = { words, duration: 8, width: 1080, height: 1920 };
   const placed = "var FACE = [[0, 0.5, 0.4, 0.5, 0.3]];\nfunction render(ctx, t, W, H) { var r = M.freeAreas(t, W, H)[0];" +
@@ -144,7 +144,7 @@ test("the check finds words shown before they are spoken and text on the face", 
   const problem = await checkCode("function render(ctx, t, W, H) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Amazing price', W / 2, H * 0.38); }", at);
   assert.match(problem, /^quality: /);
   assert.match(problem, /"Amazing" at 0s but spoken at 4s/);
-  assert.match(problem, /cover the speaker's face/);
+  assert.doesNotMatch(problem, /face/);
   assert.match(await checkCode("function render(ctx, t, W, H) { ctx.font = M.font(60); ctx.fillText('Hi', 4, 40); }", at), /too close to the frame edges/);
 });
 
@@ -231,7 +231,7 @@ test("the design can move the speaker into a frame and draw a background behind 
   const moved = code.replace("function render() {}", "function render(ctx, t, W, H) { if (t >= 5) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.fillText('BIG', W / 2, H * 0.3); } }");
   assert.equal(await checkCode(moved, { words: [], duration: 10, width: 1080, height: 1920 }), "");
   const covered = code.replace("function render() {}", "function render(ctx, t, W, H) { if (t >= 5) { ctx.font = M.font(90, 800); ctx.textAlign = 'center'; ctx.fillText('BIG', W / 2, H * 0.68); } }");
-  assert.match(await checkCode(covered, { words: [], duration: 10, width: 1080, height: 1920 }), /cover the speaker's face/);
+  assert.equal(await checkCode(covered, { words: [], duration: 10, width: 1080, height: 1920 }), "");
 });
 
 test("drawVideo fills the speaker frame with a crop of the same shape", async () => {
@@ -317,6 +317,6 @@ test("an answer cut off by the time limit is kept and continued, not started ove
     assert.equal(result.code, GOOD);
     assert.equal(bodies.length, 2);
     assert.match(bodies[1].messages.at(-1).content, /Continue EXACTLY/);
-    assert.equal(bodies[0].output_config.effort, "low");
+    assert.equal(bodies[0].output_config.effort, "medium");
   } finally { process.env = env; }
 });

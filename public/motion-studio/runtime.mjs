@@ -50,7 +50,8 @@ function makeHelpers(info) {
     if (!c) return;
     var portrait = H > W, s = Math.min(W, H);
     var size = s * (o.size || (portrait ? 0.05 : 0.042));
-    var y = H * (o.y != null ? o.y : (portrait ? 0.7 : 0.84));
+    // Kept inside the area Reels/TikTok show (a caption at the very top or bottom would be cut or covered).
+    var y = H * Math.min(0.88, Math.max(0.12, Number(o.y != null ? o.y : (portrait ? 0.7 : 0.84)) || 0.7));
     var appear = ease.out((t - c.start + 0.05) / 0.16), leave = ease.out((c.until - t) / 0.12), a = Math.min(appear, leave);
     if (a <= 0) return;
     ctx.save();
@@ -245,12 +246,11 @@ function buildScene(code, info) {
   if (!scene.render) throw new Error("render function missing");
   var draw = scene.render;
   // Captions are always there (unless turned off): if the code did not draw them this frame, they are added on top.
-  // After the design: the face is protected (in the browser, see sandbox.mjs), then the captions are drawn.
+  // After the design the captions are drawn.
   scene.render = function (ctx, t, W, H) {
     M._captionState.drawn = false; M._captionState.style = null;
     try { draw(ctx, t, W, H); }
     finally {
-      if (scene.protect) scene.protect(ctx, t, W, H);
       M._flushCaption(ctx, t, W, H);
     }
   };
