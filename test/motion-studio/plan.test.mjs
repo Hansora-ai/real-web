@@ -295,3 +295,28 @@ test("settingsText tells Claude the user's speaker, full-screen and style choice
   const auto = settingsText({ speaker: "stay", fullscreen: "auto", style: "auto", moments: [], away: [[2, 4]] }, () => 0.5);
   assert.match(auto, /looks away from the camera/);
 });
+
+test("an answer cut off by the time limit is kept and continued, not started over", async (t) => {
+  const sse = (events) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
+  const delta = (text) => ({ type: "content_block_delta", delta: { type: "text_delta", text } });
+  const half = GOOD.length >> 1;
+  const bodies = [];
+  const answers = [
+    // First answer: half of the code, then the connection is stopped by the timeout.
+    (enc) => new ReadableStream({ start(c) { c.enqueue(enc.encode(sse([delta("```javascript\n" + GOOD.slice(0, half))]))); setTimeout(() => c.error(new DOMException("timed out", "TimeoutError")), 5); } }),
+    (enc) => new ReadableStream({ start(c) { c.enqueue(enc.encode(sse([delta(GOOD.slice(half) + "\n```"), { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: {} }]))); c.close(); } }),
+  ];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return new Response(answers[bodies.length - 1](new TextEncoder()), { headers: { "content-type": "text/event-stream" } });
+  });
+  const env = { ...process.env };
+  Object.assign(process.env, { REAPI_API_KEY: "test", KIE_API_KEY: "", KIEAI_API_KEY: "" });
+  try {
+    const result = await requestDesign({ frames: [], ...info }, { log: quiet });
+    assert.equal(result.code, GOOD);
+    assert.equal(bodies.length, 2);
+    assert.match(bodies[1].messages.at(-1).content, /Continue EXACTLY/);
+    assert.equal(bodies[0].output_config.effort, "low");
+  } finally { process.env = env; }
+});
