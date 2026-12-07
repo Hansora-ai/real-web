@@ -11,7 +11,8 @@ export default async function handler(request) {
     if (!user) return json(401, { error: "Sign in to use Motion Studio." });
     if (!configured()) return json(503, { error: "Motion Studio is not available right now." });
     const runId = new URL(request.url).searchParams.get("run_id") || "";
-    if (!/^[0-9a-f-]{36}$/i.test(runId)) return json(400, { error: "Unknown run." });
+    // Page runs have a UUID; background (ChatGPT) runs are "<user>-mcp-motion-<uuid>".
+    if (!/^[0-9a-f-]{36}$/i.test(runId) && !/^[0-9a-f-]{36}-mcp-motion-[0-9a-f-]{36}$/i.test(runId)) return json(400, { error: "Unknown run." });
     let row = await findRun(user.id, runId);
     if (!row) return json(404, { error: "Unknown run." });
     const m = row.meta || {};

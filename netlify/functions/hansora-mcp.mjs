@@ -10,6 +10,8 @@ import {
   generationAppResource
 } from '../../lib/hansora-mcp/generation-app.mjs';
 import { OPENAI_FILE_PARAMS, normalizeGenerationFiles, openAIFileSchema, storeGenerationFiles } from '../../lib/hansora-mcp/file-inputs.mjs';
+import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
+import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
 import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
 import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } from '../../lib/hansora-mcp/failures.mjs';
@@ -505,6 +507,65 @@ async function startSoundEffect({ origin, token, userId, input }) {
     ok: true, run_id: runId, model_id: model.id, model_name: model.name, media_type: 'audio', status: 'queued', prompt: text, credits_used: credits,
     next_step: `The sound effect is being made (${credits} credits). The card plays it when it is ready; tell the user in one short line and do not call get_generation on your own.`
   });
+}
+
+// Motion Studio (animations added to a talking video). Without "ms:apply" in audio_ids it only opens the picker card
+// (nothing charged): the card shows the video, the settings of the website page and the price. The card's Apply sends
+// the user's choices as audio_ids tokens ("ms:style=neon", "ms:speaker=stay", "ms:fullscreen=auto", "ms:captions=off").
+const motionFail = (error, message, extra = {}) => jsonText({ ok: false, error, generated: false, credits_used: 0, model_id: 'motion-studio', model_name: 'Motion Studio', message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra });
+function motionChoices(audioIds) {
+  const tokens = Object.fromEntries((Array.isArray(audioIds) ? audioIds : []).map((id) => String(id || '')).filter((id) => id.startsWith('ms:')).map((id) => { const [k, v = ''] = id.slice(3).split('='); return [k, v]; }));
+  return {
+    apply: 'apply' in tokens,
+    options: {
+      style: MOTION_STYLES.includes(tokens.style) ? tokens.style : 'auto',
+      speaker: MOTION_SPEAKERS.includes(tokens.speaker) ? tokens.speaker : 'stay',
+      fullscreen: tokens.fullscreen === 'off' ? 'off' : 'auto'
+    },
+    captions: tokens.captions !== 'off'
+  };
+}
+async function startMotionStudio({ userId, input }) {
+  if (!remoteConfigured()) return motionFail('motion_unavailable', 'Motion Studio is not available in the chat yet. It works on hansora.co/motion-studio.html.');
+  const stored = await storeGenerationFiles(input).catch(() => normalizeGenerationFiles(input));
+  const videoUrl = String(stored.source_video_url || stored.video_urls?.[0] || '');
+  const imageUrls = (stored.image_urls || []).filter(ownMotionFile).slice(0, 3);
+  const choice = motionChoices(input.audio_ids);
+  const note = /^\s*(picker|motion( studio)?|animations?|add animations?|open)\s*$/i.test(String(input.prompt || '')) ? '' : String(input.prompt || '').trim();
+  if (!choice.apply) {
+    let seconds = null;
+    if (videoUrl && ownMotionFile(videoUrl)) {
+      try { seconds = Number((await measureVideo(videoUrl)).duration) || null; } catch { seconds = null; }
+      if (seconds && seconds > MOTION_MAX_SECONDS + 1) return motionFail('too_long', `Motion Studio takes videos up to ${MOTION_MAX_SECONDS / 60} minutes, and this one is longer.`);
+    }
+    return jsonText({
+      mode: 'motion_picker', status: 'awaiting_choice', model_id: 'motion-studio', model_name: 'Motion Studio', media_type: 'video', credits_used: 0,
+      video_url: videoUrl && ownMotionFile(videoUrl) ? videoUrl : null, seconds, credits_required: seconds ? motionPrice(seconds) * 10 : null,
+      image_urls: imageUrls, prompt: note, max_seconds: MOTION_MAX_SECONDS,
+      message: 'Hansora opened Motion Studio. Nothing was started or charged.',
+      next_step: 'The card shows Motion Studio: the user uploads or confirms the talking video, picks the style and settings, sees the price and presses Apply there. Tell the user in one short line to choose their settings in the card. Do not call create_generation again yourself.'
+    });
+  }
+  if (!videoUrl || !ownMotionFile(videoUrl)) return motionFail('video_missing', 'Upload the talking video in the card first.');
+  const started = await startRemoteRun({ userId, videoUrl, prompt: note, options: choice.options, captions: choice.captions, imageUrls });
+  if (!started.ok) {
+    if (started.error === 'insufficient_credits') return jsonText({ ...insufficientMotion(started), credits_used: 0 });
+    if (started.error === 'moderation_blocked') return motionFail('moderation_blocked', 'This request can not be made with Hansora.');
+    if (started.error === 'too_long') return motionFail('too_long', `Motion Studio takes videos up to ${MOTION_MAX_SECONDS / 60} minutes, and this one is longer.`);
+    if (started.error === 'video_unreadable') return motionFail('video_unreadable', 'Hansora could not read this video. Send an MP4 or MOV file.');
+    return motionFail(started.error || 'start_failed', started.refunded ? 'Motion Studio is busy right now; the credits were given back. Try again in a minute.' : 'Motion Studio could not start. Try again in a minute.');
+  }
+  const credits = started.cost * 10;
+  return jsonText({
+    ok: true, generated: true, run_id: started.run_id, status: 'processing', model_id: 'motion-studio', model_name: 'Motion Studio',
+    media_type: 'video', kind: 'video', credits_used: credits, prompt: note,
+    message: `Motion Studio started for ${credits} credits. It listens to the video, designs the animations and renders the final video; this takes a few minutes.`,
+    next_step: `Motion Studio started (${credits} credits). The card shows the finished video by itself in a few minutes; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+function insufficientMotion({ cost, seconds }) {
+  const credits = cost * 10;
+  return { ok: false, error: 'insufficient_credits', generated: false, model_id: 'motion-studio', model_name: 'Motion Studio', credits_required: credits, message: `This ${Math.round(seconds)}-second video needs ${credits} credits, and the balance is lower.`, next_step: `Nothing was charged. Tell the user in one short line that this video needs ${credits} credits.` };
 }
 
 async function startVideoUpscale({ origin, token, userId, input }) {
@@ -1493,6 +1554,7 @@ export function createHansoraServer(ctx) {
         const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
         return await startSoundEffect({ origin, token, userId, input: requested });
       }
+      if (getModel(requested.model_id)?.id === 'motion-studio') return await startMotionStudio({ userId, input: requested });
       if (getModel(requested.model_id)?.id === 'video-upscale') {
         const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
         return await startVideoUpscale({ origin, token, userId, input: requested });
@@ -1793,6 +1855,7 @@ export function createHansoraServer(ctx) {
   }, async ({ run_id }) => {
     try {
       let generation = await getGeneration(userId, run_id);
+      if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
