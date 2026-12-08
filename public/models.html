@@ -457,7 +457,7 @@ const $navAvatarImg = null;
       if($btnGetStarted) $btnGetStarted.classList.add('hidden');
       if($navUser) $navUser.classList.remove('hidden');
       if($navUser) $navUser.classList.add('flex');
-      if($navCredits) $navCredits.textContent = (profile?.credits ?? 0) + '⚡';
+      if($navCredits) $navCredits.textContent = (window.HansoraHeader&&window.HansoraHeader.formatCredits?window.HansoraHeader.formatCredits(profile?.credits):(Number(profile?.credits||0)*10)+'⚡');
       if(user?.user_metadata?.avatar_url){
         if($navAvatarImg) $navAvatarImg.src = user.user_metadata.avatar_url;
         if($navAvatarImg) $navAvatarImg.classList.remove('hidden');
@@ -603,7 +603,7 @@ const $navAvatarImg = null;
         const navCreditsEl = document.getElementById('navCredits');
         const runBtn = document.getElementById('runBtn');
         const R = (c)=>{ 
-          if (navCreditsEl) navCreditsEl.textContent = (c ?? 0) + '⚡';
+          if (navCreditsEl) navCreditsEl.textContent = (window.HansoraHeader&&window.HansoraHeader.formatCredits?window.HansoraHeader.formatCredits(c):(Number(c||0)*10)+'⚡');
           if (runBtn) {
             const ok = (c ?? 0) > 0;
             runBtn.disabled = !ok;
