@@ -26,7 +26,22 @@
     if (/failed to fetch|network/i.test(m)) return 'You’re offline. Check your connection and try again.';
     return m || 'Something went wrong. Please try again.';
   }
-  function done() { location.replace(returnTo); }
+  // After signing in, wait until the login is saved on the phone before leaving this screen (never come back to a
+  // logged-out page). Then go to the page that asked; if this screen was opened again and again within a minute,
+  // go to the home page instead of the same page (loop guard).
+  async function done() {
+    for (var i = 0; i < 10; i++) {
+      try { var r = await sb.auth.getSession(); if (r && r.data && r.data.session) break; } catch (_) {}
+      await new Promise(function (res) { setTimeout(res, 200); });
+    }
+    var target = returnTo;
+    try {
+      var visits = JSON.parse(sessionStorage.getItem('hansora.loginVisits') || '[]').filter(function (t) { return Date.now() - t < 60000; });
+      visits.push(Date.now()); sessionStorage.setItem('hansora.loginVisits', JSON.stringify(visits));
+      if (visits.length >= 3) { target = '/'; sessionStorage.removeItem('hansora.loginVisits'); }
+    } catch (_) {}
+    location.replace(target);
+  }
 
   function render() {
     var verify = mode === 'verify';

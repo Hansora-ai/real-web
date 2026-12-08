@@ -363,3 +363,8 @@ html.hansora-app .auto-lang, html.hansora-app .auto-lang-item, html.hansora-app 
 .ai-consent-actions button { flex: 1; height: 50px; border-radius: 14px; font: 700 16px/1 Inter, -apple-system, sans-serif; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; }
 .ai-consent-actions .ai-consent-yes { border: 0; background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb); }
 .ai-consent-card ul { list-style: disc !important; } .ai-consent-card li { display: list-item !important; }
+/* Permission sheet: the text scrolls, Allow / Don't allow always visible at the bottom. */
+.ai-consent-card { display: flex; flex-direction: column; max-height: 86vh; overflow: hidden !important; padding-bottom: 0 !important; }
+.ai-consent-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+.ai-consent-card .ai-consent-actions { flex: 0 0 auto; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); background: #12131a; border-top: 1px solid rgba(255,255,255,.08); }
+.ai-consent-card p { margin-bottom: 10px !important; }

@@ -45,10 +45,18 @@
     const { data } = await client.auth.getSession();
     const user = data && data.session && data.session.user;
     if (!user) return null;
-    client.auth.getUser().then(result => {
-      if (result.error && [401, 403].includes(Number(result.error.status))) {
-        client.auth.signOut({ scope: 'local' }).catch(() => {}).finally(() => window.location.replace('/automation.html?login=1&returnTo=' + encodeURIComponent(safeReturnPath(window.location.pathname + window.location.search))));
-      }
+    // App: an expired login is renewed first; only a login the server really rejects (also after renewing) is signed
+    // out, and at most once in 10 minutes, so a network hiccup can never send someone back to the login screen in a loop.
+    client.auth.getUser().then(async result => {
+      if (!(result.error && [401, 403].includes(Number(result.error.status)))) return;
+      const refreshed = await client.auth.refreshSession().catch(() => null);
+      if (refreshed && refreshed.data && refreshed.data.session) return;
+      try {
+        const last = Number(sessionStorage.getItem('hansora.autoSignOut') || 0);
+        if (Date.now() - last < 10 * 60 * 1000) return;
+        sessionStorage.setItem('hansora.autoSignOut', String(Date.now()));
+      } catch (_) {}
+      client.auth.signOut({ scope: 'local' }).catch(() => {}).finally(() => window.location.replace('/automation.html?login=1&returnTo=' + encodeURIComponent(safeReturnPath(window.location.pathname + window.location.search))));
     }).catch(() => {});
     return user;
   }

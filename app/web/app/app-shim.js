@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.07-1';
+  var HANSORA_BUILD = '2026.12.08-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
@@ -872,20 +872,13 @@
     if (document.getElementById('aiConsent')) return;
     var cur = aiConsent();
     var box = document.createElement('div'); box.id = 'aiConsent'; box.className = 'ai-consent';
-    box.innerHTML = '<div class="ai-consent-card" role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">' +
-      '<h2 id="aiConsentTitle">Hansora uses third-party AI</h2>' +
-      '<p>To create your images, videos, music and voices, and to run your AI employee, Hansora sends some of your data to outside AI services.</p>' +
-      '<h3>What is sent</h3><ul>' +
-      '<li>Your prompts (the text you type for a creation)</li>' +
-      '<li>Photos, videos and audio you choose to upload for a creation</li>' +
-      '<li>Hansora Automation only: your business information (products, prices, hours) and the messages and calls of your customers, so your AI employee can answer them</li></ul>' +
-      '<h3>Who receives it</h3><ul>' +
-      '<li><b>OpenAI</b>: safety check of prompts, uploaded photos and results</li>' +
-      '<li><b>Google</b> (Gemini, Veo, Imagen), <b>KIE AI</b>, <b>reAPI</b>, <b>BytePlus</b>, <b>Replicate</b>, <b>HeyGen</b>: create your images, videos and AI employee replies, depending on the model you choose</li>' +
-      '<li><b>ElevenLabs</b>: voices, music, sound effects and AI phone calls</li></ul>' +
-      '<p>Your name, email, phone number and payment details are not sent to them. These services use the data only to create your result, not for advertising, and must protect it as described in our <a href="https://hansora.co/policy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
-      '<p class="ai-consent-small">Without permission you can still browse the app, but you cannot create or use the AI employee. You can change this any time in Menu → AI data sharing.</p>' +
-      '<div class="ai-consent-actions"><button type="button" class="ai-consent-no">' + (cur === 'yes' && fromMenu ? 'Turn off' : 'Not now') + '</button><button type="button" class="ai-consent-yes">Allow</button></div></div>';
+    box.innerHTML = '<div class="ai-consent-card" role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle"><div class="ai-consent-body">' +
+      '<h2 id="aiConsentTitle">Allow Hansora to use third-party AI?</h2>' +
+      '<p><b>What is sent:</b> your prompts and the photos, videos or audio you upload to create something. For Hansora Automation: your business info and your customers\u2019 messages and calls, so your AI employee can answer.</p>' +
+      '<p><b>Who receives it:</b> OpenAI (safety check), Google, KIE AI, reAPI, BytePlus, Replicate, HeyGen and ElevenLabs, depending on the model you use.</p>' +
+      '<p>Your name, email, phone and payment details are not sent. They use it only to create your result, not for ads. <a href="https://hansora.co/policy.html" target="_blank" rel="noopener">Privacy Policy</a></p>' +
+      '<p class="ai-consent-small">Without permission you can still browse the app, but not create or use the AI employee. Change it any time in Menu \u2192 AI data sharing.</p>' +
+      '</div><div class="ai-consent-actions"><button type="button" class="ai-consent-no">' + (cur === 'yes' && fromMenu ? 'Turn off' : 'Don\u2019t allow') + '</button><button type="button" class="ai-consent-yes">Allow</button></div></div>';
     document.body.appendChild(box);
     function close(v) { try { if (v) localStorage.setItem(AI_KEY, v); } catch (_) {} box.remove(); }
     box.querySelector('.ai-consent-yes').addEventListener('click', function () { close('yes'); });
