@@ -25,7 +25,10 @@ test('webhook signatures are HMAC-SHA256 of the raw body', () => {
 test('Creem units are the credits the site shows (×10), and products map by pack', () => {
   assert.equal(toCreemUnits(90), 900);
   assert.equal(toCreemUnits(1.25), 13);
-  assert.equal(productForCredits(90), 'prod_1WLXlC7FNb56ZiHJTYrKiS');
+  assert.equal(productForCredits(90), 'prod_6tudGQlnZSFvFrJuJ7ui39');
+  assert.equal(productForCredits(510), 'prod_1WLXlC7FNb56ZiHJTYrKiS');
+  assert.equal(productForCredits(45), null, 'the starter pack is only sold as the welcome offer');
+  assert.equal(productForCredits(45, { starter: true }), 'prod_1ongULsgmbrzIYb3nVeU5o');
   assert.equal(productForCredits(91), null);
 });
 
@@ -77,11 +80,16 @@ test('a generation by a user with a Creem wallet is recorded with its cost and m
   });
 });
 
-test('nothing is recorded without a wallet, on errors, or when the run was already charged', async () => {
+test('a user without a wallet yet is recorded too, so the sync can create their wallet', async () => {
   await withEnv({ CREEM_CREDITS: 'on' }, async () => {
-    const none = fakeStore({ account: null });
+    const none = fakeStore({ account: null, balances: [10, 7] });
     await trackSpend(ok({}), { body: {}, moderationId: 'm', tool: 't' }, none.deps);
-    assert.equal(none.spends.length, 0);
+    assert.deepEqual(none.spends, [{ moderationId: 'm', userId: 'u1', accountId: null, cost: 3, tool: 't', runId: null }]);
+  });
+});
+
+test('nothing is recorded on errors, or when the run was already charged', async () => {
+  await withEnv({ CREEM_CREDITS: 'on' }, async () => {
     const failed = fakeStore();
     await trackSpend(async () => ({ statusCode: 402, body: '{}' }), { body: {}, moderationId: 'm', tool: 't' }, failed.deps);
     assert.equal(failed.spends.length, 0);
@@ -179,11 +187,12 @@ function fakeRest({ claimed = true, profile = { credits: 10, monthly_credits: 0,
   };
   return { calls, rest };
 }
-const completed = { id: 'evt_1', eventType: 'checkout.completed', object: { id: 'ch_1', units: 1, metadata: { user_id: 'u1' }, product: { id: 'prod_1WLXlC7FNb56ZiHJTYrKiS' }, customer: { id: 'cust_1' }, order: { id: 'ord_1', status: 'paid', amount_paid: 999, currency: 'USD' } } };
+const normalGrant = async ({ credits }) => ({ credits, offer: null });
+const completed = { id: 'evt_1', eventType: 'checkout.completed', object: { id: 'ch_1', units: 1, metadata: { user_id: 'u1' }, product: { id: 'prod_6tudGQlnZSFvFrJuJ7ui39' }, customer: { id: 'cust_1' }, order: { id: 'ord_1', status: 'paid', amount_paid: 999, currency: 'USD' } } };
 
 test('a paid Creem checkout adds the pack to the Hansora balance exactly once', async () => {
   const first = fakeRest();
-  const result = await handleCheckoutCompleted(completed, { rest: first.rest });
+  const result = await handleCheckoutCompleted(completed, { rest: first.rest, offerCredits: normalGrant });
   assert.equal(result.credited, 90);
   const patch = first.calls.find(c => c.path.startsWith('profiles') && c.method === 'PATCH');
   assert.deepEqual(patch.body, { monthly_credits: 0, payg_credits: 100, credits: 100 });
@@ -192,13 +201,13 @@ test('a paid Creem checkout adds the pack to the Hansora balance exactly once', 
   assert.equal(insert.body[0].provider, 'creem');
 
   const retry = fakeRest({ claimed: false });
-  assert.equal((await handleCheckoutCompleted(completed, { rest: retry.rest })).duplicate, true);
+  assert.equal((await handleCheckoutCompleted(completed, { rest: retry.rest, offerCredits: normalGrant })).duplicate, true);
   assert.equal(retry.calls.some(c => c.path.startsWith('profiles') && c.method === 'PATCH'), false);
 });
 
 test('other products are ignored, and a full refund removes the credits', async () => {
   const other = fakeRest();
-  const ignored = await handleCheckoutCompleted({ ...completed, object: { ...completed.object, product: { id: 'prod_other' } } }, { rest: other.rest });
+  const ignored = await handleCheckoutCompleted({ ...completed, object: { ...completed.object, product: { id: 'prod_other' } } }, { rest: other.rest, offerCredits: normalGrant });
   assert.equal(ignored.ignored, 'not_a_credit_product');
 
   const refund = fakeRest({ payment: { uid: 'u1', credits: 90 }, profile: { credits: 120, monthly_credits: 0, payg_credits: 120 } });
@@ -209,4 +218,41 @@ test('other products are ignored, and a full refund removes the credits', async 
 
   const partial = fakeRest();
   assert.equal((await handleRefundCreated({ object: { transaction: { order: 'ord_1', amount_paid: 999, refunded_amount: 300 } } }, { rest: partial.rest })).ignored, 'partial_refund');
+});
+
+test('the first generation of a user without a wallet creates their Creem customer and wallet, then debits', async () => {
+  const calls = [];
+  const client = {
+    ensureCustomer: async c => { calls.push(['customer', c]); return { id: 'cust_9' }; },
+    ensureWallet: async id => { calls.push(['wallet', id]); return { id: 'cca_9' }; },
+    balance: async () => 0,
+    credit: async (acc, c) => calls.push(['credit', acc, c.amount]),
+    debit: async (acc, d) => { calls.push(['debit', acc, d.amount, d.moderationId]); return { id: 'cct_9' }; },
+  };
+  const store = syncStore([spend({ account_id: null })]);
+  store.getAccount = async () => null;
+  store.userEmail = async () => 'buyer@example.com';
+  store.saveAccount = async row => calls.push(['save', row]);
+  await debitPending({ client, store, now });
+  assert.deepEqual(calls, [
+    ['customer', { userId: spend().user_id, email: 'buyer@example.com' }],
+    ['wallet', 'cust_9'],
+    ['save', { userId: spend().user_id, customerId: 'cust_9', accountId: 'cca_9' }],
+    ['credit', 'cca_9', 40],
+    ['debit', 'cca_9', 40, 'mod_1'],
+  ]);
+  assert.deepEqual(store.updates[0], { id: 'mod_1', account_id: 'cca_9' });
+  assert.equal(store.updates.at(-1).status, 'debited');
+});
+
+test('the welcome offer adds its bonus to a Creem pack, decided by the offer code', async () => {
+  const seen = [];
+  const bonus = async args => { seen.push(args); return { credits: 225, offer: 'bonus' }; };
+  const business = { ...completed, object: { ...completed.object, product: { id: 'prod_1WLXlC7FNb56ZiHJTYrKiS' } } };
+  const r = fakeRest();
+  const result = await handleCheckoutCompleted(business, { rest: r.rest, offerCredits: bonus });
+  assert.equal(result.credited, 225);
+  assert.equal(seen[0].credits, 510);
+  assert.equal(seen[0].pack.base, 450);
+  assert.equal(seen[0].starter, false);
 });

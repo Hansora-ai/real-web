@@ -3,8 +3,10 @@
 // Available only while CREEM_CREDITS is "on", or "test" for the user IDs in CREEM_TEST_USER_IDS.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { creemClient, productForCredits } from "../../lib/payments/creem.mjs";
-import { getAccount, saveAccount, storeConfigured } from "../../lib/payments/creem-store.mjs";
+import { storeConfigured } from "../../lib/payments/creem-store.mjs";
+import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
+import { config as offerConfig, db as offerDb, isActive as offerActive } from "../../lib/business/chatgpt-offer.mjs";
 
 const SITE = "https://hansora.co";
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -25,22 +27,23 @@ export default async function handler(request) {
     if (!creemCreditsEnabledFor(user.id) || !process.env.CREEM_API_KEY || !storeConfigured()) return json(403, { error: "creem_checkout_unavailable" });
     if (!user.email) return json(400, { error: "Your account needs an email address to pay." });
     const body = await request.json().catch(() => ({}));
-    const productId = productForCredits(body.credits);
+    const starter = body.starter === true;
+    const productId = productForCredits(body.credits, { starter });
     if (!productId) return json(400, { error: "This credit pack is not available with this payment method yet." });
+    // The $4.99 starter pack is only for accounts whose welcome offer is running.
+    if (starter) {
+      const cfg = offerConfig();
+      const offer = cfg.enabled ? await offerDb(cfg).offer(user.id).catch(() => null) : null;
+      if (!offerActive(offer)) return json(403, { error: "offer_unavailable" });
+    }
 
     const creem = creemClient();
-    let account = await getAccount(user.id);
-    if (!account?.account_id) {
-      const customer = await creem.ensureCustomer({ userId: user.id, email: user.email });
-      const wallet = await creem.ensureWallet(customer.id);
-      account = { user_id: user.id, customer_id: customer.id, account_id: wallet.id };
-      await saveAccount({ userId: user.id, customerId: customer.id, accountId: wallet.id });
-    }
+    const account = await ensureCreemAccount(user.id, { client: creem, email: user.email });
     const checkout = await creem.createCheckout({
       productId,
       customerId: account.customer_id,
       successUrl: returnUrl(body.return_url),
-      metadata: { user_id: user.id, credits: String(body.credits), source: "hansora_web" },
+      metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : "hansora_web" },
       requestId: `hansora_${user.id}_${Date.now()}`,
     });
     return json(200, { url: checkout.checkout_url });

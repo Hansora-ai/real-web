@@ -1713,6 +1713,21 @@ Pay once, use credits across image, video, product card, audio, and creative too
     if (!api || typeof api.sync !== 'function') return Promise.resolve();
     return Promise.race([Promise.resolve(api.sync()).catch(function(){ return null; }), new Promise(function(resolve){ setTimeout(function(){ resolve(null); }, 2500); })]);
   }
+  // Asks the server for a Creem checkout. Returns its URL, or "" when Creem is unavailable for this account or pack.
+  async function openCreemCheckout(credits){
+    try {
+      const sb = getSupabase();
+      const session = sb ? (await sb.auth.getSession())?.data?.session : null;
+      if (!session?.access_token) return '';
+      const res = await fetch('/.netlify/functions/creem-checkout', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credits: credits, return_url: location.pathname })
+      });
+      const data = await res.json().catch(function(){ return {}; });
+      return res.ok && typeof data.url === 'string' && data.url.indexOf('https://') === 0 ? data.url : '';
+    } catch (_) { return ''; }
+  }
   async function openPaygCheckout(btn){
     if (!beginCheckoutOpening(btn)) return;
     try {
@@ -1739,6 +1754,10 @@ Pay once, use credits across image, video, product card, audio, and creative too
         if (checkoutEmail) url.searchParams.set('email', checkoutEmail);
         url.searchParams.set('label', `hansora_web|${credits}|${user.id}|${checkoutEmail.replace(/\|/g, '')}`);
       } else {
+        // Creem first (the merchant of record for AI generation credits). When Creem is not switched on for this
+        // account, or does not sell this pack yet, the Dodo checkout below opens as before.
+        const creemUrl = await openCreemCheckout(credits);
+        if (creemUrl) { recordSalesCheckout(user, `credits_${credits}`); window.hansoraPricingNavigate(creemUrl); return; }
         await addCommonDodoParams(url, user);
         url.searchParams.set('metadata_credits', String(credits));
       }
