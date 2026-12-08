@@ -375,16 +375,22 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /offer to split the speech into parts of up to 10 seconds/);
   assert.match(guide, /not from how long or detailed your own prompt is/);
   assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account when it is there \(Grok Video, 720p, 6 seconds, or Wan 3\.0, 480p, 5 seconds; Hansora picks it per user\)\. Without it: Grok Video, 720p, 6 seconds, or 8 seconds if the user asked for 7 or 8 seconds \(Grok only\)\. Use Veo 3\.1 Lite \(8 seconds, 720p\) only if people in the video must speak a language other than English \(Chinese included\)\./);
-  assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
+  assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
   assert.match(guide, /If you are not sure, treat it as complex/);
   // One short question with plain choices, so users who know no model names can pick. The model of
   // the user's last video comes first, so "ok" keeps the price they already know.
   assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Top quality, low price: MAGI-2, 1080p\n   - High quality, lower price: Kling 4\.0, 720p\n   - Good quality, budget: Wan 3\.0, 720p\n/);
-  assert.match(guide, /list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\. Without a last video, list Kling 4\.0 first as "Recommended: great quality, smooth motion", then MAGI-2, then Seedance 2\.5, then Wan 3\.0\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - High quality, smooth motion: Kling 4\.0, 720p\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
+  // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
+  assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
+  assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);
+  // HappyWan is the only model for 31 to 45 seconds.
+  assert.match(guide, /31 to 45 seconds: only HappyWan makes this in one video\./);
+  assert.match(guide, /   - 31 to 45 seconds: HappyWan, 720p\./);
+  assert.match(guide, /If the last model is Seedance 2\.5, HappyWan, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
   assert.match(guide, /1080p \(sharpest, only when the user asks for 1080p or the best possible quality; never pick it on your own\)/);
-  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds/);
+  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, MAGI-2 30 seconds, HappyWan 45 seconds/);
   assert.match(guide, /Gemini Omni uses only the first 10 seconds of a video/);
   assert.match(guide, /answers vaguely \("ok", "go", "yes"\), start the first option that fits without asking again \(the last video's model when it is listed\)/);
   assert.match(guide, /12\. Quality: never ask about resolution\. If the user did not say a quality, use the one named above \(Seedance 2\.5: 720p\)/);
@@ -394,7 +400,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /13\. Sexual or NSFW requests: Hansora does not create them with any model\. Do not submit them\./);
   assert.match(guide, /11\. Reference videos: .*a short clip of just the part that matters usually gives a better and more affordable result\. Keep it a tip only: do not explain how video length affects the price/);
   assert.match(guide, /person or character to place into new scenes .*Gemini Omni Flash, 1080p, up to 10 seconds; Wan 3\.0, 720p, for longer/);
-  assert.match(guide, /8\. Stay with the model\. .*also when Hansora started their first video on a model their free credits cover\. Keep using it and its resolution for the next simple videos without asking \(except after Seedance 2\.5, Seedance 2\.0 or Kling 4\.0: then ask the step 3 question, once per conversation\); for complex videos ask step 4 with it listed first\. Never move to a model that costs more on your own.*start only after they agree\./);
+  assert.match(guide, /8\. Stay with the model\. .*also when Hansora started their first video on a model their free credits cover\. Keep using it and its resolution for the next simple videos without asking \(except after Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0: then ask the step 3 question, once per conversation\); for complex videos ask step 4 with it listed first\. Never move to a model that costs more on your own.*start only after they agree\./);
   assert.ok(list.result.structuredContent.models.every((model) => !('video_selection_guide' in model)));
 
   const seedance = await callTool('get_model', { model_id: 'seedance25' }, { credits: 30 });
@@ -1273,9 +1279,9 @@ test('a user who bought credits and has no video yet is asked once, in plain wor
     assert.equal(asked.submitted.length, 0, model_id);
     const value = asked.result.structuredContent;
     assert.equal(value.error, 'first_paid_video_choice', model_id);
-    assert.deepEqual(value.options.map((option) => option.model_id), ['kling40', 'seedance25', 'wan-3']);
+    assert.deepEqual(value.options.map((option) => option.model_id), ['seedance25', 'happywan', 'kling40']);
     assert.match(value.next_step, /^Nothing was generated or charged\. This user bought credits and this is their first video/);
-    assert.match(value.next_step, /Recommended: great quality, smooth motion \(Kling 4\.0, \d+ credits\); Best, cinema quality \(Seedance 2\.5, \d+ credits\); Budget: good quality, cheapest \(Wan 3\.0, \d+ credits\)\./);
+    assert.match(value.next_step, /Our best, cinema quality \(Seedance 2\.5, \d+ credits\); Newest model, great quality, low price \(HappyWan, \d+ credits\); High quality, smooth motion \(Kling 4\.0, \d+ credits\)\./);
   }
   // Asked once: sent again (the user chose it), it starts.
   const again = await callTool('create_generation', { model_id: 'grok-video', prompt: 'The van drives along the square', duration: 6, resolution: '720p' }, {
@@ -1456,11 +1462,11 @@ test('a credit refusal shows the real price of the model that will be used, and 
 
 test('a simple video after an expensive model asks once: same quality as the last video, or a cheaper model', async () => {
   const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
-  assert.match(VIDEO_SELECTION_GUIDE, /Exception, a simple video after an expensive one: if the user's last video .* was made with Seedance 2\.5, Seedance 2\.0 or Kling 4\.0, do not generate directly\./);
+  assert.match(VIDEO_SELECTION_GUIDE, /Exception, a simple video after an expensive one: if the user's last video .* was made with Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0, do not generate directly\./);
   assert.match(VIDEO_SELECTION_GUIDE, /1\) "Same quality as your last video": that model at the resolution of the last video \(first, the default\); 2\) "More affordable, great for a simple video like this": Grok Video, 720p/);
   assert.match(VIDEO_SELECTION_GUIDE, /If the user answers vaguely \("ok", "go", "you choose"\), use option 1\./);
   assert.match(VIDEO_SELECTION_GUIDE, /ask this only once per conversation/);
-  assert.match(VIDEO_SELECTION_GUIDE, /except after Seedance 2\.5, Seedance 2\.0 or Kling 4\.0: then ask the step 3 question, once per conversation/);
+  assert.match(VIDEO_SELECTION_GUIDE, /except after Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0: then ask the step 3 question, once per conversation/);
 });
 
 test('with too few credits after an expensive model, a simple request also hears the Grok price', async () => {

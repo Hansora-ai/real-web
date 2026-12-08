@@ -482,3 +482,53 @@ test('MAGI-2 reference video is measured on the server; a rejected task refunds'
  assert.equal(res.statusCode,201,res.body);assert.equal(posts[0].model,'magi-2-reference-to-video');assert.equal(await balance(),994.2);
  reject=true;assert.equal((await launchMagi(event({resolution:'1080p',duration:5,expected_credits:58}))).statusCode,422);assert.equal(await balance(),994.2);
 });
+
+const launchHappyWan=require('../../netlify/functions/run-happywan.js').handler;
+const happyPricing=require('../../public/happywan-pricing.js');
+const buildHappyWan=require('../../lib/reapi/happywan-request.cjs').build;
+
+test('HappyWan price: per second by resolution with a 30% margin, shown ×10; reference video seconds added, rounded up',()=>{
+ for(const [resolution,values] of [['480p',[31,61,274]],['720p',[61,122,547]],['1080p',[122,243,1093]]]){
+  [5,10,45].forEach((duration,i)=>{const q=happyPricing.quote({resolution,duration});assert.equal(q.displayedCredits,values[i]);assert.equal(q.internalCredits,values[i]/10);assert.ok(q.providerCostUSD/(q.displayedCredits/100)<=0.7+1e-9);});
+ }
+ const withVideo=happyPricing.quote({resolution:'720p',duration:10,inputSeconds:4.2});assert.equal(withVideo.billedSeconds,15);assert.equal(withVideo.displayedCredits,183);
+ assert.equal(happyPricing.quote({duration:45,inputSeconds:45}).billedSeconds,90);
+ for(const args of [{duration:1},{duration:46},{duration:2.5},{duration:-1},{resolution:'4k'},{inputSeconds:46}])assert.throws(()=>happyPricing.quote(args));
+});
+
+test('HappyWan sends only documented fields: text, frames or references in one media list',()=>{
+ const text=buildHappyWan({prompt:'A dog on a beach',duration:5,aspect_ratio:'9:16',resolution:'720p'}).payload;
+ assert.deepEqual(text,{model:'happywan',prompt:'A dog on a beach',reference_task_type:'auto',resolution:'720P',ratio:'9:16',duration:5,audio:true,watermark:false});
+ const frames=buildHappyWan({prompt:'Push in',duration:8,resolution:'1080p',first_frame_url:source+'.png',last_frame_url:source+'2.png'}).payload;
+ assert.deepEqual(frames.media,[{type:'first_frame',url:source+'.png'},{type:'last_frame',url:source+'2.png'}]);assert.equal(frames.reference_task_type,'auto');assert.equal(frames.ratio,'adaptive');assert.equal(frames.resolution,'1080P');
+ assert.deepEqual(buildHappyWan({prompt:'End here',last_frame_url:source+'.png'}).payload.media,[{type:'last_frame',url:source+'.png'}]);
+ const refs=buildHappyWan({duration:6,aspect_ratio:'auto',generate_audio:false,reference_image_urls:[source+'.png'],reference_video_urls:[source],reference_audio_urls:[source+'.mp3']},null,{inputSeconds:5}).payload;
+ assert.equal(refs.reference_task_type,'reference');assert.equal('prompt' in refs,false);assert.equal(refs.ratio,'adaptive');assert.equal(refs.audio,false);
+ assert.deepEqual(refs.media,[{type:'reference_image',url:source+'.png'},{type:'reference_video',url:source},{type:'reference_audio',url:source+'.mp3'}]);
+ assert.equal(buildHappyWan({prompt:'x',duration:10,resolution:'720p'},null,{inputSeconds:4.2}).quote.displayedCredits,183);
+ assert.throws(()=>buildHappyWan({duration:5}),/prompt/);
+ assert.throws(()=>buildHappyWan({prompt:'x',first_frame_url:source+'.png',reference_image_urls:[source+'.png']}),/frames/);
+ assert.throws(()=>buildHappyWan({prompt:'x'.repeat(25001)}));assert.throws(()=>buildHappyWan({prompt:'x',aspect_ratio:'2:1'}));
+ assert.throws(()=>buildHappyWan({prompt:'x',reference_video_urls:Array(11).fill(source)}));assert.throws(()=>buildHappyWan({prompt:'x',duration:46}));
+});
+
+test('HappyWan requires the shown price, debits it once and completes through the reAPI checker',async()=>{
+ assert.equal((await launchHappyWan(event({resolution:'720p'}))).statusCode,409);
+ const stale=await launchHappyWan(event({resolution:'720p',duration:10,expected_credits:100}));assert.equal(stale.statusCode,409);assert.equal(JSON.parse(stale.body).displayed_credits,122);
+ assert.equal(posts.length,0);assert.equal(await balance(),1000);
+ const request=event({resolution:'720p',duration:10,aspect_ratio:'1:1',expected_credits:122});
+ const results=await Promise.all([launchHappyWan(request),launchHappyWan(request)]);assert.ok(results.every(r=>[200,201].includes(r.statusCode)),JSON.stringify(results));
+ assert.equal(posts.length,1);assert.equal(await balance(),987.8);assert.equal(posts[0].model,'happywan');assert.equal(posts[0].ratio,'1:1');assert.equal(posts[0].resolution,'720P');assert.equal('content_filter' in posts[0],false);
+ const row=(await saved())[0];assert.equal(row.provider,'HappyWan');assert.equal(row.meta.model_id,'happywan');assert.equal(row.meta.engine,'happywan');assert.equal(row.meta.checker,'reapi-check');assert.equal(row.meta.billed_seconds,10);
+ const task=tasks.get(row.meta.task_id);task.status='completed';task.output={video_urls:['https://cdn.reapi.ai/happywan.mp4']};
+ const out=JSON.parse((await checker(polling(row))).body);assert.equal(out.status,'done');assert.match(out.result_url,/generation-history/);
+});
+
+test('HappyWan reference video is measured on the server and its seconds are charged',async()=>{
+ const first=await launchHappyWan(event({resolution:'480p',duration:5,reference_video_urls:[source],expected_credits:31}));
+ assert.equal(first.statusCode,409);const quoted=JSON.parse(first.body);assert.ok(quoted.input_seconds>0);
+ assert.equal(quoted.displayed_credits,happyPricing.quote({resolution:'480p',duration:5,inputSeconds:quoted.input_seconds}).displayedCredits);
+ const res=await launchHappyWan(event({resolution:'480p',duration:5,reference_video_urls:[source],expected_credits:quoted.displayed_credits}));
+ assert.equal(res.statusCode,201,res.body);assert.equal(posts[0].reference_task_type,'reference');assert.deepEqual(posts[0].media,[{type:'reference_video',url:source}]);
+ assert.equal(Math.round((1000-await balance())*10),quoted.displayed_credits);
+});
