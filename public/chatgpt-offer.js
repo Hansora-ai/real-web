@@ -604,6 +604,26 @@
       return;
     }
     if (button) button.disabled = true;
+    // Creem first; when Creem is not switched on for this account, the Dodo checkout opens as before.
+    creemStarterUrl(offer.starter.credits).then(function (creemUrl) {
+      if (creemUrl) { (window.hansoraPricingNavigate || function (u) { window.location.href = u; })(creemUrl); return; }
+      openDodoStarter();
+    });
+  }
+  function creemStarterUrl(credits) {
+    var sb = window.__HANSORA_SB__;
+    if (!sb || !sb.auth || typeof fetch !== "function") return Promise.resolve("");
+    return sb.auth.getSession().then(function (res) {
+      var token = res && res.data && res.data.session && res.data.session.access_token;
+      if (!token) return "";
+      return fetch("/.netlify/functions/creem-checkout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ credits: credits, starter: true, return_url: "/profile.html" })
+      }).then(function (r) { return r.json().then(function (d) { return r.ok && d && typeof d.url === "string" && d.url.indexOf("https://") === 0 ? d.url : ""; }); });
+    }).catch(function () { return ""; });
+  }
+  function openDodoStarter() {
     var url = new URL(offer.starter.checkout_url);
     url.searchParams.set("quantity", "1");
     url.searchParams.set("redirect_url", "https://hansora.co/profile.html?checkout=success");
