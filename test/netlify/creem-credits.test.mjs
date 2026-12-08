@@ -77,11 +77,16 @@ test('a generation by a user with a Creem wallet is recorded with its cost and m
   });
 });
 
-test('nothing is recorded without a wallet, on errors, or when the run was already charged', async () => {
+test('a user without a wallet yet is recorded too, so the sync can create their wallet', async () => {
   await withEnv({ CREEM_CREDITS: 'on' }, async () => {
-    const none = fakeStore({ account: null });
+    const none = fakeStore({ account: null, balances: [10, 7] });
     await trackSpend(ok({}), { body: {}, moderationId: 'm', tool: 't' }, none.deps);
-    assert.equal(none.spends.length, 0);
+    assert.deepEqual(none.spends, [{ moderationId: 'm', userId: 'u1', accountId: null, cost: 3, tool: 't', runId: null }]);
+  });
+});
+
+test('nothing is recorded on errors, or when the run was already charged', async () => {
+  await withEnv({ CREEM_CREDITS: 'on' }, async () => {
     const failed = fakeStore();
     await trackSpend(async () => ({ statusCode: 402, body: '{}' }), { body: {}, moderationId: 'm', tool: 't' }, failed.deps);
     assert.equal(failed.spends.length, 0);
@@ -209,4 +214,29 @@ test('other products are ignored, and a full refund removes the credits', async 
 
   const partial = fakeRest();
   assert.equal((await handleRefundCreated({ object: { transaction: { order: 'ord_1', amount_paid: 999, refunded_amount: 300 } } }, { rest: partial.rest })).ignored, 'partial_refund');
+});
+
+test('the first generation of a user without a wallet creates their Creem customer and wallet, then debits', async () => {
+  const calls = [];
+  const client = {
+    ensureCustomer: async c => { calls.push(['customer', c]); return { id: 'cust_9' }; },
+    ensureWallet: async id => { calls.push(['wallet', id]); return { id: 'cca_9' }; },
+    balance: async () => 0,
+    credit: async (acc, c) => calls.push(['credit', acc, c.amount]),
+    debit: async (acc, d) => { calls.push(['debit', acc, d.amount, d.moderationId]); return { id: 'cct_9' }; },
+  };
+  const store = syncStore([spend({ account_id: null })]);
+  store.getAccount = async () => null;
+  store.userEmail = async () => 'buyer@example.com';
+  store.saveAccount = async row => calls.push(['save', row]);
+  await debitPending({ client, store, now });
+  assert.deepEqual(calls, [
+    ['customer', { userId: spend().user_id, email: 'buyer@example.com' }],
+    ['wallet', 'cust_9'],
+    ['save', { userId: spend().user_id, customerId: 'cust_9', accountId: 'cca_9' }],
+    ['credit', 'cca_9', 40],
+    ['debit', 'cca_9', 40, 'mod_1'],
+  ]);
+  assert.deepEqual(store.updates[0], { id: 'mod_1', account_id: 'cca_9' });
+  assert.equal(store.updates.at(-1).status, 'debited');
 });

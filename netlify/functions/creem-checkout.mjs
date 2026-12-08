@@ -3,7 +3,8 @@
 // Available only while CREEM_CREDITS is "on", or "test" for the user IDs in CREEM_TEST_USER_IDS.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { creemClient, productForCredits } from "../../lib/payments/creem.mjs";
-import { getAccount, saveAccount, storeConfigured } from "../../lib/payments/creem-store.mjs";
+import { storeConfigured } from "../../lib/payments/creem-store.mjs";
+import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
 
 const SITE = "https://hansora.co";
@@ -29,13 +30,7 @@ export default async function handler(request) {
     if (!productId) return json(400, { error: "This credit pack is not available with this payment method yet." });
 
     const creem = creemClient();
-    let account = await getAccount(user.id);
-    if (!account?.account_id) {
-      const customer = await creem.ensureCustomer({ userId: user.id, email: user.email });
-      const wallet = await creem.ensureWallet(customer.id);
-      account = { user_id: user.id, customer_id: customer.id, account_id: wallet.id };
-      await saveAccount({ userId: user.id, customerId: customer.id, accountId: wallet.id });
-    }
+    const account = await ensureCreemAccount(user.id, { client: creem, email: user.email });
     const checkout = await creem.createCheckout({
       productId,
       customerId: account.customer_id,
