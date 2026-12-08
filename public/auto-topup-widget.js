@@ -206,6 +206,9 @@
     if (!(await token().catch(function () { return ""; }))) return;
     try { state = await call("GET"); } catch (_) { return; }
     if (!state || !state.has_purchase) return;
+    // Paused for new customers while payments move to Creem: only people who already saved a card see the button
+    // (to change or switch off their auto top-up).
+    if (!state.new_cards && !(state.settings && state.settings.card_saved)) return;
     injectStyles();
     var row = document.createElement("div");
     row.className = slot && toggle === slot ? "atw-row is-slot" : "atw-row";

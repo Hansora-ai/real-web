@@ -860,6 +860,7 @@ img, video { max-width: 100%; height: auto; }
 .monthly-card.is-current-plan .monthly-pill{ color:#99f6e4 !important; border-color:rgba(45,212,191,.35) !important; background:rgba(20,184,166,.12) !important; }
 </style>
 
+<link rel="preconnect" href="https://www.creem.io" crossorigin>
 <link rel="preconnect" href="https://checkout.dodopayments.com" crossorigin>
 <link rel="dns-prefetch" href="//checkout.dodopayments.com">
 <link rel="preconnect" href="https://yoomoney.ru" crossorigin>
@@ -1728,11 +1729,21 @@ Pay once, use credits across image, video, product card, audio, and creative too
       return res.ok && typeof data.url === 'string' && data.url.indexOf('https://') === 0 ? data.url : '';
     } catch (_) { return ''; }
   }
+  // Wakes the checkout function up while the visitor reads the page, so the first Buy click does not wait for it
+  // to start (about a second when it has been idle).
+  window.addEventListener('load', function(){
+    setTimeout(function(){ try { fetch('/.netlify/functions/creem-checkout', { method: 'GET', keepalive: true }).catch(function(){}); } catch (_) {} }, 1500);
+  });
   async function openPaygCheckout(btn){
     if (!beginCheckoutOpening(btn)) return;
     try {
       const user = await getUser();
       if (!user?.id) { endCheckoutOpening(btn); askToLogIn(btn); return; }
+      const credits = Number(btn.getAttribute('data-credits') || '0');
+      if (!Number.isFinite(credits) || credits <= 0) { endCheckoutOpening(btn); return; }
+      const mode = document.documentElement.getAttribute('data-payment-mode') === 'ru' ? 'ru' : 'international';
+      // The Creem checkout is requested at the same time as the welcome offer check, not after it.
+      const creemRequest = mode === 'international' ? openCreemCheckout(credits) : Promise.resolve('');
       // The offer shown before signing in is not available on this account: the notice explains it, no checkout.
       const offerState = await waitForWelcomeOffer();
       if (offerState && offerState.offer_unavailable) {
@@ -1740,9 +1751,6 @@ Pay once, use credits across image, video, product card, audio, and creative too
         try { window.HansoraWelcomeOffer.held(btn); } catch (_) {}
         return;
       }
-      const credits = Number(btn.getAttribute('data-credits') || '0');
-      if (!Number.isFinite(credits) || credits <= 0) { endCheckoutOpening(btn); return; }
-      const mode = document.documentElement.getAttribute('data-payment-mode') === 'ru' ? 'ru' : 'international';
       const base = (mode === 'ru' ? btn.getAttribute('data-ru-product') : btn.getAttribute('data-product') || '').trim();
       if (!base) { endCheckoutOpening(btn); return; }
       const url = new URL(base, location.href);
@@ -1756,7 +1764,7 @@ Pay once, use credits across image, video, product card, audio, and creative too
       } else {
         // Creem first (the merchant of record for AI generation credits). When Creem is not switched on for this
         // account, or does not sell this pack yet, the Dodo checkout below opens as before.
-        const creemUrl = await openCreemCheckout(credits);
+        const creemUrl = await creemRequest;
         if (creemUrl) { recordSalesCheckout(user, `credits_${credits}`); window.hansoraPricingNavigate(creemUrl); return; }
         await addCommonDodoParams(url, user);
         url.searchParams.set('metadata_credits', String(credits));

@@ -41,6 +41,7 @@ export async function handle(event, { fetchImpl = fetch, env = process.env } = {
     return json(200, {
       available,
       has_purchase: await hasPurchase(),
+      new_cards: newCardsOpen(),
       settings,
       packs: PACKS,
       thresholds: THRESHOLDS,
@@ -95,6 +96,9 @@ export async function handle(event, { fetchImpl = fetch, env = process.env } = {
     return view();
   }
 
+  // New cards are not saved any more: auto top-up runs on Dodo, which stops serving Hansora. People with a saved
+  // card keep it (above) until then. AUTO_TOPUP_NEW_CARDS=on opens new card setups again.
+  if (!newCardsOpen()) return json(503, { error: "auto_topup_unavailable" });
   const saved = await store.saveSettings({ user_id: user.id, enabled: false, status: "pending", pack_credits: pack.credits, threshold_credits: threshold, failures: 0, last_error: null });
   if (!saved) return json(500, { error: "save_failed" });
   const returnPath = /^\/((profile|pricing)(_ru|_arm)?|automation-(pricing|profile))\.html$/.test(String(body.return_path || "")) ? body.return_path : "/profile.html";
@@ -106,6 +110,8 @@ export async function handle(event, { fetchImpl = fetch, env = process.env } = {
   }
   return view({ checkout_url: checkoutUrl });
 }
+
+export const newCardsOpen = (env = process.env) => String(env.AUTO_TOPUP_NEW_CARDS || "").trim().toLowerCase() === "on";
 
 export function publicSettings(row) {
   if (!row) return { enabled: false, status: "none", pack_credits: DEFAULTS.pack_credits, threshold_credits: DEFAULTS.threshold_credits, card_saved: false, failures: 0, last_error: null };
