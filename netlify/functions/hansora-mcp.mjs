@@ -24,12 +24,12 @@ import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, im
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 const MCP_URL = new URL('/mcp', PUBLIC_ORIGIN);
 // Models that add a reference video's length to the price (on every platform that offers them).
-const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
-const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that refuse any request without the quoted price, even without video input.
-const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40', 'kling40-flash', 'magi-2']);
+const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'happywan']);
 // ChatGPT gives up on a tool call after roughly a minute; answer well before that.
 const SUBMIT_BUDGET_MS = 25000;
 const PUBLIC_GENERATION_FAILURE = 'Generation failed. Please try again and make sure your prompt and image do not violate any policy.';
@@ -227,7 +227,7 @@ function temporaryIssueResult(model, price, unavailable, reason = '') {
 
 // reAPI runs a limited number of tasks at once for the whole account (150, shared by images and videos). Each
 // user may have up to 50 running per engine, so no single user or runaway series can take them all.
-const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
+const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', happywan: 'happywan', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
 const MAX_RUNNING_PER_USER = 50;
 function busyResult(model, { running = null, provider = false } = {}) {
   const value = {
@@ -791,15 +791,15 @@ async function veoRestSwitch(input) {
 const FIRST_VIDEO_STEERED = ['first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
 
 // A user who bought credits (more than the 30 free credits) and has no video yet is not given a cheap model
-// on their first paid video: ChatGPT asks one plain question (recommended Kling 4.0, best Seedance 2.5, budget
-// Wan 3.0) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
+// on their first paid video: ChatGPT asks one plain question (best Seedance 2.5, newest HappyWan, Kling 4.0, in
+// the owner's order of the video guide's step 4) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
 // speak a language other than English), it goes through.
 const FREE_CREDITS_INTERNAL = 3;
 const CHEAP_FIRST_MODELS = new Set(['grok-video', ...VEO_MODELS, 'gemini-omni-video', 'gemini-omni-flash-1-1', 'gemini-omni-flash-1-2']);
 const PAID_FIRST_CHOICES = [
-  { model_id: 'kling40', label: 'Recommended: great quality, smooth motion' },
-  { model_id: 'seedance25', label: 'Best, cinema quality' },
-  { model_id: 'wan-3', label: 'Budget: good quality, cheapest' }
+  { model_id: 'seedance25', label: 'Our best, cinema quality' },
+  { model_id: 'happywan', label: 'Newest model, great quality, low price' },
+  { model_id: 'kling40', label: 'High quality, smooth motion' }
 ];
 // The first-video plan shown with the account: only for a user with no video yet, still on the free credits.
 function firstVideoFor(userId, account, lastVideo) {
@@ -832,7 +832,7 @@ async function firstPaidVideoChoice(userId, model, input, balanceInternal) {
     next_step: [
       'Nothing was generated or charged. This user bought credits and this is their first video, so ask before making it: one short question, in plain words and in their language, with these choices and prices:',
       options.map((option) => `${option.label} (${option.model_name}, ${option.credits} credits)`).join('; ') + '.',
-      'Add that they can just say "go" for the recommended one. Do not explain models or resolutions.',
+      'Add that they can just say "go" for the first one. Do not explain models or resolutions.',
       `When they answer, call create_generation with the chosen model at 720p, keeping the same prompt, photos, aspect_ratio and length; "ok", "go" or "you choose" means the first choice. These models take the user's photo as the reference, so no picture step is needed.`,
       `Only if the user named ${model.name} themselves, or people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before instead of asking.`
     ].join(' ')

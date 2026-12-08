@@ -120,11 +120,34 @@ test('Seedream 5.5, FLUX 3 Klein and Kling 4.0 Flash are available at the websit
   assert.deepEqual(refs.image_urls, ['https://cdn.test/b.png']);
 });
 
+test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the website price', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.equal(getRunner('happy wan'), '/.netlify/functions/run-happywan');
+  assert.equal(getRunner('HappyWan'), '/.netlify/functions/run-happywan');
+  // 30% margin: 480p / 720p / 1080p for 5, 10 and 45 seconds.
+  assert.deepEqual(['480p', '720p', '1080p'].map((resolution) => [5, 10, 45].map((duration) => quote('happywan', { duration, resolution }).displayedCredits)),
+    [[31, 61, 274], [61, 122, 547], [122, 243, 1093]]);
+  // Without a resolution: 720p. A reference video adds its seconds (assumed as long as the output until measured).
+  assert.equal(quote('happywan', { duration: 10 }).displayedCredits, 122);
+  assert.equal(quote('happywan', { duration: 10, has_video_input: true, source_video_duration: 4.2 }).displayedCredits, 183);
+  assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
+  const order = ['Our best, cinema quality: Seedance 2.5', 'Newest model, great quality, low price: HappyWan', 'High quality, smooth motion: Kling 4.0', 'Sharp 1080p, low price: MAGI-2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
+  const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
+  const refs = buildGenerationPayload('happywan', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png'], video_urls: ['https://cdn.test/v.mp4'], duration: 10 }, 'u', 'r');
+  assert.equal(refs.resolution, '720p');
+  assert.deepEqual([refs.reference_image_urls, refs.reference_video_urls], [['https://cdn.test/a.png'], ['https://cdn.test/v.mp4']]);
+  const frame = buildGenerationPayload('happywan', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', duration: 5 }, 'u', 'r');
+  assert.deepEqual([frame.first_frame_url, frame.aspect_ratio, frame.reference_image_urls.length], ['https://cdn.test/a.png', 'adaptive', 0]);
+  assert.throws(() => buildGenerationPayload('happywan', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
+});
+
 test('MAGI-2 is in the complex-video options at the website price, 1080p only', async () => {
   const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
   assert.equal(getRunner('magi 2'), '/.netlify/functions/run-magi-2');
   assert.deepEqual([5, 10, 30].map((duration) => quote('magi-2', { duration }).displayedCredits), [58, 115, 343]);
-  assert.match(VIDEO_SELECTION_GUIDE, /Top quality, low price: MAGI-2, 1080p/);
+  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2, 1080p/);
   const refs = buildGenerationPayload('magi-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png'], duration: 10, aspect_ratio: 'adaptive', resolution: '720p' }, 'u', 'r');
   assert.equal(refs.resolution, '1080p');
   assert.equal(refs.aspect_ratio, '16:9');

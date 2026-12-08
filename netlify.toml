@@ -76,6 +76,9 @@
 [functions."run-magi-2"]
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+[functions."run-happywan"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 [functions."reapi-sweep"]
   timeout = 60
 
