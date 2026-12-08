@@ -320,7 +320,7 @@ const $navMenu = document.getElementById('navMenu');
 const $btnLogout = document.getElementById('btnLogout');
 const $navAvatarImg = document.getElementById('navAvatarImg');
 
-function showLoggedInUI(profile, user){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.add('hidden');$btnLoginSignup.style.display='none';}$navUser.classList.remove('hidden');$navUser.classList.add('flex');$navCredits.textContent=(profile?.credits??0)+'⚡';if(user?.user_metadata?.avatar_url){$navAvatarImg.src=user.user_metadata.avatar_url;$navAvatarImg.classList.remove('hidden');}}catch{}}
+function showLoggedInUI(profile, user){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.add('hidden');$btnLoginSignup.style.display='none';}$navUser.classList.remove('hidden');$navUser.classList.add('flex');$navCredits.textContent=(window.HansoraHeader&&window.HansoraHeader.formatCredits?window.HansoraHeader.formatCredits(profile?.credits):(Number(profile?.credits||0)*10)+'⚡');if(user?.user_metadata?.avatar_url){$navAvatarImg.src=user.user_metadata.avatar_url;$navAvatarImg.classList.remove('hidden');}}catch{}}
 function showLoggedOutUI(){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.remove('hidden');$btnLoginSignup.style.display='';}$navUser.classList.add('hidden');$navUser.classList.remove('flex');}catch{}}
 
 $navAvatar?.addEventListener('click',()=>{const m=document.getElementById('navMenu');m.classList.toggle('hidden')});

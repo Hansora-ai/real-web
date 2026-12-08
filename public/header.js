@@ -3851,8 +3851,9 @@
         .from('profiles')
         .update({ payg_credits: repairedPaygCredits })
         .eq('user_id', user.id);
-      if (repair.error) throw repair.error;
-      data.payg_credits = repairedPaygCredits;
+      // Credit columns can only be changed by the server (supabase/37): a blocked repair must never stop the login.
+      if (repair.error) console.warn('Hansora credit bucket repair skipped', repair.error);
+      else data.payg_credits = repairedPaygCredits;
     }
     const profileCreatedAt = await getProfileCreatedAt(user.id);
     return profileCreatedAt ? { ...data, __hansoraProfileCreatedAt: profileCreatedAt } : data;
