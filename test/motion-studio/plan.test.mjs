@@ -148,21 +148,15 @@ test("the check finds words shown before they are spoken; text on the face is le
   assert.match(await checkCode("function render(ctx, t, W, H) { ctx.font = M.font(60); ctx.fillText('Hi', 4, 40); }", at), /too close to the frame edges/);
 });
 
-test("a design with only quality problems is fixed once, and kept if the fix fails", async () => {
+test("a design with only quality problems is used as it is (no second, paid round)", async () => {
   const early = "function render(ctx, t, W, H) { ctx.font = M.font(60); ctx.fillText('later', W * 0.1, H * 0.1); }";
   const words = [{ text: "now", start: 0.5, end: 0.9 }, { text: "later", start: 5, end: 5.4 }];
   const input = { frames: [], words, duration: 8, width: 1080, height: 1920 };
   const seen = [];
-  let providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(structuredClone(messages)); return seen.length === 1 ? message(early) : message(GOOD); } }];
-  let result = await requestDesign(input, { providers, log: quiet });
-  assert.equal(result.code, GOOD);
-  assert.match(seen[1].at(-1).content, /BEFORE they are spoken/);
-  providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => (messages.length === 1 ? message(early) : message("function render() { boom(); }")) }];
-  result = await requestDesign(input, { providers, log: quiet });
+  const providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { seen.push(messages); return message(early); } }];
+  const result = await requestDesign(input, { providers, log: quiet });
   assert.equal(result.code, early);
-  providers = [{ name: "reapi", key: () => "k", call: async (key, messages) => { if (messages.length > 1) throw Error("HTTP 500"); return message(early); } }];
-  result = await requestDesign(input, { providers, log: quiet });
-  assert.equal(result.code, early);
+  assert.equal(seen.length, 1);
 });
 
 test("runtime helpers: word times, icons, face and free areas", async () => {
