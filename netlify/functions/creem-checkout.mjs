@@ -3,7 +3,7 @@
 // Available only while CREEM_CREDITS is "on", or "test" for the user IDs in CREEM_TEST_USER_IDS.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { creemClient, productForCredits } from "../../lib/payments/creem.mjs";
-import { storeConfigured } from "../../lib/payments/creem-store.mjs";
+import { rest, storeConfigured } from "../../lib/payments/creem-store.mjs";
 import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
 import { config as offerConfig, db as offerDb, isActive as offerActive } from "../../lib/business/chatgpt-offer.mjs";
@@ -19,10 +19,13 @@ function returnUrl(value) {
   return `${SITE}/pricing?creem=success`;
 }
 
-export default async function handler(request) {
+export default async function handler(request, context) {
   if (request.method !== "POST") return json(405, { error: "Use POST." });
+  const started = Date.now();
+  const ms = {};
   try {
     const user = await authenticateRequest({ headers: Object.fromEntries(request.headers) }).catch(() => null);
+    ms.auth = Date.now() - started;
     if (!user?.id) return json(401, { error: "Please sign in first." });
     if (!creemCreditsEnabledFor(user.id) || !process.env.CREEM_API_KEY || !storeConfigured()) return json(403, { error: "creem_checkout_unavailable" });
     if (!user.email) return json(400, { error: "Your account needs an email address to pay." });
@@ -38,7 +41,10 @@ export default async function handler(request) {
     }
 
     const creem = creemClient();
+    let t = Date.now();
     const account = await ensureCreemAccount(user.id, { client: creem, email: user.email });
+    ms.account = Date.now() - t;
+    t = Date.now();
     const checkout = await creem.createCheckout({
       productId,
       customerId: account.customer_id,
@@ -46,7 +52,16 @@ export default async function handler(request) {
       metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : "hansora_web" },
       requestId: `hansora_${user.id}_${Date.now()}`,
     });
-    return json(200, { url: checkout.checkout_url });
+    ms.creem = Date.now() - t;
+    ms.total = Date.now() - started;
+    // Timing of each step, saved after the answer is sent (it never delays the checkout).
+    const saveTiming = rest("creem_checkout_timings", { method: "POST", body: [{ user_id: user.id, auth_ms: ms.auth, account_ms: ms.account, creem_ms: ms.creem, total_ms: ms.total }] }).catch(() => {});
+    if (context?.waitUntil) context.waitUntil(saveTiming);
+    console.info("creem_checkout_timing", JSON.stringify(ms));
+    return new Response(JSON.stringify({ url: checkout.checkout_url }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Server-Timing": `auth;dur=${ms.auth}, account;dur=${ms.account}, creem;dur=${ms.creem}, total;dur=${ms.total}` },
+    });
   } catch (error) {
     console.error("creem_checkout_failed", JSON.stringify({ message: error?.message, status: error?.status, code: error?.code }));
     return json(502, { error: "Could not open the checkout. Please try again." });
