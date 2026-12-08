@@ -184,7 +184,7 @@ html.hansora-app body.has-auto-bottom-nav #automation-nav { max-height: calc(100
 html.hansora-app #hs-overlay { top: env(safe-area-inset-top) !important; z-index: 10050 !important; }
 
 /* Automation menu (signed in): every link clearly readable; the current page in blue. */
-html.hansora-app #automation-nav > a:not(.app-door) { color: #e8e8ec !important; opacity: 1 !important; }
+html.hansora-app #automation-nav > a:not(.app-door):not(.auto-cta) { color: #e8e8ec !important; opacity: 1 !important; }
 html.hansora-app #automation-nav > a[aria-current="page"] { color: #4c8dff !important; }
 
 /* ================= Automation in light mode: light bars, readable text ================= */
@@ -203,7 +203,7 @@ html.hansora-app[data-theme="light"] .auto-bottom-nav { box-shadow: 0 18px 40px 
 html.hansora-app[data-theme="light"] .auto-bottom-nav .auto-tab.active::before { background: linear-gradient(160deg, rgba(139,92,246,.16), rgba(56,189,248,.08)); }
 html.hansora-app[data-theme="light"] .auto-tab-burger i { background: currentColor !important; }
 html.hansora-app[data-theme="light"] #automation-nav { background: #ffffff !important; box-shadow: 0 24px 50px -20px rgba(15, 23, 42, .35) !important; }
-html.hansora-app[data-theme="light"] #automation-nav > a:not(.app-door) { color: #0f172a !important; }
+html.hansora-app[data-theme="light"] #automation-nav > a:not(.app-door):not(.auto-cta) { color: #0f172a !important; }
 html.hansora-app[data-theme="light"] #automation-nav > a[aria-current="page"] { color: #2563eb !important; }
 html.hansora-app[data-theme="light"] .app-skip { background: #fff; border-color: rgba(15, 23, 42, .12); color: #475569; }
 html.hansora-app[data-theme="light"] .app-skip b { color: #0f172a; }
@@ -368,3 +368,11 @@ html.hansora-app .auto-lang, html.hansora-app .auto-lang-item, html.hansora-app 
 .ai-consent-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .ai-consent-card .ai-consent-actions { flex: 0 0 auto; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); background: #12131a; border-top: 1px solid rgba(255,255,255,.08); }
 .ai-consent-card p { margin-bottom: 10px !important; }
+
+/* Automation menu: the main button (Dashboard / Get started) clear and full size in dark and light mode. */
+html.hansora-app #automation-nav .auto-cta, html.hansora-app .auto-header nav .auto-cta {
+  display: flex !important; align-items: center; justify-content: center; height: 52px !important; margin: 10px 0 4px !important;
+  border-radius: 16px !important; font-size: 17px !important; font-weight: 700 !important; color: #fff !important; opacity: 1 !important;
+  background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb) !important; box-shadow: 0 10px 28px -12px rgba(99,102,241,.9) !important;
+  -webkit-text-fill-color: #fff !important;
+}
