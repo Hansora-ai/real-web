@@ -11,6 +11,7 @@ process.env.KIE_API_KEY='test-provider';
 process.env.SITE_BASE='https://hansora.test';
 process.env.DEPLOY_PRIME_URL='https://preview.test';
 const nano=require('../../netlify/functions/run-nano-banana-2-1.js').handler;
+const nano3=require('../../netlify/functions/run-nano-banana-3.js').handler;
 const flash=require('../../netlify/functions/run-seedream-5-flash.js').handler;
 function mock({balance=10,providerCode=200,missingTask=false,interfere=false,earlyCallback=false}={}){
  const rows=new Map(),payloads=[];let credit=balance,collided=false;
@@ -86,12 +87,40 @@ test('rejects unsupported controls before debit or provider request',async()=>{
 function scripts(html){return [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);}
 function declaration(source,name){const ast=parse(source,{ecmaVersion:'latest'});const node=ast.body.find(n=>n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name===name));assert.ok(node,name);return source.slice(node.start,node.end);}
 function fn(source,name){const node=parse(source,{ecmaVersion:'latest'}).body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert.ok(node,name);return source.slice(node.start,node.end);}
+test('Nano Banana 3 sends only documented inputs (no output_format) and debits 0.3/0.5/0.7/1.3 (30% margin)',async()=>{
+ for(const [resolution,cost] of [['1K',.3],['2K',.5],['4K',.7],['8K',1.3]]) await withMock({},async m=>{
+  const result=await nano3(event({resolution,urls:resolution==='1K'?[]:['https://uploads.test/ref.png'],size:'21:9'}));
+  assert.equal(result.statusCode,201);assert.equal(JSON.parse(result.body).cost,cost);assert.equal(Math.round(m.balance*10)/10,Math.round((10-cost)*10)/10);
+  const p=m.payloads[0];assert.equal(p.model,'nano-banana-3');assert.deepEqual(Object.keys(p.input).sort(),['aspect_ratio','image_input','prompt','resolution']);
+  assert.equal(p.input.resolution,resolution);assert.equal(p.input.aspect_ratio,'21:9');
+  const row=[...m.rows.values()][0];assert.equal(row.provider,'Nano Banana 3');assert.equal(row.meta.model_id,'nano-banana-3');assert.equal(row.meta.checker,'kie-check');
+ });
+ // KIE cost / 0.7, rounded up to whole displayed credits.
+ for(const [usd,shown] of [[.02,3],[.03,5],[.045,7],[.09,13]])assert.equal(Math.ceil(usd/.7*100-1e-9),shown);
+ for(const body of [{urls:Array(15).fill('https://uploads.test/ref.png')},{resolution:'16K'},{size:'9:21'}])await withMock({},async m=>{assert.equal((await nano3(event(body))).statusCode,400);assert.equal(m.payloads.length,0);assert.equal(m.balance,10);});
+ await withMock({},async m=>{assert.equal((await nano3(event({urls:Array(14).fill('https://uploads.test/ref.png')}))).statusCode,201);});
+});
+
+test('Nano Banana 3 is the first image model with NEW on Search Models, the header and the models pages',()=>{
+ for(const suffix of ['', '_arm','_ru']){
+  const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
+  const sandbox={};vm.createContext(sandbox);
+  vm.runInContext(declaration(source,'MODELS')+declaration(source,'IMAGE_MODEL_ORDER')+declaration(source,'__MULTI_APPEND_IMAGE_MODELS')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.order=IMAGE_MODEL_ORDER;this.append=__MULTI_APPEND_IMAGE_MODELS;',sandbox);
+  const m=sandbox.models.find(x=>x.id==='nano-banana-3');assert.ok(m);assert.equal(m.isNew,true);assert.equal(m.maxFiles,14);assert.equal(m.endpoint,'/.netlify/functions/run-nano-banana-3');
+  assert.deepEqual(Array.from(m.resolutionOptions),['1K','2K','4K','8K']);assert.ok(sandbox.append.has('nano-banana-3'));
+  for(const [resolution,shown] of [['1K',3],['2K',5],['4K',7],['8K',13]]){sandbox.currentResolution=resolution;assert.equal(Math.round(sandbox.getModelUnitCreditValue(m)*10),shown);}
+  assert.match(html,/case 'nano-banana-3':\s*case 'nano-banana-2-1':/);
+ }
+ assert.match(fs.readFileSync(path.join(root,'netlify/functions/safe-run.cjs'),'utf8'),/run-nano-banana-3/);
+ for(const suffix of ['', '_arm','_ru']){const page=fs.readFileSync(path.join(root,`public/models${suffix}.html`),'utf8');assert.match(page,/'nano-banana-3': 'NEW'/);assert.match(page,/id: 'nano-banana-3'/);}
+});
+
 test('all three localized pages have working controls, first model order, matching logos and 10x price display',()=>{
  for(const suffix of ['', '_arm','_ru']){
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const all=scripts(html);all.forEach(s=>parse(s,{ecmaVersion:'latest',sourceType:'script'}));const source=all.find(s=>s.includes('const MODELS ='));
   const sandbox={};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'IMAGE_MODEL_ORDER')+declaration(source,'__MULTI_APPEND_IMAGE_MODELS')+fn(source,'getModelUnitCreditValue')+fn(source,'getModelLogoUrl')+declaration(source,'MODEL_LOGO_BASE_URL')+';this.models=MODELS;this.order=IMAGE_MODEL_ORDER;this.append=__MULTI_APPEND_IMAGE_MODELS;',sandbox);
-  assert.equal(sandbox.order[0],'nano-banana-2-1');
+  assert.equal(sandbox.order[0],'nano-banana-3');assert.equal(sandbox.order[1],'nano-banana-2-1');
   for(const [id,resolutions,logo] of [['nano-banana-2-1',['1K','2K','4K'],'nano-banana-2'],['seedream-5-flash',['1K','2K'],'seedream-5-pro']]){
    const model=sandbox.models.find(m=>m.id===id);assert.ok(model);assert.deepEqual(Array.from(model.resolutionOptions),resolutions);assert.equal(model.maxFiles,10);assert.equal(model.uploadMaxMB,30);assert.equal(model.needsImage,false);assert.equal(sandbox.append.has(id),true);
    assert.equal(sandbox.getModelLogoUrl(model),sandbox.getModelLogoUrl({id:logo}));
@@ -101,7 +130,7 @@ test('all three localized pages have working controls, first model order, matchi
   if(suffix==='_ru')assert.match(html,/Недостаточно кредитов для этой модели/);
  }
  const header=fs.readFileSync(path.join(root,'public/header.js'),'utf8');parse(header,{ecmaVersion:'latest'});
- assert.match(header,/const IMAGE_MENU_MODELS = \[\s*\{ label: 'Nano Banana 2\.1'/);
+ assert.match(header,/const IMAGE_MENU_MODELS = \[\s*\{ label: 'Nano Banana 3', id: 'nano-banana-3'.*badge: 'NEW' \},\s*\{ label: 'Nano Banana 2\.1'/);
  const safe=fs.readFileSync(path.join(root,'netlify/functions/safe-run.cjs'),'utf8');assert.match(safe,/run-nano-banana-2-1/);assert.match(safe,/run-seedream-5-flash/);
 });
 
@@ -158,12 +187,12 @@ test('Seedream 5.5 / FLUX 3 Klein reject unsupported input before any debit',asy
  await withMock({balance:.2},async m=>{assert.equal((await seedream55(event({}))).statusCode,402);assert.equal(m.payloads.length,0);});
 });
 
-test('pages list Seedream 5.5 (top 3, NEW) and FLUX 3 Klein, with prices shown ×10',()=>{
+test('pages list Seedream 5.5 (top 4, NEW) and FLUX 3 Klein, with prices shown ×10',()=>{
  for(const suffix of ['', '_arm','_ru']){
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
   const sandbox={window:{NewImagePricing:imagePricing},uploadedFiles:[]};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'IMAGE_MODEL_ORDER')+declaration(source,'VIDEO_MODEL_ORDER')+declaration(source,'__MULTI_APPEND_IMAGE_MODELS')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.order=IMAGE_MODEL_ORDER;this.video=VIDEO_MODEL_ORDER;this.append=__MULTI_APPEND_IMAGE_MODELS;',sandbox);
-  assert.equal(sandbox.order.indexOf('seedream-5-5'),2);assert.ok(sandbox.order.indexOf('flux-3-klein')>2);assert.equal(sandbox.video.indexOf('kling40-flash'),4);
+  assert.equal(sandbox.order.indexOf('seedream-5-5'),3);assert.ok(sandbox.order.indexOf('flux-3-klein')>3);assert.equal(sandbox.video.indexOf('kling40-flash'),4);
   const sd=sandbox.models.find(m=>m.id==='seedream-5-5'),fx=sandbox.models.find(m=>m.id==='flux-3-klein'),kf=sandbox.models.find(m=>m.id==='kling40-flash');
   assert.equal(sd.isNew,true);assert.ok(!fx.isNew&&!fx.isTop);assert.equal(kf.isNew,true);assert.deepEqual(Array.from(kf.resolutionOptions),['720p']);
   assert.ok(sandbox.append.has('seedream-5-5')&&sandbox.append.has('flux-3-klein'));

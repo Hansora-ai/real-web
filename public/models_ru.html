@@ -243,6 +243,7 @@
 
     const LOGO = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/';
     const IMAGE_MODELS = fromHeaderItems([
+      { label: 'Nano Banana 3', id: 'nano-banana-3', logo: 13, note: 'Новейшие изображения Google, до 8K' },
       { label: 'Nano Banana 2.1', id: 'nano-banana-2-1', logo: 13, note: 'Быстрое редактирование изображений' },
       { label: 'GPT Image 2.6', id: 'gpt-image-2-6', logo: 2, note: 'Новейшая модель изображений OpenAI' },
       { label: 'Seedream 5.5', id: 'seedream-5-5', logo: 5, note: 'Новейшие изображения Seedream' },
@@ -315,7 +316,7 @@
       { label: 'Song Creation', href: '/audio.html?tool=song-creation', logo: 20, note: 'Создавать музыкальные треки' }
     ], 'audio', 9);
 
-    const MX_TAGS = { 'seedance25': 'TOP', 'seedance25-flash': 'NEW', 'seedream-5-5': 'NEW', 'kling40-flash': 'NEW', 'happywan': 'NEW', 'magi-2': 'NEW', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-6': 'NEW', 'gemini-omni-flash-1-2': 'NEW', 'wan-3': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
+    const MX_TAGS = { 'nano-banana-3': 'NEW', 'seedance25': 'TOP', 'seedance25-flash': 'NEW', 'seedream-5-5': 'NEW', 'kling40-flash': 'NEW', 'happywan': 'NEW', 'magi-2': 'NEW', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-6': 'NEW', 'gemini-omni-flash-1-2': 'NEW', 'wan-3': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
 
     function tile(m) {
       const dataModel = m.id ? ` data-hansora-model="${m.id}"` : '';
