@@ -32,7 +32,12 @@ export async function handler(event){
     // Without this subscription Meta never sends this account's DMs and comments to Hansora.
     const subscribed=await subscribeInstagramWebhooks(token.accessToken).then(fields=>{console.log('automation-meta-callback subscribed Instagram webhooks',{account:profile.username,fields});return true;}).catch(error=>{console.error('automation-meta-callback webhook subscription failed',{message:error?.message,providerStatus:error?.providerStatus,providerMessage:error?.providerMessage});return false;});
     const connectionUpdate={status:'connecting',provider:'meta',connected_account_label:profile.username?`@${profile.username}`:profile.id,connected_at:new Date().toISOString(),last_error_code:subscribed?null:'webhook_subscription_failed'};
-    await serviceUpdate('automation_channel_connections',`business_id=eq.${encodeURIComponent(state.business_id)}&channel_type=in.(instagram_dm,instagram_comments)`,connectionUpdate);
+    // Reconnecting (for example after the token expired) keeps channels that were live, live: comments only run on a
+    // "connected" instagram_comments row, and before this a reconnect silently left comment automations switched off.
+    const instagramRows=`business_id=eq.${encodeURIComponent(state.business_id)}&channel_type=in.(instagram_dm,instagram_comments)`;
+    const {status:_status,...keepLive}=connectionUpdate;
+    await serviceUpdate('automation_channel_connections',`${instagramRows}&status=eq.connected`,keepLive);
+    await serviceUpdate('automation_channel_connections',`${instagramRows}&status=neq.connected`,connectionUpdate);
     const query=new URLSearchParams({channel:'instagram',business:state.business_id,authorized:'1',account:connectionUpdate.connected_account_label});
     return redirect(`/automation-connect.html?${query}`);
   }catch(error){console.error('automation-meta-callback error',{message:error?.message,status:error?.status,providerStatus:error?.providerStatus});return errorPage(Number(error?.status)||500,error?.message||'Instagram connection failed.');}
