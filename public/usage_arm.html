@@ -217,6 +217,17 @@
     .preview-action svg{width:19px;height:19px}
     .preview-action.create-video{grid-column:1/-1;background:linear-gradient(135deg,#695cf6,#39bdf8);border-color:rgba(255,255,255,.18)}
     .preview-action:hover{filter:brightness(1.12)}
+    .preview-action.delete{grid-column:1/-1;background:rgba(239,68,68,.10);border-color:rgba(248,113,113,.40);color:#fca5a5}
+    .preview-action.delete:hover{background:rgba(239,68,68,.18);filter:none}
+    .delete-confirm{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+    .delete-confirm-box{width:min(400px,100%);border:1px solid rgba(255,255,255,.14);border-radius:20px;background:#131721;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+    .delete-confirm-box h3{margin:0;font-size:18px;font-weight:900;color:#fff}
+    .delete-confirm-box p{margin:8px 0 0;font-size:14px;line-height:1.5;color:#94a3b8}
+    .delete-confirm-error{color:#fca5a5 !important}
+    .delete-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+    .delete-confirm-actions button{min-height:46px;border-radius:13px;font-size:13px;font-weight:900;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff}
+    .delete-confirm-actions .danger{background:#dc2626;border-color:#ef4444}
+    .delete-confirm-actions button:disabled{opacity:.6;cursor:wait}
     @media(max-width:1050px){.usage-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
     @media(max-width:760px){
       .page-shell{padding:18px 12px 34px}
@@ -591,12 +602,68 @@
       host.appendChild(control);
     }
 
+    const DELETE_TEXT = { button: 'Ջնջել', title: 'Ջնջե՞լ այս գեներացիան', text: 'Այն ընդմիշտ կջնջվի ֆայլի հետ միասին։ Սա հնարավոր չէ հետ բերել։', close: 'Փակել', deleting: 'Ջնջվում է…', failed: 'Չհաջողվեց ջնջել։ Փորձեք կրկին։' };
+    const DELETE_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"></path><path d="M9 7V4h6v3"></path></svg>';
+
+    function addDeleteAction(host, row){
+      if (!row || row.id == null) return;
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.className = 'preview-action delete';
+      control.setAttribute('aria-label', DELETE_TEXT.button);
+      control.innerHTML = `${DELETE_ICON}<span>${escapeHtml(DELETE_TEXT.button)}</span>`;
+      control.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); askToDelete(row); });
+      host.appendChild(control);
+    }
+
+    // "Are you sure?" inside the preview: Close keeps it, Delete removes the generation and its file forever.
+    function askToDelete(row){
+      const card = document.querySelector('#previewOverlay .preview-card');
+      if (!card || card.querySelector('.delete-confirm')) return;
+      const box = document.createElement('div');
+      box.className = 'delete-confirm';
+      box.innerHTML = `<div class="delete-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+        <h3 id="deleteConfirmTitle">${escapeHtml(DELETE_TEXT.title)}</h3>
+        <p class="delete-confirm-text">${escapeHtml(DELETE_TEXT.text)}</p>
+        <div class="delete-confirm-actions"><button type="button" class="keep">${escapeHtml(DELETE_TEXT.close)}</button><button type="button" class="danger">${escapeHtml(DELETE_TEXT.button)}</button></div>
+      </div>`;
+      const keep = box.querySelector('.keep'), confirm = box.querySelector('.danger'), text = box.querySelector('.delete-confirm-text');
+      const dismiss = () => { if (!confirm.disabled) box.remove(); };
+      box.addEventListener('click', (event) => { event.stopPropagation(); if (event.target === box) dismiss(); });
+      keep.addEventListener('click', dismiss);
+      confirm.addEventListener('click', async () => {
+        confirm.disabled = true; keep.disabled = true;
+        confirm.textContent = DELETE_TEXT.deleting;
+        try {
+          const { data } = await supabaseClient.auth.getSession();
+          const token = data && data.session ? data.session.access_token : '';
+          const response = await fetch('/.netlify/functions/delete-generation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ id: row.id })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok) throw new Error(result.error || DELETE_TEXT.failed);
+          closePreview();
+          await loadUsage(currentPage);
+        } catch (error) {
+          text.textContent = (error && error.message) || DELETE_TEXT.failed;
+          text.classList.add('delete-confirm-error');
+          confirm.disabled = false; keep.disabled = false;
+          confirm.textContent = DELETE_TEXT.button;
+        }
+      });
+      card.appendChild(box);
+      keep.focus();
+    }
+
     function populatePreviewActions(host, row, url, kind){
       if (!host) return;
       host.innerHTML = '';
       if (kind === 'image') addPreviewAction(host, 'create-video', 'Ստեղծել տեսանյութ', row, url, kind);
       addPreviewAction(host, 'recreate', 'Կրկին գեներացնել', row, url, kind);
       addPreviewAction(host, 'download', 'Ներբեռնել', row, url, kind);
+      addDeleteAction(host, row);
     }
 
     function renderRows(rows){
@@ -834,7 +901,10 @@
         if (event.target === $('previewOverlay')) closePreview();
       });
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closePreview();
+        if (event.key !== 'Escape') return;
+        const confirmBox = document.querySelector('#previewOverlay .delete-confirm');
+        if (confirmBox) { if (!confirmBox.querySelector('.danger').disabled) confirmBox.remove(); return; }
+        closePreview();
       });
       $('refreshBtn').addEventListener('click', () => loadUsage(currentPage));
       $('prevPage').addEventListener('click', () => loadUsage(currentPage - 1));
