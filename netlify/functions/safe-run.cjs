@@ -422,6 +422,7 @@ const ALLOWED_RUN_ENDPOINTS = new Set([
   '/.netlify/functions/run-nano-banana',
   '/.netlify/functions/run-nano-banana-2',
   '/.netlify/functions/run-nano-banana-2-1',
+  '/.netlify/functions/run-nano-banana-3',
   '/.netlify/functions/run-nano-banana-2-lite',
   '/.netlify/functions/run-nano-banana-pro',
   '/.netlify/functions/run-qwen-2',

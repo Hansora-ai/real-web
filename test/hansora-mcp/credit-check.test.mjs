@@ -375,7 +375,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /offer to split the speech into parts of up to 10 seconds/);
   assert.match(guide, /not from how long or detailed your own prompt is/);
   assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account when it is there \(Grok Video, 720p, 6 seconds, or Wan 3\.0, 480p, 5 seconds; Hansora picks it per user\)\. Without it: Grok Video, 720p, 6 seconds, or 8 seconds if the user asked for 7 or 8 seconds \(Grok only\)\. Use Veo 3\.1 Lite \(8 seconds, 720p\) only if people in the video must speak a language other than English \(Chinese included\)\./);
-  assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
+  assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 3 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
   assert.match(guide, /If you are not sure, treat it as complex/);
   // One short question with plain choices, so users who know no model names can pick. The model of
   // the user's last video comes first, so "ok" keeps the price they already know.
@@ -905,11 +905,28 @@ test('an over-long Seedance prompt comes back to ChatGPT to shorten, before anyt
   }
 });
 
-test('Nano Banana 2.1 is in ChatGPT as the top image model, at the website\'s prices and on its runner', async () => {
+test('Nano Banana 3 is in ChatGPT as the top image model, 1K to 8K at a 30% margin, on its own runner', async () => {
   const list = (await callTool('list_models', { category: 'image' }, { credits: 30 })).result.structuredContent.models;
-  assert.equal(list[0].id, 'nano-banana-2-1');
-  assert.equal(list[0].name, 'Nano Banana 2.1');
+  assert.equal(list[0].id, 'nano-banana-3');
+  assert.equal(list[0].name, 'Nano Banana 3');
   assert.match(list[0].recommendation, /^Default image model/);
+  // KIE $0.02 / $0.03 / $0.045 / $0.09 per image, divided by 0.7 and rounded up.
+  for (const [resolution, credits] of [['1K', 3], ['2K', 5], ['4K', 7], ['8K', 13]]) {
+    const price = (await callTool('quote_generation', { model_id: 'nano-banana-3', resolution }, { credits: 30 })).result.structuredContent;
+    assert.equal(price.credits, credits, resolution);
+  }
+  for (const name of ['nano banana 3', 'Nano-Banana-3', 'nanobanana3']) assert.equal((await callTool('get_model', { model_id: name }, { credits: 30 })).result.structuredContent.id, 'nano-banana-3', name);
+  const pic = 'https://cdn.test/dog.png';
+  const made = await callTool('create_generation', { model_id: 'nano-banana-3', prompt: 'The dog as an astronaut', aspect_ratio: '16:9', resolution: '8K', image_urls: [pic] }, { credits: 30 });
+  assert.equal(made.result.structuredContent.ok, true);
+  assert.equal(made.submitted[0].target_endpoint, '/.netlify/functions/run-nano-banana-3');
+  assert.deepEqual([made.submitted[0].payload.urls, made.submitted[0].payload.size, made.submitted[0].payload.resolution], [[pic], '16:9', '8K']);
+});
+
+test('Nano Banana 2.1 stays available in ChatGPT on request, at the website\'s prices and on its runner', async () => {
+  const list = (await callTool('list_models', { category: 'image' }, { credits: 30 })).result.structuredContent.models;
+  assert.equal(list[1].id, 'nano-banana-2-1');
+  assert.match(list[1].recommendation, /^Use only when the user asks for Nano Banana 2\.1/);
   for (const [resolution, credits] of [['1K', 3], ['2K', 5], ['4K', 7]]) {
     const price = (await callTool('quote_generation', { model_id: 'nano-banana-2-1', resolution }, { credits: 30 })).result.structuredContent;
     assert.equal(price.credits, credits, resolution);
@@ -1099,17 +1116,17 @@ test('a new user\'s first video from a photo explains how to put the person into
   for (const value of [viaSwitch, viaSteer]) {
     assert.match(value.next_step, /If the user wants their photo changed \(a new outfit, place, atmosphere or style, or added people or things\), not just animated as it is, do this instead: call create_generation with model_id wan-3, duration 5, resolution 480p, the user's photo in image_urls \(Wan 3\.0 keeps the person from the photo and builds the new scene, with no picture step\) and a prompt describing the new scene and the motion \(25 credits\)\./);
     assert.match(value.next_step, /If the user asked for a longer video than 5 seconds, tell them in one short line that their free credits cover 5 seconds, so you made a 5-second version/);
-    assert.doesNotMatch(value.next_step, /nano-banana-2-1/);
+    assert.doesNotMatch(value.next_step, /nano-banana-3/);
   }
   // Below the 25 credits Wan 3.0 needs: the picture first stays.
   const low = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 2.3, files })).result.structuredContent;
-  assert.match(low.next_step, /first call create_generation with model_id nano-banana-2-1, resolution 1K/);
+  assert.match(low.next_step, /first call create_generation with model_id nano-banana-3, resolution 1K/);
   // Without a photo there is nothing to place, so no such instruction.
   const noPhoto = (await callTool('create_generation', { model_id: 'seedance25', prompt: 'A knight at sunset', duration: 10, resolution: '720p' }, { credits: 3 })).result.structuredContent;
-  assert.doesNotMatch(noPhoto.next_step, /nano-banana-2-1/);
+  assert.doesNotMatch(noPhoto.next_step, /nano-banana-3/);
   const list = await callTool('list_models', { category: 'video' }, { credits: 30 });
   assert.match(list.result.structuredContent.video_selection_guide, /If the user sent their own photo and wants it changed .*use Wan 3\.0, 5 seconds, 480p, with the photo as the reference and no picture step\./);
-  assert.match(list.result.structuredContent.video_selection_guide, /first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\) from the user's photo, then animate that picture with the video model/);
+  assert.match(list.result.structuredContent.video_selection_guide, /first make the changed picture with Nano Banana 3 \(1K, 3 credits\) from the user's photo, then animate that picture with the video model/);
 });
 
 test('a ChatGPT video over 10 MB for Henshin Lite or Kling 4.0 gets a clear way on instead of a raw error', async () => {
@@ -1582,7 +1599,7 @@ test('an image that fails on the provider side is remade once on a backup at no 
   assert.equal(recipe.details.prompt, 'A realistic cosmos with a spiral galaxy');
   assert.equal(recipe.details.aspect_ratio, '16:9');
 
-  // 2. It fails with a temporary issue: the next check starts it once on Nano Banana 2 Lite (3 credits, not more).
+  // 2. It fails with a temporary issue: the next check starts it once on Nano Banana 3 (3 credits, not more).
   const failedRow = { id: 'i-old', kind: 'image', provider: 'Nano Banana 2.1', created_at: '2026-11-10T19:50:00Z', result_url: null,
     meta: { run_id: old, model: 'nano-banana-2-1', model_id: 'nano-banana-2-1', status: 'failed', error: 'Internal server error, please try again later.', charged_cost: 0.3, refund_amount: 0.3 } };
   const world = ({ retryRow = null, pendingVideo = false } = {}) => (href) => {
@@ -1595,12 +1612,12 @@ test('an image that fails on the provider side is remade once on a backup at no 
   };
   const first = await callTool('get_generation', { run_id: old }, { credits: 3, rest: world() });
   assert.equal(first.submitted.length, 1);
-  assert.equal(first.submitted[0].model_id, 'nano-banana-2-lite');
+  assert.equal(first.submitted[0].model_id, 'nano-banana-3');
   assert.equal(first.submitted[0].payload.run_id, `${old}-retry`);
   const shown = first.result.structuredContent;
   assert.equal(shown.run_id, old);
   assert.equal(shown.status, 'processing');
-  assert.match(shown.message, /^Nano Banana 2\.1 had a temporary issue on the provider's side, so this image was made with Nano Banana 2 Lite instead\./);
+  assert.match(shown.message, /^Nano Banana 2\.1 had a temporary issue on the provider's side, so this image was made with Nano Banana 3 instead\./);
 
   // 3. Later checks follow the new run and start nothing more.
   const retryRow = { id: 'i-new', kind: 'image', provider: 'Nano Banana 2 Lite', created_at: '2026-11-10T19:51:00Z',

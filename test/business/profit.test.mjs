@@ -180,3 +180,11 @@ test("HappyWan is costed per billed second at its resolution, never as Wan 3.0",
   const byCredits = runCost({ kind: "video", provider: "HappyWan", model: "happywan", status: "done", charged_cost: 12.2 });
   assert.ok(Math.abs(byCredits.usd - 0.854) < 1e-9, String(byCredits.usd));
 });
+
+test("Nano Banana 3 is costed per image by resolution (KIE), never as Nano Banana 2", () => {
+  for (const [resolution, usd] of [["1K", 0.02], ["2K", 0.03], ["4K", 0.045], ["8K", 0.09]]) {
+    const c = runCost({ kind: "image", provider: "Nano Banana 3", model: "nano-banana-3", status: "done", resolution, charged_cost: 1.3 });
+    assert.equal(c.model, "Nano Banana 3");
+    assert.equal(c.usd, usd, resolution);
+  }
+});
