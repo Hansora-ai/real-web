@@ -561,6 +561,19 @@
     "uploadMaxMB": 100
   },
   {
+    "id": "happywan",
+    "name": "HappyWan",
+    "category": "video",
+    "maxFiles": 10,
+    "needsImage": false,
+    "aspects": ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+    "resolutions": ["480p", "720p", "1080p"],
+    "durations": Array.from({ length: 44 }, (_, index) => index + 2),
+    "defaultAspect": "16:9",
+    "defaultResolution": "720p",
+    "uploadMaxMB": 100
+  },
+  {
     "id": "seedance25",
     "name": "Seedance 2.5",
     "category": "video",
@@ -813,7 +826,7 @@ const OWNER='45c5cfc7-090e-491f-a304-05f863bbdf85', BUCKET='tutorial-media', PAG
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=v=>{try{const u=new URL(v);return u.protocol==='https:'?u.href:''}catch{return ''}};
 const models=window.TUTORIAL_MODELS, modelFor=b=>models.find(m=>m.id===b.model);
-const promptVideoModelIds=new Set(['henshin','seedance25','seedance20','seedance20-mini','gemini-omni-flash-1-1','gemini-omni-video','wan-3','wan27-video','happyhorse']);
+const promptVideoModelIds=new Set(['henshin','seedance25','seedance20','seedance20-mini','gemini-omni-flash-1-1','gemini-omni-video','wan-3','happywan','wan27-video','happyhorse']);
 let sb,owner=false,record=null,dirty=false,busy=false,offset=0,hasMore=true,toastTimer,authId=null;
 const status=(message,error=false)=>{const el=$('#status');el.textContent=message;el.classList.toggle('error',error)};
 const toast=message=>{$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,2400)};
