@@ -1,5 +1,5 @@
 import { isKeptAvatar, keepAvatar } from '../../lib/automation/avatars.mjs';
-import { decryptSecret } from '../../lib/automation/crypto.mjs';
+import { usableInstagramToken } from '../../lib/automation/instagram-token.mjs';
 import { automationPricesFor, canAfford, chargeCredits } from '../../lib/automation/billing.mjs';
 import { byPriority, entryIndex, matchesCommentText, pickReplyVariation, preparePrivateReply } from '../../lib/automation/comment-flow.mjs';
 import { executeFlowAdvance } from '../../lib/automation/flow-executor.mjs';
@@ -27,8 +27,8 @@ export async function handler(event){
     if(!connection)throw new Error('instagram_comments_not_active');
     const credential=await first(`/rest/v1/automation_provider_credentials?provider_resource_id=eq.${account.id}&credential_type=eq.access_token&select=*&limit=1`);
     if(!credential)throw new Error('instagram_token_not_found');
-    if(credential.expires_at&&Date.parse(credential.expires_at)<=Date.now())throw new Error('instagram_token_expired');
-    const accessToken=decryptSecret(credential);
+    // Renews the token when it is close to its 60 days; an expired one flags the connection for "Reconnect Instagram".
+    const accessToken=await usableInstagramToken({account,credential});
     // Comments on posts and reels start "comment" automations; comments during a Live start "Live comment" ones.
     const wanted=comment.live?'live_comment':'comment';
     // Like ManyChat, the most specific automation wins: chosen posts before "next post" before all posts, and a

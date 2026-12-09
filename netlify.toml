@@ -134,6 +134,10 @@
 [functions."automation-knowledge-refresh"]
   schedule = "40 4 * * *"
 
+# Renews Instagram access tokens before their 60 days run out (once a day, 05:10 UTC)
+[functions."automation-instagram-token-refresh"]
+  schedule = "10 5 * * *"
+
 [[headers]]
   for = "/*"
   [headers.values]

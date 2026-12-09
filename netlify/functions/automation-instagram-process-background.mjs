@@ -23,6 +23,7 @@ import { matchProductPhoto } from '../../lib/automation/product-match.mjs';
 import { burstNote, hasNewerCustomerMessage, mediaContext, unansweredCustomerMessages, waitForPendingMedia } from '../../lib/automation/turns.mjs';
 import { makeProductPhotoSender } from '../../lib/automation/product-photos.mjs';
 import { ownerRepliedOnInstagram } from '../../lib/automation/owner-reply.mjs';
+import { usableInstagramToken } from '../../lib/automation/instagram-token.mjs';
 
 const json=(statusCode,body)=>({statusCode,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:JSON.stringify(body)});
 
@@ -59,7 +60,9 @@ export async function handler(event){
     if(!connection){console.warn('automation-instagram DMs are not active for this business (finish setup on the Instagram channel page)',{businessId:account.business_id});throw new Error('instagram_dm_not_active');}
     const settings=connection.settings||{};
     if(!credential)throw new Error('instagram_token_not_found');
-    if(credential.expires_at&&Date.parse(credential.expires_at)<=Date.now())throw new Error('instagram_token_expired');
+    // Renews the token when it is close to its 60 days (the current one stays valid for this message); an expired
+    // one flags the connection for "Reconnect Instagram" and stops here.
+    await usableInstagramToken({account,credential});
     // "typing…" right away, before the preparation, when automatic replies are on. If the AI then does not answer
     // (team took over the chat), it is switched off again; a sent reply hides it by itself.
     let replySent=false,stopRefresh=()=>{};
