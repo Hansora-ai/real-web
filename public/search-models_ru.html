@@ -9852,7 +9852,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       const durationPills = document.getElementById('durationPills');
       const opts = getDurationOptionsForCurrentModel();
       const durationCurrentLabel = document.getElementById('durationCurrentLabel');
-      if (seedance25UsesSourceVideoSettings()) {
+      if (seedance25UsesSourceVideoSettings() || happyWanEditsVideo()) {
         if (durationBlock) durationBlock.classList.add('hidden');
         if (durationPills) durationPills.innerHTML = '';
         if (durationCurrentLabel) durationCurrentLabel.textContent = 'Источник';
@@ -10352,7 +10352,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       
 
       // Aspect pills
-      if (currentModel.aspectOptions && currentModel.aspectOptions.length) {
+      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !happyWanEditsVideo()) {
         aspectBlock.classList.remove('hidden');
         aspectPills.innerHTML = '';
         currentModel.aspectOptions.forEach((val) => {
@@ -10731,7 +10731,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       }
 
       // AR
-      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !seedance25UsesAdaptiveAspect()) {
+      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !seedance25UsesAdaptiveAspect() && !happyWanEditsVideo()) {
         arBtn.classList.remove('hidden');
         arLabel.textContent = currentAspect || currentModel.aspectOptions[0];
       } else {
@@ -10740,7 +10740,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
       // Duration (ONLY for video models that actually have durations)
       const durationOptions = getDurationOptionsForCurrentModel();
-      if (currentModel.category === 'video' && durationOptions.length && !seedance25UsesSourceVideoSettings()) {
+      if (currentModel.category === 'video' && durationOptions.length && !seedance25UsesSourceVideoSettings() && !happyWanEditsVideo()) {
         durBtn.classList.remove('hidden');
         const val = (currentDuration != null ? String(currentDuration) : String(durationOptions[0]));
         durLabel.textContent = val + 's';
@@ -11346,6 +11346,17 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     function seedance25FlashSelected() {
       return !!(currentModel && currentModel.id === 'seedance25' && currentSeedanceVariant === 'flash');
     }
+    // HappyWan edits an uploaded video: reAPI sets the length and shape from the video, so hide Duration and AR.
+    function happyWanEditsVideo() {
+      return !!(currentModel && currentModel.id === 'happywan' && videoRefVideoFiles.length && !videoFirstFrameFile && !videoLastFrameFile);
+    }
+    function syncHappyWanEditControls() {
+      if (!currentModel || currentModel.id !== 'happywan') return;
+      const aspectBlock = document.getElementById('aspectBlock');
+      if (aspectBlock) aspectBlock.classList.toggle('hidden', happyWanEditsVideo());
+      renderDurationControls();
+      updateMobileQuickOptions();
+    }
     function seedance25UsesSourceVideoSettings() {
       return !!(currentModel && currentModel.id === 'seedance25' && seedanceVideoRefFiles.length === 1);
     }
@@ -11748,6 +11759,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     }
 
     function syncVideoRefsInputLocks() {
+      syncHappyWanEditControls();
       const lastControl = document.getElementById('videoLastFrameControl');
       const lastIsVisible = !!(lastControl && !lastControl.classList.contains('hidden'));
       if (lastIsVisible && !videoFirstFrameFile && videoLastFrameFile) clearVideoLastFrame();
