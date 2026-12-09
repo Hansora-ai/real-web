@@ -639,14 +639,16 @@
           const response = await fetch('/.netlify/functions/delete-generation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ id: row.id })
+            body: JSON.stringify({ id: row.id }),
+            signal: AbortSignal.timeout(30000)
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) throw new Error(result.error || DELETE_TEXT.failed);
           closePreview();
           await loadUsage(currentPage);
         } catch (error) {
-          text.textContent = (error && error.message) || DELETE_TEXT.failed;
+          const timedOut = error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+          text.textContent = (!timedOut && error && error.message) || DELETE_TEXT.failed;
           text.classList.add('delete-confirm-error');
           confirm.disabled = false; keep.disabled = false;
           confirm.textContent = DELETE_TEXT.button;
