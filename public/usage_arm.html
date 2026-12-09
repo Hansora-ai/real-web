@@ -885,6 +885,8 @@
     }
 
     function closePreview(){
+      // The delete question sits on the preview card, outside previewContent: it goes with the preview.
+      document.querySelectorAll('#previewOverlay .delete-confirm').forEach((el) => el.remove());
       $('previewOverlay').classList.remove('show');
       $('previewOverlay').setAttribute('aria-hidden','true');
       $('previewContent').innerHTML = '';
