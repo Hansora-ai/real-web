@@ -496,20 +496,27 @@ test('HappyWan price: per second by resolution with a 30% margin, shown ×10; re
  for(const args of [{duration:1},{duration:46},{duration:2.5},{duration:-1},{resolution:'4k'},{inputSeconds:46}])assert.throws(()=>happyPricing.quote(args));
 });
 
-test('HappyWan sends only documented fields: text, frames or references in one media list',()=>{
+test('HappyWan sends only documented fields: text, frames, references, or a video edit',()=>{
  const text=buildHappyWan({prompt:'A dog on a beach',duration:5,aspect_ratio:'9:16',resolution:'720p'}).payload;
  assert.deepEqual(text,{model:'happywan',prompt:'A dog on a beach',reference_task_type:'auto',resolution:'720P',ratio:'9:16',duration:5,audio:true,watermark:false});
  const frames=buildHappyWan({prompt:'Push in',duration:8,resolution:'1080p',first_frame_url:source+'.png',last_frame_url:source+'2.png'}).payload;
  assert.deepEqual(frames.media,[{type:'first_frame',url:source+'.png'},{type:'last_frame',url:source+'2.png'}]);assert.equal(frames.reference_task_type,'auto');assert.equal(frames.ratio,'adaptive');assert.equal(frames.resolution,'1080P');
  assert.deepEqual(buildHappyWan({prompt:'End here',last_frame_url:source+'.png'}).payload.media,[{type:'last_frame',url:source+'.png'}]);
- const refs=buildHappyWan({duration:6,aspect_ratio:'auto',generate_audio:false,reference_image_urls:[source+'.png'],reference_video_urls:[source],reference_audio_urls:[source+'.mp3']},null,{inputSeconds:5}).payload;
- assert.equal(refs.reference_task_type,'reference');assert.equal('prompt' in refs,false);assert.equal(refs.ratio,'adaptive');assert.equal(refs.audio,false);
- assert.deepEqual(refs.media,[{type:'reference_image',url:source+'.png'},{type:'reference_video',url:source},{type:'reference_audio',url:source+'.mp3'}]);
- assert.equal(buildHappyWan({prompt:'x',duration:10,resolution:'720p'},null,{inputSeconds:4.2}).quote.displayedCredits,183);
+ const refs=buildHappyWan({duration:6,aspect_ratio:'16:9',generate_audio:false,reference_image_urls:[source+'.png'],reference_audio_urls:[source+'.mp3']}).payload;
+ assert.equal(refs.reference_task_type,'reference');assert.equal('prompt' in refs,false);assert.equal(refs.ratio,'16:9');assert.equal(refs.audio,false);assert.equal(refs.duration,6);
+ assert.deepEqual(refs.media,[{type:'reference_image',url:source+'.png'},{type:'reference_audio',url:source+'.mp3'}]);
+ // An uploaded video is always a video edit (owner, 9 Dec): reAPI requires "adaptive" and duration -1, and the
+ // result keeps the video's length, so the price is the video's seconds in plus the same length out.
+ const {payload:editPayload,quote:editQuote,edit}=buildHappyWan({prompt:'Change the jacket in Video 1 to the coat from Image 1',duration:30,aspect_ratio:'9:16',resolution:'720p',reference_image_urls:[source+'.png'],reference_video_urls:[source]},null,{inputSeconds:9.2});
+ assert.equal(edit,true);assert.equal(editPayload.reference_task_type,'edit');assert.equal(editPayload.ratio,'adaptive');assert.equal(editPayload.duration,-1);assert.equal(editPayload.resolution,'720P');
+ assert.deepEqual(editPayload.media,[{type:'reference_image',url:source+'.png'},{type:'reference_video',url:source}]);
+ assert.deepEqual([editQuote.duration,editQuote.billedSeconds,editQuote.displayedCredits],[10,20,243]);
+ assert.throws(()=>buildHappyWan({reference_video_urls:[source]}),/change/);
+ assert.throws(()=>buildHappyWan({prompt:'x',reference_video_urls:[source,source]}),/one video/);
  assert.throws(()=>buildHappyWan({duration:5}),/prompt/);
  assert.throws(()=>buildHappyWan({prompt:'x',first_frame_url:source+'.png',reference_image_urls:[source+'.png']}),/frames/);
  assert.throws(()=>buildHappyWan({prompt:'x'.repeat(25001)}));assert.throws(()=>buildHappyWan({prompt:'x',aspect_ratio:'2:1'}));
- assert.throws(()=>buildHappyWan({prompt:'x',reference_video_urls:Array(11).fill(source)}));assert.throws(()=>buildHappyWan({prompt:'x',duration:46}));
+ assert.throws(()=>buildHappyWan({prompt:'x',first_frame_url:source+'.png',reference_video_urls:[source]}),/frames/);assert.throws(()=>buildHappyWan({prompt:'x',duration:46}));
 });
 
 test('HappyWan requires the shown price, debits it once and completes through the reAPI checker',async()=>{
@@ -524,11 +531,12 @@ test('HappyWan requires the shown price, debits it once and completes through th
  const out=JSON.parse((await checker(polling(row))).body);assert.equal(out.status,'done');assert.match(out.result_url,/generation-history/);
 });
 
-test('HappyWan reference video is measured on the server and its seconds are charged',async()=>{
+test('HappyWan edits an uploaded video: measured on the server, charged as its length in and out',async()=>{
  const first=await launchHappyWan(event({resolution:'480p',duration:5,reference_video_urls:[source],expected_credits:31}));
  assert.equal(first.statusCode,409);const quoted=JSON.parse(first.body);assert.ok(quoted.input_seconds>0);
- assert.equal(quoted.displayed_credits,happyPricing.quote({resolution:'480p',duration:5,inputSeconds:quoted.input_seconds}).displayedCredits);
+ assert.equal(quoted.displayed_credits,happyPricing.quote({resolution:'480p',inputSeconds:quoted.input_seconds,edit:true}).displayedCredits);
  const res=await launchHappyWan(event({resolution:'480p',duration:5,reference_video_urls:[source],expected_credits:quoted.displayed_credits}));
- assert.equal(res.statusCode,201,res.body);assert.equal(posts[0].reference_task_type,'reference');assert.deepEqual(posts[0].media,[{type:'reference_video',url:source}]);
+ assert.equal(res.statusCode,201,res.body);assert.equal(posts[0].reference_task_type,'edit');assert.equal(posts[0].ratio,'adaptive');assert.equal(posts[0].duration,-1);assert.deepEqual(posts[0].media,[{type:'reference_video',url:source}]);
+ const row=(await saved())[0];assert.equal(row.meta.video_edit_mode,true);assert.equal(row.meta.billed_seconds,2*Math.ceil(quoted.input_seconds-1e-6));
  assert.equal(Math.round((1000-await balance())*10),quoted.displayed_credits);
 });

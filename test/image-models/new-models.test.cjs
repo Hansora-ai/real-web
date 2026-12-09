@@ -223,14 +223,16 @@ test('HappyWan is listed as NEW (3rd video model) on Search Models, the header a
  const happy=require('../../public/happywan-pricing.js');
  for(const suffix of ['', '_arm','_ru']){
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
-  const sandbox={window:{HappyWanPricing:happy},currentDuration:10,currentResolution:'720p',videoFirstFrameFile:null,videoLastFrameFile:null,wan3InputSeconds:()=>0};vm.createContext(sandbox);
+  const sandbox={window:{HappyWanPricing:happy},currentDuration:10,currentResolution:'720p',videoFirstFrameFile:null,videoLastFrameFile:null,videoRefVideoFiles:[],wan3InputSeconds:()=>0};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'VIDEO_MODEL_ORDER')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.video=VIDEO_MODEL_ORDER;',sandbox);
   assert.equal(sandbox.video.indexOf('happywan'),2);const m=sandbox.models.find(x=>x.id==='happywan');assert.equal(m.isNew,true);assert.equal(m.specificUpload,'wan30');
   assert.deepEqual(Array.from(m.resolutionOptions),['480p','720p','1080p']);assert.equal(m.durations[0],2);assert.equal(m.durations.at(-1),45);assert.equal(m.defaultDuration,5);assert.equal(m.endpoint,'/.netlify/functions/run-happywan');
   sandbox.currentModel=m;assert.equal(sandbox.getModelUnitCreditValue(m),12.2);
-  // A reference video adds its seconds (rounded up): 10 s output + 4.2 s video at 720p = 183 shown.
-  sandbox.wan3InputSeconds=()=>4.2;assert.equal(sandbox.getModelUnitCreditValue(m),18.3);
+  // An uploaded video is edited: its seconds in plus the same length out, whatever duration is picked (10 s at 720p = 243).
+  sandbox.videoRefVideoFiles=[{}];sandbox.wan3InputSeconds=()=>9.2;assert.equal(sandbox.getModelUnitCreditValue(m),24.3);
+  sandbox.videoRefVideoFiles=[];
   sandbox.currentResolution='1080p';sandbox.currentDuration=45;sandbox.wan3InputSeconds=()=>0;assert.equal(sandbox.getModelUnitCreditValue(m),109.3);
+  assert.match(html,/currentModel\.id === 'happywan' \? 1 :/);assert.match(html,/HappyWan will edit this video/);
   assert.match(html,/happywan-pricing\.js\?v=/);assert.match(html,/'wan-3', 'magi-2', 'happywan'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
  }
  assert.match(fs.readFileSync(path.join(root,'public/header.js'),'utf8'),/id: 'happywan'.*badge: 'NEW'/);

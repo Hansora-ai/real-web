@@ -4287,7 +4287,7 @@
   <script src="/kling4-pricing.js?v=20261125"></script>
   <script src="/new-image-pricing.js?v=20261125b"></script>
   <script src="/magi-pricing.js?v=20261125"></script>
-  <script src="/happywan-pricing.js?v=20261208"></script>
+  <script src="/happywan-pricing.js?v=20261209"></script>
   <script src="/gemini-omni-12-pricing.js?v=20261110"></script>
   <script src="/seedance-pricing.js?v=20261025-prices"></script>
   <script src="/video-upscale-ui.js?v=20261130"></script>
@@ -7640,7 +7640,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       },
       {
         id: 'happywan', name: 'HappyWan', emoji: 'HW', subtitle: 'Text / Frames / Media refs → Video', category: 'video',
-        description: 'HappyWan: videos up to 45 seconds with native speech, sound and music, from a prompt, a first/last frame, or up to 10 images, 5 videos and 5 audio references. 480p, 720p or 1080p.',
+        description: 'HappyWan: videos up to 45 seconds with native speech, sound and music, from a prompt, a first/last frame, or up to 10 images and 5 audio references. Upload a video to edit it: describe what to change, and the result keeps its length and shape. 480p, 720p or 1080p.',
         endpoint: '/.netlify/functions/run-happywan', needsImage: false, maxFiles: 0,
         uploadMaxMB: 100, uploadLimitsMB: { image: 30, video: 100, audio: 15 }, specificUpload: 'wan30',
         aspectOptions: ['adaptive','16:9','9:16','1:1','4:3','3:4','21:9'], defaultAspect: '16:9',
@@ -8395,7 +8395,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         kling30ElementsThumbs: { inputId: 'kling30ElementsInput', kind: 'image', max: 4 }
       };
       if (id === 'videoRefVideosThumbs') {
-        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3 };
+        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3 };
       }
       if (id === 'videoRefAudioThumbs') {
         return { inputId: 'videoRefAudioInput', kind: 'audio', max: currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan'].includes(currentModel.id) ? 5 : 1) };
@@ -9559,10 +9559,12 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         return Number((seconds * rate).toFixed(1));
       }
       if (model.id === 'happywan') {
-        // Per second at the chosen resolution, plus the reference videos' seconds; images and audio are free.
+        // Per second at the chosen resolution; images and audio are free. With an uploaded video it is a video edit:
+        // the result keeps the video's length, so the video's seconds are billed twice (input + output).
         const inputSeconds = videoFirstFrameFile || videoLastFrameFile ? 0 : wan3InputSeconds();
         if (inputSeconds === null) return null;
-        try { return window.HappyWanPricing.quote({ resolution: currentResolution || '720p', duration: Number(currentDuration || 5), inputSeconds }).internalCredits; } catch { return null; }
+        const edit = !videoFirstFrameFile && !videoLastFrameFile && videoRefVideoFiles.length > 0;
+        try { return window.HappyWanPricing.quote({ resolution: currentResolution || '720p', duration: Number(currentDuration || 5), inputSeconds, edit }).internalCredits; } catch { return null; }
       }
       if (model.id === 'magi-2') {
         // $0.08/s at 1080p; references are free, so only the length sets the price.
@@ -11961,7 +11963,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         showStatus('Հեռացրեք կադրերը՝ տեսանյութի հղումներ ավելացնելուց առաջ։', 'error');
         return;
       }
-      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3);
+      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3);
       renderFileListThumbs(videoRefVideoFiles, document.getElementById('videoRefVideosThumbs'), (index) => {
         videoRefVideoFiles.splice(index, 1);
         document.getElementById('videoRefVideosInput').value = '';
@@ -11970,6 +11972,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       });
       syncVideoRefsInputLocks();
       updateCostDisplay(); updateRunButtonLabel();
+      if (currentModel && currentModel.id === 'happywan' && videoRefVideoFiles.length) showStatus('HappyWan will edit this video: describe what to change. The result keeps your video\'s length and shape, and the price follows its length.', 'info');
     });
 	    document.getElementById('videoRefAudioInput').addEventListener('change', (e) => {
 	      if (usesExclusiveVideoFramePair() && (videoFirstFrameFile || videoLastFrameFile)) {
@@ -13555,8 +13558,9 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         const hasInputs = videoFirstFrameFile || videoLastFrameFile || videoRefImageFiles.length || videoRefVideoFiles.length || videoRefAudioFiles.length;
         let happyError = '';
         if (prompt.length > 25000 || (!hasInputs && !prompt)) happyError = 'HappyWan: enter a prompt of up to 25,000 characters.';
+        else if (videoRefVideoFiles.length && !prompt) happyError = 'HappyWan: describe what to change in your video.';
         else if (![...videoDurations, ...audioDurations].every(Number.isFinite)) happyError = 'Could not read a reference duration. Please upload a valid video or audio file.';
-        else if ([...videoDurations, ...audioDurations].some(value => value < 2 || value > 45) || total(videoDurations) > 45.0001 || total(audioDurations) > 45.0001) happyError = 'HappyWan reference videos and audio must each be 2–45 seconds, and at most 45 seconds combined per type.';
+        else if ([...videoDurations, ...audioDurations].some(value => value < 2 || value > 45) || total(videoDurations) > 45.0001 || total(audioDurations) > 45.0001) happyError = 'HappyWan: your video and each audio file must be 2–45 seconds, with at most 45 seconds of audio in total.';
         if (happyError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(happyError, 'error'); return; }
       }
 
