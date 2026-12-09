@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.08-3';
+  var HANSORA_BUILD = '2026.12.09-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
@@ -59,6 +59,9 @@
     // Third-party AI (Apple 5.1.2(i)): nothing goes to an AI service until the person has allowed it.
     var gateUrl = typeof input === 'string' || input instanceof URL ? String(input) : input && input.url;
     var gateMethod = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    // Store rule (Apple 3.1.1 / 2.5.19): no card payments in the app. Auto top-up saves a card on the website's
+    // payment provider, so it never runs here.
+    if (native && /\/\.netlify\/functions\/auto-topup/.test(String(gateUrl || ''))) return Promise.reject(new Error('Auto top-up is available on hansora.co.'));
     if (native && gateMethod !== 'GET' && sendsToAI(gateUrl) && aiConsent() !== 'yes') {
       setTimeout(function () { window.HansoraAIConsent && window.HansoraAIConsent.open(); }, 0);
       return Promise.reject(new Error('Please allow AI data sharing to continue.'));
@@ -163,6 +166,24 @@
   if (/russian-payment|\/affilate/i.test(location.pathname)) {
     location.replace('/');
     return;
+  }
+  // ---------- No website payments in the app (Apple 3.1.1 / 2.5.19, Google Play payments policy) ----------
+  // Every purchase in the app goes through Apple / Google (app/iap.js). The website's own checkout (cards via Dodo
+  // Payments, YooMoney, saved cards for auto top-up) must never be reachable, even when a later website update
+  // brings a page or link back. The website home copy (website-home.html) has website Buy buttons: open the app's
+  // home instead. Links and windows to payment sites are blocked; iap.js turns the Buy buttons into store purchases.
+  if (native && /^\/website-home(\.html)?$/i.test(location.pathname)) { location.replace('/'); return; }
+  var PAY_SITE = /^https?:\/\/([a-z0-9-]+\.)*(dodopayments\.com|yoomoney\.ru|stripe\.com|paypal\.com|checkout\.com|lemonsqueezy\.com|paddle\.com)(\/|$)/i;
+  if (native) {
+    document.addEventListener('click', function (event) {
+      var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+      if (!a || a.dataset.appProduct) return;
+      var href = a.getAttribute('href') || '';
+      if (/^\/?website-home(\.html)?/i.test(href)) { event.preventDefault(); event.stopImmediatePropagation(); location.href = '/'; return; }
+      if (PAY_SITE.test(href)) { event.preventDefault(); event.stopImmediatePropagation(); location.href = /automation/i.test(location.pathname) ? '/automation-pricing.html' : '/pricing.html'; }
+    }, true);
+    var openWin = window.open;
+    window.open = function (u) { if (PAY_SITE.test(String(u || ''))) return null; return openWin.apply(window, arguments); };
   }
   // The website's old login page: the app has its own login screen.
   if (/^\/login(\.html)?$/i.test(location.pathname)) { location.replace('/app/login.html'); return; }
