@@ -10,6 +10,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { attributePurchaseToChat } from "../../lib/sales-agent/attribution.mjs";
 import { notifySale } from "../../lib/business/sale-alert.mjs";
+import { sendOpenAiOrder } from "../../lib/ads/openai-conversions.mjs";
 
 import { AUTOMATION_PLANS } from "../../lib/automation/billing.mjs";
 import { isAutoTopupEvent, handleAutoTopupWebhook } from "../../lib/business/auto-topup.mjs";
@@ -442,6 +443,23 @@ export async function handler(event) {
       return_url
     });
 
+    // OpenAI Ads purchase conversion; OpenAI deduplicates retries on the transaction id.
+    const settlementUsd = String(data.settlement_currency || "").toUpperCase() === "USD" && Number(data.settlement_amount) > 0;
+    const openaiPurchase = await sendOpenAiOrder({
+      transactionId: transaction_id,
+      userId: uid,
+      email: (data.customer || root.customer || {}).email || "",
+      amountMinor: settlementUsd ? Number(data.settlement_amount) : amount_cents,
+      currency: settlementUsd ? "USD" : currency,
+      credits,
+      productId: data.product_cart?.[0]?.product_id || "",
+      oppref: meta.oppref,
+      obref: meta.obref,
+      ipAddress: meta.client_ip_address,
+      userAgent: meta.client_user_agent,
+      sourceUrl: return_url || "/pricing"
+    });
+
     const purchaseAttribution = await attributePurchaseToChat({
       supabaseUrl: SUPABASE_URL,
       serviceKey: SUPABASE_SERVICE_ROLE_KEY,
@@ -456,7 +474,7 @@ export async function handler(event) {
       return { attributed: false };
     });
 
-    return json(200, { ok: true, credited, meta_purchase: metaPurchase, buy_click: buyClickOutcome, chat_attribution: purchaseAttribution });
+    return json(200, { ok: true, credited, meta_purchase: metaPurchase, openai_purchase: openaiPurchase, buy_click: buyClickOutcome, chat_attribution: purchaseAttribution });
   } catch (e) {
     return json(500, { error: String(e?.message || e) });
   }
