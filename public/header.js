@@ -4932,6 +4932,8 @@
 
   function handleAuthenticatedUser(user) {
     if (!user || !user.id) return Promise.resolve(null);
+    // OpenAI Ads: hashed user matching + one-time sign-up event (public/oai-ads.js).
+    try { if (typeof window.hansoraOaiUser === 'function') window.hansoraOaiUser(user); else window.__hansoraOaiPendingUser = user; } catch (_) {}
     const userId = user.id;
     const pendingHandling = authenticatedUserHandlingPromises.get(userId);
     if (pendingHandling) return pendingHandling;

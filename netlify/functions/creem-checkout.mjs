@@ -7,6 +7,7 @@ import { storeConfigured } from "../../lib/payments/creem-store.mjs";
 import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
 import { config as offerConfig, db as offerDb, isActive as offerActive } from "../../lib/business/chatgpt-offer.mjs";
+import { adCookies } from "../../lib/ads/openai-conversions.mjs";
 
 const SITE = "https://hansora.co";
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -17,6 +18,17 @@ function returnUrl(value) {
     if (url.origin === SITE) { url.searchParams.set("creem", "success"); return url.toString(); }
   } catch { /* fall through */ }
   return `${SITE}/pricing?creem=success`;
+}
+
+// OpenAI Ads attribution: the pixel's first-party cookies plus the buyer's IP and browser, so the purchase (sent later
+// from creem-webhook) can be matched to the ad click.
+function adMetadata(request) {
+  const out = adCookies(request.headers.get("cookie"));
+  const ip = request.headers.get("x-nf-client-connection-ip") || request.headers.get("x-forwarded-for") || "";
+  const ua = request.headers.get("user-agent") || "";
+  if (ip) out.client_ip = ip.split(",")[0].trim().slice(0, 64);
+  if (ua) out.client_ua = ua.slice(0, 400);
+  return out;
 }
 
 export default async function handler(request) {
@@ -43,7 +55,7 @@ export default async function handler(request) {
       productId,
       customerId: account.customer_id,
       successUrl: returnUrl(body.return_url),
-      metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : "hansora_web" },
+      metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : "hansora_web", ...adMetadata(request) },
       requestId: `hansora_${user.id}_${Date.now()}`,
     });
     return json(200, { url: checkout.checkout_url });
