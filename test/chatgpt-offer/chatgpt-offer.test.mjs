@@ -59,8 +59,10 @@ test('the starter product is read from a pasted Dodo link or a bare id', () => {
 
 test('other pages never start the timer: the offer waits until the pricing page is opened', async () => {
   const b = chatgptUser();
-  assert.deepEqual(await peek(b, T0), { eligible: true, active: false, pending: true, bonus_percent: 25 });
-  assert.deepEqual(await peek(b, T0 + 20 * HOUR), { eligible: true, active: false, pending: true, bonus_percent: 25 });
+  // The starter rides along, so other pages can show it once as a gift (its Buy starts the timer first).
+  const waiting = { eligible: true, active: false, pending: true, bonus_percent: 25, starter: { credits: 45, price_cents: 499, checkout_url: 'https://checkout.dodopayments.com/buy/pdt_starter' } };
+  assert.deepEqual(await peek(b, T0), waiting);
+  assert.deepEqual(await peek(b, T0 + 20 * HOUR), waiting);
   assert.equal(b.tables.chatgpt_offers.length, 0);
   // The pricing page starts it, a day later, with the full 8 hours; other pages then show the same deadline.
   const started = await view(b, T0 + 24 * HOUR);
