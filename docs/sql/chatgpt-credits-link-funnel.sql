@@ -4,7 +4,7 @@
 --   bought       of those, users who paid afterwards (any time after the stop)
 --   bought_after_link  paid after opening the link
 -- anonymous_opens: link opens by visitors not signed in on the site (cannot be matched to a user).
--- The link is hansora.co/pricing.html?from=chatgpt_credits; public/header.js saves each open once per visit as
+-- The link is hansora.co/?from=chatgpt_credits; public/header.js saves each open once per visit as
 -- element_label 'chatgpt_credits_link_opened' in click_events (signed in) or anonymous_click_events.
 with stops as (
   select user_id, (created_at at time zone 'UTC')::date as day, min(created_at) as first_stop
