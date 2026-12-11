@@ -129,7 +129,7 @@
   // element_id = the detail):
   //   welcome_offer_shown           the banner with the clock appeared on the pricing page (once per visit)
   //   welcome_offer_pill_clicked    the pill on another page was clicked
-  //   welcome_starter_shown         the $4.99 popup appeared (details: waited / leaving / returned / link)
+  //   welcome_starter_shown         the $4.99 popup appeared (details: waited / leaving / returned / link / chatgpt_credits)
   //   welcome_starter_closed        it was closed (details: x / no_thanks / outside)
   //   welcome_starter_reopened      the small "Starter pack" button was clicked
   //   welcome_starter_buy_clicked   its Buy button was clicked
@@ -493,6 +493,16 @@
     // Not inside the header's pricing popup (a popup over a popup); the button is there instead.
     if (!offer || !offer.starter || popupArmed || IN_FRAME) return;
     popupArmed = true;
+    // Just ran out of credits in ChatGPT and opened its link: show the starter pack right away, once per such visit,
+    // even if it opened by itself before. That is the moment they want credits.
+    if (fromCreditsLink()) {
+      setTimeout(function () {
+        if (popup || !offer || !offer.starter) return;
+        if (document.documentElement.getAttribute("data-payment-mode") === "ru") return;
+        openStarter("chatgpt_credits");
+      }, 1200);
+      return;
+    }
     if (autoShown()) return;
     var bought = false;
     document.addEventListener("click", function (event) {
@@ -519,6 +529,16 @@
         hiddenAt = 0;
       });
     }
+  }
+  // The visit came from the link ChatGPT shows when credits run out (header.js saves that once per visit and
+  // removes ?from= from the address). True once: later pricing visits in the same tab wait as usual.
+  function fromCreditsLink() {
+    try {
+      var opened = /[?&]from=chatgpt_credits\b/.test(location.search) || sessionStorage.getItem("hansora:chatgpt_credits_link_opened");
+      if (!opened || sessionStorage.getItem("hansora:cgoffer:credits-link-popup")) return false;
+      sessionStorage.setItem("hansora:cgoffer:credits-link-popup", "1");
+      return true;
+    } catch (_) { return false; }
   }
   function isPhone() {
     try {
