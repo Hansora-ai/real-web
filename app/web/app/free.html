@@ -103,13 +103,12 @@
   .offer .what { padding-right: 56px; }
   .deal { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
-  .steps { position: relative; display: flex; justify-content: space-between; align-items: center; margin: 2px 4px 18px; }
+  .steps { position: relative; display: flex; justify-content: space-between; align-items: center; margin: 2px 22px 18px; }
   .steps::before { content: ''; position: absolute; left: 16px; right: 16px; top: 50%; height: 2px; background: rgba(255,255,255,.2); transform: translateY(-50%); }
   .steps i { position: relative; flex: 0 0 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13.5px; font-weight: 800;
     background: #2a2463; border: 1.5px solid rgba(255,255,255,.3); color: rgba(255,255,255,.85); }
-  .steps i.on { background: #fff; color: #3b2a88; border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.18); }
-  .steps i.prize { flex-basis: 40px; height: 40px; background: linear-gradient(145deg, #2fd3fb, #a855f7); border: 0; color: #fff; box-shadow: 0 8px 20px -6px rgba(168,85,247,.9); }
-  .steps i.prize svg { width: 20px; height: 20px; }
+  .steps i { flex-basis: 38px; height: 38px; font-size: 15px; }
+  .steps i.on { background: linear-gradient(145deg, #2fd3fb, #6366f1 50%, #a855f7); color: #fff; border-color: transparent; box-shadow: 0 0 0 4px rgba(168,85,247,.25), 0 8px 18px -6px rgba(99,102,241,.9); }
   .steps-label { text-align: center; margin: -6px 0 16px; }
 
   .watch { position: relative; overflow: hidden; box-shadow: 0 12px 26px -12px rgba(255,255,255,.55); }
