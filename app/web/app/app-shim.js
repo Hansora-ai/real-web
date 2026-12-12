@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.09-1';
+  var HANSORA_BUILD = '2026.12.12-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
@@ -51,7 +51,7 @@
     var m = String(u || '').match(/\/\.netlify\/functions\/([a-zA-Z0-9_-]+)/); if (!m) return false;
     var f = m[1];
     if (AI_FREE.test(f)) return false;
-    return /^(run-|safe-run$|sign-upload|save-generation-inputs$|sales-chat$|automation-)/.test(f);
+    return /^(run-|safe-run$|sign-upload|save-generation-inputs$|sales-chat$|automation-|motion-studio-(start|plan)$)/.test(f);
   }
   var nativeFetch = window.fetch;
   var isStorageUpload = function (m, u) { return /^(PUT|POST)$/i.test(m || '') && /\/storage\/v1\/object\/(upload\/sign|sign)\//.test(String(u)); };
@@ -61,7 +61,7 @@
     var gateMethod = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
     // Store rule (Apple 3.1.1 / 2.5.19): no card payments in the app. Auto top-up saves a card on the website's
     // payment provider, so it never runs here.
-    if (native && /\/\.netlify\/functions\/auto-topup/.test(String(gateUrl || ''))) return Promise.reject(new Error('Auto top-up is available on hansora.co.'));
+    if (native && /\/\.netlify\/functions\/(auto-topup|creem-)/.test(String(gateUrl || ''))) return Promise.reject(new Error('Auto top-up is available on hansora.co.'));
     if (native && gateMethod !== 'GET' && sendsToAI(gateUrl) && aiConsent() !== 'yes') {
       setTimeout(function () { window.HansoraAIConsent && window.HansoraAIConsent.open(); }, 0);
       return Promise.reject(new Error('Please allow AI data sharing to continue.'));
@@ -173,7 +173,7 @@
   // brings a page or link back. The website home copy (website-home.html) has website Buy buttons: open the app's
   // home instead. Links and windows to payment sites are blocked; iap.js turns the Buy buttons into store purchases.
   if (native && /^\/website-home(\.html)?$/i.test(location.pathname)) { location.replace('/'); return; }
-  var PAY_SITE = /^https?:\/\/([a-z0-9-]+\.)*(dodopayments\.com|yoomoney\.ru|stripe\.com|paypal\.com|checkout\.com|lemonsqueezy\.com|paddle\.com)(\/|$)/i;
+  var PAY_SITE = /^https?:\/\/([a-z0-9-]+\.)*(creem\.io|dodopayments\.com|yoomoney\.ru|stripe\.com|paypal\.com|checkout\.com|lemonsqueezy\.com|paddle\.com)(\/|$)/i;
   if (native) {
     document.addEventListener('click', function (event) {
       var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;

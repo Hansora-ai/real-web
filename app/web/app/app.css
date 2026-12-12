@@ -381,3 +381,4 @@ html.hansora-app #automation-nav .auto-cta, html.hansora-app .auto-header nav .a
 html.hansora-app #autoTopupCard, html.hansora-app [data-auto-topup-slot], html.hansora-app .auto-topup, html.hansora-app [id^="autoTopup"],
 html.hansora-app a[href*="dodopayments.com"]:not([data-app-product]), html.hansora-app a[href*="yoomoney.ru"]:not([data-app-product]),
 html.hansora-app a[href*="website-home.html"] { display: none !important; }
+html.hansora-app a[href*="creem.io"]:not([data-app-product]) { display: none !important; }

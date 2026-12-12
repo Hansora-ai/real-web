@@ -529,3 +529,8 @@ main .x-scroll, .home-features-grid, .top-reel .x-scroll { overflow-y: hidden !i
 html, body { overflow-x: clip !important; overflow-y: visible !important; }
 main { overflow-x: clip !important; overflow-y: visible !important; }
 .he-hero, .he-col, .he-studio-aura, .ready-cta-section, .he-models { overflow: clip !important; }
+
+/* Top features: room above the cards so the hover lift is not cut off, and the animated photo visuals */
+#image-models .home-features-grid { padding-top: 10px !important; margin-top: -10px !important; padding-bottom: 14px !important; margin-bottom: -14px !important; }
+.home-feature-media svg.fx { display: block; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.home-feature-card:hover .home-feature-media svg.fx { transform: scale(1.05); }
