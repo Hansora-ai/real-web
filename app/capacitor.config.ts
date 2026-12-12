@@ -10,7 +10,16 @@ const config: CapacitorConfig = {
   webDir: 'web',
   backgroundColor: '#08090c',
   appendUserAgent: 'HansoraApp',
-  ios: { contentInset: 'never', scheme: 'Hansora' },
+  ios: {
+    contentInset: 'never', scheme: 'Hansora',
+    // Rewarded ads (@capacitor-community/admob) are Android-only for now: the iPhone app stays as it is until the
+    // App Store privacy answers are updated for Google's ad SDK. Every other plugin is listed here.
+    includePlugins: [
+      '@capacitor-community/apple-sign-in', '@capacitor/app', '@capacitor/browser', '@capacitor/file-transfer',
+      '@capacitor/filesystem', '@capacitor/network', '@capacitor/share', '@capacitor/splash-screen',
+      '@capacitor/status-bar', '@revenuecat/purchases-capacitor',
+    ],
+  },
   android: { adjustMarginsForEdgeToEdge: 'auto' },
   plugins: {
     // Server calls go through the phone's native HTTP, so hansora.co needs no changes.

@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.12-1';
+  var HANSORA_BUILD = '2026.12.12-2';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): OFF. While off, the banner and the page's entry point stay hidden for everyone.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
@@ -694,6 +694,18 @@
     var p = document.createElement('p');
     p.className = 'app-version';
     p.textContent = 'Hansora app · version ' + HANSORA_BUILD + (native ? (slideOn ? ' · slide ✓' : ' · slide ✗') : '');
+    // Tester switch: 7 taps on this line show (or hide) Free generations on this phone, for testing with Google's
+    // test ads. The server switch still decides whether anything works.
+    var taps = 0, tapTimer = 0;
+    p.addEventListener('click', function () {
+      taps++; clearTimeout(tapTimer); tapTimer = setTimeout(function () { taps = 0; }, 1500);
+      if (taps < 7) return;
+      taps = 0;
+      var on = false;
+      try { on = localStorage.getItem('hansora.freeGen.preview') === '1'; if (on) localStorage.removeItem('hansora.freeGen.preview'); else localStorage.setItem('hansora.freeGen.preview', '1'); } catch (_) {}
+      alert(on ? 'Free generations test: OFF' : 'Free generations test: ON');
+      location.reload();
+    });
     host.appendChild(p);
   }
   onReady(addVersion);
