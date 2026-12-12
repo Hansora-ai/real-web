@@ -29,8 +29,28 @@ test('the page never grants a reward itself: it only reads status and asks for a
   assert.doesNotMatch(js, /free-gen-ssv|free_gen_grant|rest\/v1/);
 });
 
-test('the free create screen has the same lock and does nothing on the network yet', () => {
+test('the free create screen has the same lock and only uses its own server calls', () => {
   const js = read('app/free-create.js');
   assert.match(js, /if \(!window\.HansoraFreeGen \|\| !window\.HansoraFreeGen\.visible\(\)\) \{ location\.replace\('\/index\.html'\); return; \}/);
-  assert.doesNotMatch(js.replace(/^\s*\/\/.*$/gm, ''), /fetch\(|XMLHttpRequest|AdMob|Plugins|functions\/v1/);
+  const code = js.replace(/^\s*\/\/.*$/gm, '');
+  const calls = [...code.matchAll(/api\.call\('([a-z-]+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(calls)], ['free-gen-check', 'free-gen-create', 'free-gen-status', 'sign-upload']);
+  // The only direct request is the photo upload to the link sign-upload gave.
+  assert.deepEqual([...code.matchAll(/fetch\(([^,]+),/g)].map((m) => m[1]), ['signed.uploadUrl']);
+  assert.doesNotMatch(code, /free_gen_spend|free_gen_refund|rest\/v1|AdMob|Plugins/);
+});
+
+test('free generation asks for the AI consent first, like every other generation (Apple 5.1.2)', () => {
+  const shim = read('app/app-shim.js');
+  const re = new RegExp(shim.match(/return (\/\^\(run-[^\n]+\/)\.test\(f\);/)[1].slice(1, -1));
+  assert.ok(re.test('free-gen-create'));
+  assert.ok(!re.test('free-gen-status'));
+});
+
+test('both free pages load the shared server helper before their own script', () => {
+  for (const page of ['app/free.html', 'app/free-create.html']) {
+    const html = read(page);
+    const sb = html.indexOf('supabase-js'), api = html.indexOf('/app/free-api.js'), own = html.indexOf(page.replace('.html', '.js').replace('app/', '/app/'));
+    assert.ok(sb > 0 && sb < api && api < own, page);
+  }
 });

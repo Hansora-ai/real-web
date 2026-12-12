@@ -15,7 +15,7 @@
   var demo = /[?&]demo=1\b/.test(location.search);
   // Design check only: ?preview=1&demo=1 shows a user who already earned free generations.
   if (demo) state = { adsToday: 4, videoProgress: 0, images: 8, videos: 1 };
-  var server = { loaded: false, enabled: false, signedIn: null, canRequestAds: false };
+  var server = { loaded: false, enabled: false, videoOn: true, signedIn: null, canRequestAds: false };
   var busy = false;
 
   function render() {
@@ -55,34 +55,19 @@
     if (server.loaded && server.signedIn === false) label = 'Log in to start';
     else if (server.loaded && !server.enabled) label = 'Not available right now';
     document.querySelectorAll('.watch').forEach(function (b) {
-      b.disabled = busy || (server.loaded && server.signedIn !== false && (!server.enabled || left)) || (!server.loaded && left);
-      b.lastElementChild.textContent = label;
+      var videoSoon = b.dataset.offer === 'video' && server.loaded && server.signedIn !== false && server.enabled && !server.videoOn;
+      b.disabled = busy || videoSoon || (server.loaded && server.signedIn !== false && (!server.enabled || left)) || (!server.loaded && left);
+      b.lastElementChild.textContent = videoSoon ? 'Coming soon' : label;
     });
+    if (server.loaded && !server.videoOn) $('haveVideo').hidden = true;
   }
 
-  // ---- Server
-  function sb() {
-    if (window.__HANSORA_SB__) return window.__HANSORA_SB__;
-    if (!window.supabase || !window.supabase.createClient) return null;
-    // Same account and session as the rest of the app (see login.js).
-    window.__HANSORA_SB__ = window.supabase.createClient('https://qmaealblegvcwodlmeht.supabase.co', SUPABASE_ANON_KEY);
-    return window.__HANSORA_SB__;
-  }
-  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFtYWVhbGJsZWd2Y3dvZGxtZWh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg2MjkzNzMsImV4cCI6MjA3NDIwNTM3M30.bUV6W0zBtkd_6gtfPGBSpskybUmpLC-1znljoDpYy4c';
-  async function session() {
-    var client = sb(); if (!client) return null;
-    try { return (await client.auth.getSession()).data.session || null; } catch (_) { return null; }
-  }
-  async function call(path, options) {
-    var s = await session();
-    if (!s) { var e = new Error('authentication_required'); e.code = 'authentication_required'; throw e; }
-    var r = await fetch('/.netlify/functions/' + path, Object.assign({}, options, { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token } }));
-    var data = {}; try { data = await r.json(); } catch (_) {}
-    if (!r.ok) { var err = new Error(data.error || ('http_' + r.status)); err.code = data.error || ('http_' + r.status); throw err; }
-    return data;
-  }
+  // ---- Server (sign-in and calls: free-api.js)
+  var call = window.HansoraFreeApi.call;
   function apply(st) {
     server.enabled = !!st.enabled;
+    // Free videos have their own switch on the server (off until checked with real videos).
+    server.videoOn = st.video_enabled === true;
     offer = { adsPerVideo: st.ads_per_video || offer.adsPerVideo, imagesPerAd: st.images_per_ad || offer.imagesPerAd, dailyAds: st.daily_ads != null ? st.daily_ads : offer.dailyAds };
     state = { adsToday: st.ads_today || 0, videoProgress: st.video_progress || 0, images: st.images || 0, videos: st.videos || 0 };
   }

@@ -17,6 +17,14 @@ animations. Audio, music and text-only features are not covered by this rule.
 - `test/netlify/creem-moderation-coverage.test.mjs` fails if a function charges credits without moderation. Don't
   silence it; moderate the feature or, if it is not image/video, list it with the reason.
 
+### Exception: free generations in the phone app
+
+Free generations earned with rewarded ads (`netlify/functions/free-gen-*`, `lib/free-gen/`) are not paid on the
+website, so by the owner's decision they use OpenAI moderation (`lib/free-gen/moderation.mjs`) instead of Creem.
+That check must stay fail closed (no key or no answer means nothing is generated), check the prompt and every
+uploaded photo before anything is spent, and finished images still go through `result-check.cjs`. Free generations
+never charge or refund website credits and never record a Creem spend. Do not name them `run-*`.
+
 ## Creem Customer Credits
 
 Paid image/video generations must also be spent from the user's Creem credit wallet with the moderation ID

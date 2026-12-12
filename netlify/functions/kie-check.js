@@ -42,8 +42,11 @@ exports.handler = async (event) => {
 
     const inputUrls = collectKnownInputUrls(row);
     // GPT Image 2.6 runs on reAPI but is saved and refunded like every other image here.
+    // Free videos (rewarded ads in the phone app) run on AIReiter; saved and checked here like every other video.
     const state = row.meta?.provider_api === "reapi-image"
       ? await require('../../lib/reapi/client.cjs').imageState(ids.taskId)
+      : row.meta?.provider_api === "aireiter"
+      ? await require('../../lib/free-gen/aireiter.cjs').state(ids.taskId)
       : await fetchKieState(ids.taskId, inputUrls, row.meta?.source_feature === "henshin" || row.meta?.provider_api === "market");
 
     if (state.failed) {
