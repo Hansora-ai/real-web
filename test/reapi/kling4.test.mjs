@@ -7,17 +7,22 @@ import {PGlite} from '@electric-sql/pglite';
 const require=createRequire(import.meta.url);
 process.env.SUPABASE_URL='https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY='test-service';
+process.env.SUPABASE_BUCKET='uploads';
 process.env.REAPI_API_KEY='test-reapi';
 process.env.KIE_API_KEY='test-kie';
 const pricing=require('../../public/kling4-pricing.js');
 const {build}=require('../../lib/kling4/request.cjs');
 const launch25=require('../../netlify/functions/run-kling-40.js').handler;
+const launchUpscale=require('../../netlify/functions/run-upscale.js').handler;
+// These tests cover Henshin Lite on Kling 4.0 (videos over 15 s, or with the Wan route off): see test/henshin/henshin-lite-wan.test.cjs for Wan 3.0.
+process.env.HENSHIN_LITE_WAN='off';
 const lite=require('../../netlify/functions/run-henshin.js').handler;
 const checker=require('../../netlify/functions/kling4-check.js').handler;
 const {transition}=require('../../lib/reapi/billing.cjs');
 const db=new PGlite(),uid=randomUUID(),other=randomUUID();
 const source='https://example.supabase.co/storage/v1/object/public/generation-history/source.mp4';
 const fixture=await readFile(new URL('../henshin/fixtures/source.mp4',import.meta.url));
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6JcAAAAASUVORK5CYII=', 'base64');
 const originalFetch=globalThis.fetch;
 let posts=[],stored=[],tasks=new Map(),reject=false,uncertain=false,providerStatus=200,failArchive=false,inputFixture=fixture;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
@@ -31,6 +36,7 @@ before(async()=>{
  create table user_generations(id uuid primary key,user_id uuid,provider text,kind text,prompt text,result_url text,meta jsonb,created_at timestamptz default now());grant select,update on user_generations to authenticated,service_role;`);
  await db.exec(await readFile(new URL('../../supabase/18_reapi_generation_billing.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../../supabase/20_kling4_generation_billing.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../../supabase/33_kie_image_upscale_billing.sql',import.meta.url),'utf8'));
  globalThis.fetch=async(raw,opts={})=>{
   const u=new URL(raw),body=opts.body&&typeof opts.body==='string'?JSON.parse(opts.body):null;
   if(u.hostname==='api.kie.ai'){
@@ -44,6 +50,7 @@ before(async()=>{
    }
    return json({code:200,data:tasks.get(u.searchParams.get('taskId'))},providerStatus);
   }
+  if(u.hostname==='cdn.kie.ai' && u.pathname.endsWith('.png'))return new Response(png,{headers:{'content-type':'image/png'}});
   if(u.hostname==='cdn.kie.ai')return failArchive?new Response(null,{status:503}):new Response(fixture,{headers:{'content-type':'video/mp4'}});
   if(u.pathname.includes('/auth/'))return json({id:opts.headers.Authorization==='Bearer other'?other:uid});
   if(u.pathname.includes('/storage/')){
@@ -94,6 +101,79 @@ test('Kling 25% quotes and the explicit Lite price use the same units as the UI'
  assert.equal(pricing.quote({duration:10,inputSeconds:15}).billedSeconds,25);
  assert.equal(pricing.quote({inputSeconds:10.08,lite:true}).duration,11);
  assert.throws(()=>pricing.quote({resolution:'480p'}));
+});
+
+test('video upscale verifies the clip price before reserving once and submitting the KIE resolution', async () => {
+ const uploadUrl = 'https://example.supabase.co/storage/v1/object/public/uploads/images/user-uploads/2026/11/10/source.mp4';
+ const request = event({kind:'video', fileUrl:uploadUrl, videoResolution:'2K', durationSeconds:1, expected_credits:3});
+ const stale = await launchUpscale(request);
+ assert.equal(stale.statusCode, 409, stale.body);
+ const quote = JSON.parse(stale.body);
+ assert.equal(quote.duration_seconds, 5);
+ assert.equal(quote.displayed_credits, 12);
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
+
+ request.body = JSON.stringify({...JSON.parse(request.body), expected_credits:12});
+ const results = await Promise.all([launchUpscale(request), launchUpscale(request)]);
+ assert.ok(results.every(result => [200, 201].includes(result.statusCode)), JSON.stringify(results));
+ assert.equal(posts.length, 1);
+ assert.equal(posts[0].model, 'video/upscale');
+ assert.equal(posts[0].input.resolution, '2K');
+ assert.notEqual(posts[0].input.video_url, uploadUrl);
+ assert.deepEqual(stored[0].bytes, fixture);
+ const row = (await saved())[0];
+ assert.equal(row.meta.tool_feature, 'video-upscale');
+ assert.equal(await balance(), 998.8);
+
+ tasks.get(row.meta.task_id).state = 'fail';
+ await Promise.all([checker(polling(row)), checker(polling(row))]);
+ assert.equal(await balance(), 1000);
+});
+test('KIE Image Upscale verifies dimensions, reserves once, saves images and refunds failures', async () => {
+ const imagePricing = require('../../public/image-upscale-pricing.js');
+ for (const [factor, credits] of [[1,2], [2,2], [4,4], [8,10]]) {
+  assert.equal(imagePricing.quote({factor, width:1024, height:1024}).displayedCredits, credits);
+ }
+ assert.equal(imagePricing.quote({factor:2, width:1200, height:1200}).displayedCredits, 4);
+ assert.throws(() => imagePricing.quote({factor:8, width:1200, height:1200}), /too large/);
+ assert.throws(() => imagePricing.quote({factor:2, width:9000, height:400}), /too large/);
+ const fileUrl = 'https://example.supabase.co/storage/v1/object/public/uploads/images/user-uploads/2026/11/11/source.png';
+ inputFixture = png;
+ const options = {kind:'image', fileUrl, upscale_factor:4, expected_credits:2};
+ const stale = await launchUpscale(event({...options, expected_credits:1}));
+ assert.equal(stale.statusCode, 409, stale.body);
+ assert.equal(JSON.parse(stale.body).displayed_credits, 2);
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
+
+ const request = event(options);
+ const results = await Promise.all([launchUpscale(request), launchUpscale(request)]);
+ assert.ok(results.every(response => [200, 201].includes(response.statusCode)), JSON.stringify(results));
+ assert.equal(posts.length, 1);
+ assert.equal(posts[0].model, 'kie/image-upscale');
+ assert.equal(posts[0].input.upscale_factor, '4');
+ assert.notEqual(posts[0].input.image_url, fileUrl);
+ assert.deepEqual(stored[0].bytes, png);
+ const row = (await saved())[0];
+ assert.equal(row.kind, 'upscale');
+ assert.equal(row.meta.media_type, 'image');
+ assert.equal(row.meta.output_width, 4);
+ assert.equal(await balance(), 999.8);
+
+ Object.assign(tasks.get(row.meta.task_id), {
+  state:'success', model:'image/upscale', resultJson:JSON.stringify({resultUrls:['https://cdn.kie.ai/result.png']})
+ });
+ const done = JSON.parse((await checker(polling(row))).body);
+ assert.equal(done.status, 'done');
+ assert.match(done.image_url, /generation-history.*\.png$/);
+ assert.equal(await balance(), 999.8);
+
+ await launchUpscale(event(options));
+ const failed = (await saved()).find(job => job.id !== row.id);
+ tasks.get(failed.meta.task_id).state = 'fail';
+ await Promise.all([checker(polling(failed)), checker(polling(failed))]);
+ assert.equal(await balance(), 999.8);
 });
 test('documented Kling task IDs containing model-version dots are accepted',async()=>{
  const id='task_kling-4.0-reference-to-video_abc123';assert.equal(require('../../lib/kling4/client.cjs').taskId({code:200,data:{taskId:id}}),id);
@@ -208,4 +288,161 @@ test('a genuine Lite provider failure still fails and refunds exactly once',asyn
  const row=(await saved())[0];tasks.get(row.meta.task_id).state='fail';
  const out=JSON.parse((await checker(polling(row))).body);assert.equal(out.failed,true);assert.equal(out.result_url,null);assert.equal(await balance(),1000);
  await checker(polling(row));assert.equal(await balance(),1000);assert.equal(posts.length,1);
+});
+
+for(const feature of ['video-relight','background-change'])test(`${feature} uses Lite billing, signed polling, silent input and original-audio completion`,async()=>{
+ const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
+ const check=require(`../../netlify/functions/${feature}-check.js`).handler;
+ const run=randomUUID(),request=event({video_url:source,source_video_duration:5,image_urls:[],expected_credits:110},run);
+ const response=await launch(request);assert.equal(response.statusCode,201,response.body);
+ assert.equal(posts.length,1);assert.equal(posts[0].model,'kling-4.0/reference-to-video');assert.equal(posts[0].input.duration,5);
+ assert.equal(posts[0].input.keep_original_sound,false);assert.match(posts[0].input.video_urls[0],/silent-source/);
+ assert.match(posts[0].input.prompt,feature==='video-relight'?/Relight @video_1 only/:/Change only the background of @video_1/);
+ assert.equal(await balance(),989);let row=(await saved())[0];assert.equal(row.meta.tool_feature,feature);assert.equal(row.meta.refund_amount,11);
+ assert.equal((await check(polling(row,{headers:{authorization:'Bearer other'}}))).statusCode,403);
+ assert.equal((await launch(request)).statusCode,200);assert.equal(posts.length,1);
+ tasks.get(row.meta.task_id).state='success';tasks.get(row.meta.task_id).resultJson=JSON.stringify({resultUrls:['https://cdn.kie.ai/result.mp4']});
+ const out=JSON.parse((await check(polling(row))).body);assert.equal(out.status,'restoring_audio');assert.equal(out.result_url,null);
+ const worker=require('../../netlify/functions/henshin-finish-background.js'),jobs=require('../../lib/henshin/jobs.cjs');
+ const final=await worker.handler({httpMethod:'POST',headers:{'x-henshin-internal':jobs.internalToken()},body:JSON.stringify({id:row.id})});
+ assert.equal(JSON.parse(final.body).ok,true,final.body);
+ const ready=JSON.parse((await check(polling(row))).body);assert.equal(ready.status,'done');assert.match(ready.result_url,/henshin-final.mp4/);assert.equal(await balance(),989);
+});
+test('old segment fields cannot trim a valid upload or reduce its verified price',async()=>{
+ const launch=require('../../netlify/functions/run-video-relight-gemini-omni.js').handler;
+ const request=event({video_url:source,source_video_duration:5,video_start:1,video_end:5,image_urls:[],expected_credits:110});
+ const response=await launch(request);assert.equal(response.statusCode,201,response.body);assert.equal(posts[0].input.duration,5);assert.equal(await balance(),989);
+ const bytes=stored.find(file=>file.url.endsWith('/silent-source.mp4')).bytes;
+ const media=require('../../lib/henshin/server-media.cjs');await media.withCore(async core=>{core.FS.writeFile('clip.mp4',bytes);const report=media.probe(core,'clip.mp4');assert.ok(Math.abs(Number(report.format.duration)-5)<.1);assert.deepEqual(report.streams.map(s=>s.codec_type),['video']);});
+});
+test('features reject unsupported quality, invalid upload lengths and stale prices without submitting or charging',async()=>{
+ const launch=require('../../netlify/functions/run-background-change-gemini-omni.js').handler;
+ for(const patch of [{resolution:'4k'},{source_video_duration:3},{expected_credits:1}]){
+  const response=await launch(event({video_url:source,source_video_duration:5,image_urls:[],expected_credits:110,...patch}));assert.ok([400,409].includes(response.statusCode),response.body);
+ }
+ assert.equal(posts.length,0);assert.equal(await balance(),1000);
+});
+
+test('Relight and Background Change accept a 30-second source at the shared Lite prices',async()=>{
+ const media=require('../../lib/henshin/server-media.cjs');
+ await media.withCore(async core=>{
+  core.FS.writeFile('short.mp4',fixture);core.reset();assert.equal(core.exec('-stream_loop','5','-i','short.mp4','-t','30','-c:v','libx264','-preset','ultrafast','-c:a','aac','long.mp4'),0);
+  inputFixture=Buffer.from(core.FS.readFile('long.mp4'));
+ });
+ for(const [feature,resolution,credits] of [['video-relight','720p',660],['background-change','1080p',1020]]){
+  const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
+  const response=await launch(event({video_url:source,source_video_duration:30,image_urls:[],resolution,expected_credits:credits}));
+  assert.equal(response.statusCode,201,response.body);const submitted=posts.at(-1);
+  assert.equal(submitted.input.duration,30);assert.equal(submitted.input.resolution,resolution);
+ }
+ assert.equal(await balance(),832);
+ const before=posts.length;
+ const rejected=await require('../../netlify/functions/run-video-relight-gemini-omni.js').handler(event({video_url:source,source_video_duration:30.1,image_urls:[],expected_credits:682}));
+ assert.equal(rejected.statusCode,400);assert.equal(posts.length,before);assert.equal(await balance(),832);
+});
+
+test('the server rejects a full video above 30 seconds even when a client claims a short clip',async()=>{
+ const media=require('../../lib/henshin/server-media.cjs');
+ await media.withCore(async core=>{
+  core.FS.writeFile('short.mp4',fixture);core.reset();assert.equal(core.exec('-stream_loop','6','-i','short.mp4','-t','31','-c','copy','long.mp4'),0);
+  inputFixture=Buffer.from(core.FS.readFile('long.mp4'));
+ });
+ for(const feature of ['video-relight','background-change']){
+  const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
+  const response=await launch(event({video_url:source,source_video_duration:5,video_start:0,video_end:5,image_urls:[],expected_credits:110}));
+  assert.equal(response.statusCode,400,response.body);assert.match(JSON.parse(response.body).error,/4–30/);
+ }
+ assert.equal(posts.length,0);assert.equal(await balance(),1000);assert.equal(stored.length,0);
+});
+
+const launchFlash=require('../../netlify/functions/run-kling-40-flash.js').handler;
+const {buildFlash}=require('../../lib/kling4/request.cjs');
+
+test('Kling 4.0 Flash prices: $0.085/s, $0.0565/s with reference video (2× / input+output seconds), 30% margin, 720p 3–20 s',()=>{
+ assert.equal(pricing.quote({duration:5,flash:true}).displayedCredits,61);
+ assert.equal(pricing.quote({duration:10,flash:true}).displayedCredits,122);
+ assert.equal(pricing.quote({duration:10,flash:true}).internalCredits,12.2);
+ const video=pricing.quote({duration:10,inputSeconds:10,flash:true});
+ assert.equal(video.billedSeconds,20);assert.ok(Math.abs(video.providerCostUSD-1.13)<1e-9);assert.equal(video.displayedCredits,162);
+ assert.equal(pricing.quote({duration:10,inputSeconds:15,flash:true}).billedSeconds,25);
+ for(const quote of [{duration:3,flash:true},{duration:20,flash:true},{duration:7,inputSeconds:12,flash:true}]){const q=pricing.quote(quote);assert.ok(q.providerCostUSD/(q.displayedCredits/100)<=0.7+1e-9);}
+ assert.throws(()=>pricing.quote({duration:21,flash:true}));assert.throws(()=>pricing.quote({duration:5,resolution:'1080p',flash:true}));
+ assert.throws(()=>pricing.quote({duration:5,inputSeconds:21,flash:true}));assert.throws(()=>pricing.quote({inputSeconds:10,lite:true,flash:true}));
+ // Kling 4.0 is unchanged.
+ assert.equal(pricing.quote({duration:10,inputSeconds:10}).displayedCredits,227);
+});
+
+test('Kling 4.0 Flash builds the documented keyframe and reference requests',()=>{
+ const key=buildFlash({prompt:'She smiles',duration:5,resolution:'720p',aspect_ratio:'auto',first_frame_url:source+'.png',image_urls:[],video_urls:[]}).payload;
+ assert.equal(key.model,'kling-4.0/flash-keyframe-to-video');
+ assert.deepEqual(key.input,{prompt:'She smiles\nREFERENCES: @first_frame is the exact opening frame.',first_frame_url:source+'.png',duration:5,resolution:'720p'});
+ assert.equal(buildFlash({prompt:'@first_frame waves',duration:5,first_frame_url:source+'.png'}).payload.input.prompt,'@first_frame waves');
+ const ref=buildFlash({prompt:'@image_1 dances in @video_1',duration:8,aspect_ratio:'9:16',image_urls:[source+'.jpg'],video_urls:[source],keep_original_sound:true},{inputSeconds:6}).payload;
+ assert.equal(ref.model,'kling-4.0/flash-reference-to-video');
+ assert.deepEqual(ref.input,{prompt:'@image_1 dances in @video_1',duration:8,resolution:'720p',image_urls:[source+'.jpg'],video_urls:[source],aspect_ratio:'9:16',keep_original_sound:true});
+ const text=buildFlash({prompt:'A fox',duration:3,aspect_ratio:'auto'}).payload;
+ assert.equal(text.model,'kling-4.0/flash-reference-to-video');assert.equal('aspect_ratio' in text.input,false);assert.equal('keep_original_sound' in text.input,false);
+ assert.throws(()=>buildFlash({prompt:'x',first_frame_url:source+'.png',image_urls:[source+'.jpg']}),/first frame/);
+ assert.throws(()=>buildFlash({prompt:'x',audio_urls:[source+'.mp3']}));
+ assert.throws(()=>buildFlash({prompt:'x'.repeat(8001)}),/8,000/);
+ assert.throws(()=>buildFlash({prompt:'x',video_urls:[source]},{inputSeconds:21}),/2–20/);
+ assert.throws(()=>buildFlash({prompt:'@video_1',image_urls:[source+'.jpg']}),/Unknown/);
+ assert.throws(()=>buildFlash({prompt:'x',duration:25}));
+});
+
+test('Kling 4.0 Flash verifies the price, debits the stored credits once and saves its own model',async()=>{
+ const stale=await launchFlash(event({duration:10,expected_credits:190}));
+ assert.equal(stale.statusCode,409);assert.equal(JSON.parse(stale.body).displayed_credits,122);assert.equal(posts.length,0);assert.equal(await balance(),1000);
+ const ok=await launchFlash(event({duration:10,aspect_ratio:'16:9',expected_credits:122}));
+ assert.equal(ok.statusCode,201,ok.body);assert.equal(await balance(),987.8);
+ assert.equal(posts[0].model,'kling-4.0/flash-reference-to-video');assert.equal(posts[0].input.resolution,'720p');assert.equal(posts[0].input.duration,10);
+ const row=(await saved())[0];assert.equal(row.provider,'Kling 4.0 Flash');assert.equal(row.meta.model_id,'kling40-flash');assert.equal(row.meta.checker,'kling4-check');assert.equal(Number(row.meta.refund_amount),12.2);
+});
+
+test('Kling 4.0 Flash measures reference video on the server and keeps its sound',async()=>{
+ const response=await launchFlash(event({duration:10,video_urls:[source],prompt:'Restyle @video_1',expected_credits:162}));
+ assert.equal(response.statusCode,201,response.body);assert.equal(await balance(),983.8);
+ assert.equal(posts[0].input.keep_original_sound,true);assert.deepEqual(posts[0].input.video_urls,[source]);
+ const first=await launchFlash(event({duration:5,first_frame_url:source.replace('.mp4','.png'),expected_credits:61}));
+ assert.equal(first.statusCode,201,first.body);assert.equal(posts[1].model,'kling-4.0/flash-keyframe-to-video');assert.equal(posts[1].input.first_frame_url,source.replace('.mp4','.png'));
+});
+
+test('"Upscale to 1080p" uses the owner\'s saved video, its verified price (20% margin) and refuses 1080p sources', async () => {
+ const pricing = require('../../public/video-upscale-pricing.js');
+ assert.deepEqual([5, 10, 15, 30].map(seconds => pricing.quote({resolution:'1080P', seconds}).displayedCredits), [5, 10, 15, 29]);
+ assert.equal(pricing.quote({resolution:'2K', seconds:5}).displayedCredits, 12, '2K and 4K keep their price');
+ const sourceRun = 'owner-run-12345678';
+ await db.query("insert into user_generations(id,user_id,provider,kind,prompt,result_url,meta) values($1,$2,'Grok','video','fox',$3,$4)",
+  [randomUUID(), uid, source, {run_id:sourceRun, status:'done', resolution:'720p'}]);
+ const base = {kind:'video', source_run_id:sourceRun, videoResolution:'1080P'};
+ const quote = await launchUpscale(event({...base, expected_credits:-1}));
+ assert.equal(quote.statusCode, 409, quote.body);
+ assert.equal(JSON.parse(quote.body).displayed_credits, 5);
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
+ const started = await launchUpscale(event({...base, expected_credits:5}));
+ assert.ok([200, 201].includes(started.statusCode), started.body);
+ assert.equal(posts.length, 1);
+ assert.equal(posts[0].input.resolution, '1080P');
+ const row = (await saved()).find(r => r.meta.tool_feature === 'video-upscale');
+ assert.equal(row.meta.source_run_id, sourceRun);
+ assert.equal(row.kind, 'video');
+ assert.equal(await balance(), 999.5);
+ // Someone else's run, or a run that does not exist, is never fetched.
+ const foreign = await launchUpscale({...event({...base, expected_credits:5}), headers:{authorization:'Bearer other'}, body:JSON.stringify({uid:other, run_id:randomUUID(), ...base, expected_credits:5})});
+ assert.equal(foreign.statusCode, 400);
+ assert.match(JSON.parse(foreign.body).error, /cannot be upscaled/);
+ assert.equal(posts.length, 1);
+});
+
+test('"Upscale to 1080p" refuses a video that is already 1080p, before charging anything', async () => {
+ inputFixture = await readFile(new URL('../henshin/fixtures/hd1080.mp4', import.meta.url));
+ const sourceRun = 'owner-hd-run-1234';
+ await db.query("insert into user_generations(id,user_id,provider,kind,prompt,result_url,meta) values($1,$2,'Veo','video','fox',$3,$4)",
+  [randomUUID(), uid, source, {run_id:sourceRun, status:'done'}]);
+ const reply = await launchUpscale(event({kind:'video', source_run_id:sourceRun, videoResolution:'1080P', expected_credits:-1}));
+ assert.equal(reply.statusCode, 400);
+ assert.equal(JSON.parse(reply.body).code, 'already_1080p');
+ assert.equal(posts.length, 0);
+ assert.equal(await balance(), 1000);
 });

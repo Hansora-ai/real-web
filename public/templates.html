@@ -2,6 +2,13 @@
 <html lang="en" class="h-full">
 <head>
   <meta charset="utf-8"/>
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Templates — HANSORA AI (Masonry Grid, No Gaps)</title><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -320,7 +327,7 @@ const $navMenu = document.getElementById('navMenu');
 const $btnLogout = document.getElementById('btnLogout');
 const $navAvatarImg = document.getElementById('navAvatarImg');
 
-function showLoggedInUI(profile, user){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.add('hidden');$btnLoginSignup.style.display='none';}$navUser.classList.remove('hidden');$navUser.classList.add('flex');$navCredits.textContent=(profile?.credits??0)+'⚡';if(user?.user_metadata?.avatar_url){$navAvatarImg.src=user.user_metadata.avatar_url;$navAvatarImg.classList.remove('hidden');}}catch{}}
+function showLoggedInUI(profile, user){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.add('hidden');$btnLoginSignup.style.display='none';}$navUser.classList.remove('hidden');$navUser.classList.add('flex');$navCredits.textContent=(window.HansoraHeader&&window.HansoraHeader.formatCredits?window.HansoraHeader.formatCredits(profile?.credits):(Number(profile?.credits||0)*10)+'⚡');if(user?.user_metadata?.avatar_url){$navAvatarImg.src=user.user_metadata.avatar_url;$navAvatarImg.classList.remove('hidden');}}catch{}}
 function showLoggedOutUI(){try{$btnLoginNav.classList.add('hidden');$btnGetStarted.classList.add('hidden');if($btnLoginSignup){$btnLoginSignup.classList.remove('hidden');$btnLoginSignup.style.display='';}$navUser.classList.add('hidden');$navUser.classList.remove('flex');}catch{}}
 
 $navAvatar?.addEventListener('click',()=>{const m=document.getElementById('navMenu');m.classList.toggle('hidden')});

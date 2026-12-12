@@ -12,13 +12,14 @@ const { resetHealthCache, unavailableFromRuns } = await import('../../lib/hansor
 const token = `x.${Buffer.from(JSON.stringify({ client_id: 'chatgpt', scope: 'email' })).toString('base64url')}.y`;
 
 // Drives the real /mcp handler; only Supabase and the generation runner are simulated.
-async function callTool(name, args, { credits, generations = [], runner = () => ({ status: 202, body: { ok: true, submitted: true } }), kieCheck = null, rest = null, files = {}, veoChosen = false }) {
+async function callTool(name, args, { credits, generations = [], runner = () => ({ status: 202, body: { ok: true, submitted: true } }), kieCheck = null, rest = null, files = {}, veoChosen = false, userId = 'user-1', upscale = null }) {
   const submitted = [];
+  const bearer = userId === 'user-1' ? token : `x.${Buffer.from(JSON.stringify({ client_id: 'chatgpt', scope: 'email', sub: userId })).toString('base64url')}.y`;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const href = String(url);
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-    if (href.endsWith('/auth/v1/user')) return reply(200, { id: 'user-1', email: 'user@example.com' });
+    if (href.endsWith('/auth/v1/user')) return reply(200, { id: userId, email: 'user@example.com' });
     const custom = rest && href.includes('/rest/v1/') ? await rest(href, options) : undefined;
     if (custom) return custom;
     // A first video already steered to Grok once, so this Veo request is ChatGPT's deliberate exception.
@@ -27,6 +28,12 @@ async function callTool(name, args, { credits, generations = [], runner = () => 
     if (href.includes('/rest/v1/user_subscriptions')) return reply(200, []);
     if (href.includes('/rest/v1/user_generations')) return reply(200, generations);
     if (kieCheck && href.includes('/.netlify/functions/kie-check')) return reply(200, kieCheck(new URL(href)));
+    if (upscale && href.includes('/.netlify/functions/run-upscale')) {
+      const body = JSON.parse(options.body);
+      submitted.push(body);
+      const result = upscale(body);
+      return reply(result.status, result.body);
+    }
     if (href.includes('/.netlify/functions/safe-run')) {
       submitted.push(JSON.parse(options.body));
       const result = runner();
@@ -40,7 +47,7 @@ async function callTool(name, args, { credits, generations = [], runner = () => 
     const response = await hansoraMcp(new Request('https://hansora.test/mcp', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${bearer}`,
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
         'MCP-Protocol-Version': '2025-06-18'
@@ -304,8 +311,8 @@ test('get_generation returns every generation ChatGPT started in the same burst'
   const { result } = await callTool('get_generation', { run_id: 'u-mcp-2' }, { credits: 3, generations: [target, sibling, older] });
   const value = result.structuredContent;
   assert.equal(value.model_name, 'Nano Banana 2');
-  assert.deepEqual(value.batch.map((item) => [item.run_id, item.status]), [['u-mcp-1', 'ready'], ['u-mcp-2', 'processing']]);
-  assert.equal(value.batch[0].result_url, 'https://cdn.test/a.png');
+  assert.equal(value.batch, undefined, 'each card shows only its own result, never the whole burst');
+  assert.equal(value.result_url, null);
   assert.match(value.batch_summary, /^2 generations .* 1 ready, 1 still generating, 0 failed/);
   assert.match(value.batch_summary, /Ready results: #1 https:\/\/cdn\.test\/a\.png\./);
   assert.match(value.batch_summary, /give the user a link to every ready result/);
@@ -367,17 +374,23 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /only Veo 3\.1 Lite \(8 seconds\), Gemini Omni Flash and Gemini Omni \(up to 10 seconds\) can speak it/);
   assert.match(guide, /offer to split the speech into parts of up to 10 seconds/);
   assert.match(guide, /not from how long or detailed your own prompt is/);
-  assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): Grok Video, 720p, 6 seconds, or 8 seconds if the user asked for 7 or 8 seconds\. Use Veo 3\.1 Lite \(8 seconds, 720p\) only if people in the video must speak a language other than English \(Chinese included\)\./);
-  assert.match(guide, /7\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
+  assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account when it is there \(Grok Video, 720p, 6 seconds, or Wan 3\.0, 480p, 5 seconds; Hansora picks it per user\)\. Without it: Grok Video, 720p, 6 seconds, or 8 seconds if the user asked for 7 or 8 seconds \(Grok only\)\. Use Veo 3\.1 Lite \(8 seconds, 720p\) only if people in the video must speak a language other than English \(Chinese included\)\./);
+  assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 3 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
   assert.match(guide, /If you are not sure, treat it as complex/);
   // One short question with plain choices, so users who know no model names can pick. The model of
   // the user's last video comes first, so "ok" keeps the price they already know.
-  assert.match(guide, /4\. Complex: first call get_account to see the balance and last_video \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
+  assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - High quality, lower price: Kling 4\.0, 720p\n   - Good quality, budget: Wan 3\.0, 720p\n/);
-  assert.match(guide, /list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\. Without a last video, list Kling 4\.0 first as "Recommended: great quality, smooth motion", then Seedance 2\.5, then Wan 3\.0\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - High quality, smooth motion: Kling 4\.0, 720p\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
+  // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
+  assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
+  assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);
+  // HappyWan is the only model for 31 to 45 seconds.
+  assert.match(guide, /31 to 45 seconds: only HappyWan makes this in one video\./);
+  assert.match(guide, /   - 31 to 45 seconds: HappyWan, 720p\./);
+  assert.match(guide, /If the last model is Seedance 2\.5, HappyWan, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
   assert.match(guide, /1080p \(sharpest, only when the user asks for 1080p or the best possible quality; never pick it on your own\)/);
-  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds/);
+  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, MAGI-2 30 seconds, HappyWan 45 seconds/);
   assert.match(guide, /Gemini Omni uses only the first 10 seconds of a video/);
   assert.match(guide, /answers vaguely \("ok", "go", "yes"\), start the first option that fits without asking again \(the last video's model when it is listed\)/);
   assert.match(guide, /12\. Quality: never ask about resolution\. If the user did not say a quality, use the one named above \(Seedance 2\.5: 720p\)/);
@@ -387,7 +400,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /13\. Sexual or NSFW requests: Hansora does not create them with any model\. Do not submit them\./);
   assert.match(guide, /11\. Reference videos: .*a short clip of just the part that matters usually gives a better and more affordable result\. Keep it a tip only: do not explain how video length affects the price/);
   assert.match(guide, /person or character to place into new scenes .*Gemini Omni Flash, 1080p, up to 10 seconds; Wan 3\.0, 720p, for longer/);
-  assert.match(guide, /8\. Stay with the model\. .*also when Hansora started their first video on a model their free credits cover\. Keep using it and its resolution for the next simple videos without asking; for complex videos ask step 4 with it listed first\. Never move to a model that costs more on your own.*start only after they agree\./);
+  assert.match(guide, /8\. Stay with the model\. .*also when Hansora started their first video on a model their free credits cover\. Keep using it and its resolution for the next simple videos without asking \(except after Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0: then ask the step 3 question, once per conversation\); for complex videos ask step 4 with it listed first\. Never move to a model that costs more on your own.*start only after they agree\./);
   assert.ok(list.result.structuredContent.models.every((model) => !('video_selection_guide' in model)));
 
   const seedance = await callTool('get_model', { model_id: 'seedance25' }, { credits: 30 });
@@ -509,9 +522,9 @@ test('a Grok prompt over 5000 characters is sent back to be shortened before any
 test('Wan MCP source quote reaches the runner and a measured mismatch is shown without retrying',async()=>{
  const args={model_id:'wan-3',prompt:'A cat playing',duration:10,resolution:'720p',video_urls:['https://s.test/v.mp4'],source_video_duration:5};
  const quoted=await callTool('quote_generation',{model_id:'wan-3',duration:10,resolution:'720p',has_video_input:true,source_video_duration:5},{credits:100});
- assert.equal(quoted.result.structuredContent.credits,150);
+ assert.equal(quoted.result.structuredContent.credits,137);
  const {result,submitted}=await callTool('create_generation',args,{credits:100,runner:()=>({status:409,body:{input_seconds:5.1,displayed_credits:151}})});
- assert.equal(submitted.length,1);assert.equal(submitted[0].payload.expected_credits,150);assert.equal(result.structuredContent.credits_used,0);assert.equal(result.structuredContent.credits_required,151);assert.equal(result.structuredContent.source_video_duration,5.1);assert.match(result.structuredContent.next_step,/only after they accept/);
+ assert.equal(submitted.length,1);assert.equal(submitted[0].payload.expected_credits,137);assert.equal(result.structuredContent.credits_used,0);assert.equal(result.structuredContent.credits_required,151);assert.equal(result.structuredContent.source_video_duration,5.1);assert.match(result.structuredContent.next_step,/only after they accept/);
 });
 
 test('a Seedance reference video longer than ChatGPT guessed is never charged at a price the user did not see', async () => {
@@ -717,7 +730,9 @@ test('the balance names the model of the user\'s last video, so ChatGPT can offe
     [{ provider: 'Wan 3.0', meta: { model: 'wan/3-0-video', engine: 'wan-3' } }, 'wan-3'],
     [{ provider: 'Kling-5s', meta: { model: 'kling/v2-5-turbo-image-to-video-pro' } }, 'kling25'],
     [{ provider: 'Seedance 2.5', meta: { model: 'bytedance/seedance-2-5', engine: 'seedance-2.5' } }, 'seedance25'],
-    [{ provider: 'Gemini Omni 1.1 Flash', meta: { model: 'gemini-omni-flash-1-1', engine: 'gemini-omni-flash-1-1' } }, 'gemini-omni-flash-1-1'],
+    // ChatGPT uses Gemini Omni 1.2 Flash in place of 1.1, so a last video on 1.1 is offered as 1.2.
+    [{ provider: 'Gemini Omni 1.1 Flash', meta: { model: 'gemini-omni-flash-1-1', engine: 'gemini-omni-flash-1-1' } }, 'gemini-omni-flash-1-2'],
+    [{ provider: 'Gemini Omni 1.2 Flash', meta: { model: 'google/gemini-omni-flash-1-2', engine: 'gemini-omni-flash-1-2', model_id: 'gemini-omni-flash-1-2' } }, 'gemini-omni-flash-1-2'],
     [{ provider: 'Kling 3 Turbo', meta: { model: 'kling/v3-turbo-text-to-video', engine: 'kling-v3-turbo' } }, 'kling3-turbo']
   ];
   for (const [row, modelId] of saved) {
@@ -890,11 +905,28 @@ test('an over-long Seedance prompt comes back to ChatGPT to shorten, before anyt
   }
 });
 
-test('Nano Banana 2.1 is in ChatGPT as the top image model, at the website\'s prices and on its runner', async () => {
+test('Nano Banana 3 is in ChatGPT as the top image model, 1K to 8K at a 30% margin, on its own runner', async () => {
   const list = (await callTool('list_models', { category: 'image' }, { credits: 30 })).result.structuredContent.models;
-  assert.equal(list[0].id, 'nano-banana-2-1');
-  assert.equal(list[0].name, 'Nano Banana 2.1');
+  assert.equal(list[0].id, 'nano-banana-3');
+  assert.equal(list[0].name, 'Nano Banana 3');
   assert.match(list[0].recommendation, /^Default image model/);
+  // KIE $0.02 / $0.03 / $0.045 / $0.09 per image, divided by 0.7 and rounded up.
+  for (const [resolution, credits] of [['1K', 3], ['2K', 5], ['4K', 7], ['8K', 13]]) {
+    const price = (await callTool('quote_generation', { model_id: 'nano-banana-3', resolution }, { credits: 30 })).result.structuredContent;
+    assert.equal(price.credits, credits, resolution);
+  }
+  for (const name of ['nano banana 3', 'Nano-Banana-3', 'nanobanana3']) assert.equal((await callTool('get_model', { model_id: name }, { credits: 30 })).result.structuredContent.id, 'nano-banana-3', name);
+  const pic = 'https://cdn.test/dog.png';
+  const made = await callTool('create_generation', { model_id: 'nano-banana-3', prompt: 'The dog as an astronaut', aspect_ratio: '16:9', resolution: '8K', image_urls: [pic] }, { credits: 30 });
+  assert.equal(made.result.structuredContent.ok, true);
+  assert.equal(made.submitted[0].target_endpoint, '/.netlify/functions/run-nano-banana-3');
+  assert.deepEqual([made.submitted[0].payload.urls, made.submitted[0].payload.size, made.submitted[0].payload.resolution], [[pic], '16:9', '8K']);
+});
+
+test('Nano Banana 2.1 stays available in ChatGPT on request, at the website\'s prices and on its runner', async () => {
+  const list = (await callTool('list_models', { category: 'image' }, { credits: 30 })).result.structuredContent.models;
+  assert.equal(list[1].id, 'nano-banana-2-1');
+  assert.match(list[1].recommendation, /^Use only when the user asks for Nano Banana 2\.1/);
   for (const [resolution, credits] of [['1K', 3], ['2K', 5], ['4K', 7]]) {
     const price = (await callTool('quote_generation', { model_id: 'nano-banana-2-1', resolution }, { credits: 30 })).result.structuredContent;
     assert.equal(price.credits, credits, resolution);
@@ -1080,14 +1112,21 @@ test('a new user\'s first video from a photo explains how to put the person into
   const scene = 'Me in a tuxedo receiving the Ballon d\'Or trophy on stage';
   const viaSwitch = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 3, files })).result.structuredContent;
   const viaSteer = (await callTool('create_generation', { model_id: 'veo31-lite', prompt: scene, duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 3, files })).result.structuredContent;
+  // With the 30 free credits: Wan 3.0, 5 seconds at 480p (25 credits), straight from the photo, with no picture step.
   for (const value of [viaSwitch, viaSteer]) {
-    assert.match(value.next_step, /If the user wants their photo changed \(a new outfit, place, atmosphere or style, or added people or things\), not just animated as it is, do this instead: first call create_generation with model_id nano-banana-2-1, resolution 1K, the user's photo and a prompt describing the changed picture \(3 credits\)\. When the picture is ready, Hansora starts the video from it by itself with the video model and settings above, and the same card shows it: do not start the video yourself\..*Without a photo from the user, never make a picture first\./);
+    assert.match(value.next_step, /If the user wants their photo changed \(a new outfit, place, atmosphere or style, or added people or things\), not just animated as it is, do this instead: call create_generation with model_id wan-3, duration 5, resolution 480p, the user's photo in image_urls \(Wan 3\.0 keeps the person from the photo and builds the new scene, with no picture step\) and a prompt describing the new scene and the motion \(25 credits\)\./);
+    assert.match(value.next_step, /If the user asked for a longer video than 5 seconds, tell them in one short line that their free credits cover 5 seconds, so you made a 5-second version/);
+    assert.doesNotMatch(value.next_step, /nano-banana-3/);
   }
+  // Below the 25 credits Wan 3.0 needs: the picture first stays.
+  const low = (await callTool('create_generation', { model_id: 'seedance25', prompt: scene, duration: 10, resolution: '720p', image_urls: [photo] }, { credits: 2.3, files })).result.structuredContent;
+  assert.match(low.next_step, /first call create_generation with model_id nano-banana-3, resolution 1K/);
   // Without a photo there is nothing to place, so no such instruction.
   const noPhoto = (await callTool('create_generation', { model_id: 'seedance25', prompt: 'A knight at sunset', duration: 10, resolution: '720p' }, { credits: 3 })).result.structuredContent;
-  assert.doesNotMatch(noPhoto.next_step, /nano-banana-2-1/);
+  assert.doesNotMatch(noPhoto.next_step, /nano-banana-3/);
   const list = await callTool('list_models', { category: 'video' }, { credits: 30 });
-  assert.match(list.result.structuredContent.video_selection_guide, /first make the changed picture with Nano Banana 2\.1 \(1K, 3 credits\) from the user's photo, then animate that picture with the video model/);
+  assert.match(list.result.structuredContent.video_selection_guide, /If the user sent their own photo and wants it changed .*use Wan 3\.0, 5 seconds, 480p, with the photo as the reference and no picture step\./);
+  assert.match(list.result.structuredContent.video_selection_guide, /first make the changed picture with Nano Banana 3 \(1K, 3 credits\) from the user's photo, then animate that picture with the video model/);
 });
 
 test('a ChatGPT video over 10 MB for Henshin Lite or Kling 4.0 gets a clear way on instead of a raw error', async () => {
@@ -1257,9 +1296,9 @@ test('a user who bought credits and has no video yet is asked once, in plain wor
     assert.equal(asked.submitted.length, 0, model_id);
     const value = asked.result.structuredContent;
     assert.equal(value.error, 'first_paid_video_choice', model_id);
-    assert.deepEqual(value.options.map((option) => option.model_id), ['kling40', 'seedance25', 'wan-3']);
+    assert.deepEqual(value.options.map((option) => option.model_id), ['seedance25', 'happywan', 'kling40']);
     assert.match(value.next_step, /^Nothing was generated or charged\. This user bought credits and this is their first video/);
-    assert.match(value.next_step, /Recommended: great quality, smooth motion \(Kling 4\.0, \d+ credits\); Best, cinema quality \(Seedance 2\.5, \d+ credits\); Budget: good quality, cheapest \(Wan 3\.0, \d+ credits\)\./);
+    assert.match(value.next_step, /Our best, cinema quality \(Seedance 2\.5, \d+ credits\); Newest model, great quality, low price \(HappyWan, \d+ credits\); High quality, smooth motion \(Kling 4\.0, \d+ credits\)\./);
   }
   // Asked once: sent again (the user chose it), it starts.
   const again = await callTool('create_generation', { model_id: 'grok-video', prompt: 'The van drives along the square', duration: 6, resolution: '720p' }, {
@@ -1280,14 +1319,15 @@ test('picture first: Hansora starts the planned video from the picture itself, u
   const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const photo = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/images/user-uploads/me.jpg';
 
-  // 1. A new user's first video from their photo, steered to picture first: the planned video is kept.
+  // 1. A new user's first video from their photo, steered to picture first (below the 25 credits Wan 3.0 needs):
+  // the planned video is kept.
   const saved = [];
   const keep = (href, options) => {
     if (href.includes('/rest/v1/chatgpt_events') && options?.method === 'POST') { saved.push(JSON.parse(options.body)); return reply({}); }
     if (href.includes('/rest/v1/user_generations')) return reply([]);
     return undefined;
   };
-  const steered = await callTool('create_generation', { model_id: 'seedance25', prompt: 'She walks on a beach at sunset in a red dress', duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 3, rest: keep });
+  const steered = await callTool('create_generation', { model_id: 'seedance25', prompt: 'She walks on a beach at sunset in a red dress', duration: 8, resolution: '720p', image_urls: [photo] }, { credits: 2.3, rest: keep });
   assert.equal(steered.submitted.length, 0);
   assert.match(steered.result.structuredContent.next_step, /Hansora starts the video from it by itself/);
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -1360,4 +1400,391 @@ test('a video prompt about the user\'s photo with no photo attached is sent back
   assert.equal(again.submitted.length, 1);
   const text = await callTool('create_generation', { model_id: 'grok-video', prompt: 'Two foxes play in a meadow at dawn.', duration: 6, resolution: '720p' }, { credits: 100, rest: returningUser });
   assert.equal(text.submitted.length, 1);
+});
+
+test('a new user\'s photo in a new scene starts at once on Wan 3.0, 5 s at 480p, with the photo as the reference', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const photo = 'https://cdn.test/me.png';
+  const { result, submitted } = await callTool('create_generation', { model_id: 'wan-3', prompt: 'Me in a red dress walking on a beach at sunset', duration: 5, resolution: '480p', image_urls: [photo] }, {
+    credits: 3, files: { [photo]: Buffer.alloc(8) }, rest: (href) => (href.includes('/rest/v1/user_generations') ? reply([]) : undefined)
+  });
+  assert.equal(result.structuredContent.ok, true);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].model_id, 'wan-3');
+  assert.deepEqual(submitted[0].payload.reference_image_urls.length, 1);
+  assert.equal(submitted[0].payload.first_frame_url, undefined);
+  assert.equal(submitted[0].payload.expected_credits, 25);
+});
+
+test('a photo ChatGPT leaves out after Hansora switched the model is put back before the provider gets the request', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const photo = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/images/user-uploads/me.jpg';
+  const prompt = 'Jonnathan wins the election on a big stage';
+
+  // 1. Kling 4.0 with the photo does not fit the free credits: sent back, and the photo is kept.
+  const saved = [];
+  const first = await callTool('create_generation', { model_id: 'kling40', prompt, duration: 10, resolution: '720p', image_urls: [photo] }, {
+    credits: 3, files: { [photo]: Buffer.alloc(8) },
+    rest: (href, options) => {
+      if (href.includes('/rest/v1/chatgpt_events') && options?.method === 'POST') { saved.push(JSON.parse(options.body)); return reply({}); }
+      if (href.includes('/rest/v1/user_generations')) return reply([]);
+      return undefined;
+    }
+  });
+  assert.equal(first.submitted.length, 0);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const kept = saved.find((row) => row.tool === 'pending_photos');
+  assert.ok(kept, 'photos kept');
+  assert.deepEqual(kept.details.image_urls, [photo]);
+
+  // 2. ChatGPT sends the switched request without the photo: the photo goes to the provider anyway.
+  const world = ({ started = [] } = {}) => (href) => {
+    if (href.includes('tool=eq.pending_photos')) return reply([{ details: kept.details, created_at: new Date(Date.now() - 30000).toISOString() }]);
+    if (href.includes('tool=eq.create_generation') && href.includes('outcome=eq.ok')) return reply(started);
+    if (href.includes('/rest/v1/user_generations')) return reply([]);
+    return undefined;
+  };
+  const second = await callTool('create_generation', { model_id: 'grok-video', prompt, duration: 6, resolution: '720p' }, { credits: 3, files: { [photo]: Buffer.alloc(8) }, rest: world() });
+  assert.equal(second.submitted.length, 1);
+  assert.ok(JSON.stringify(second.submitted[0].payload).includes(photo), 'the photo reached the provider');
+  assert.equal(second.result.structuredContent.photo_restored, true);
+
+  // 3. Once a generation has started since, an unrelated text request gets no photo.
+  const later = await callTool('create_generation', { model_id: 'grok-video', prompt: 'Two foxes in a meadow', duration: 6, resolution: '720p' }, { credits: 3, rest: world({ started: [{ id: 'g1' }] }) });
+  assert.equal(later.submitted.length, 1);
+  assert.ok(!JSON.stringify(later.submitted[0].payload).includes(photo));
+});
+
+test('a credit refusal shows the real price of the model that will be used, and always the hansora.co account line', async () => {
+  // The owner's case on 8 Nov: a 6-second video on Seedance 2.5 (the model of their last video) with 10 credits.
+  // The price shown is the one they will pay after adding credits, never a cheaper model's.
+  const { result, submitted } = await callTool('create_generation', {
+    model_id: 'seedance25', prompt: 'A nature video: mountains, meadows and a stream at sunrise', duration: 6, resolution: '720p'
+  }, { credits: 1, rest: returningUser });
+  assert.equal(submitted.length, 0);
+  const value = result.structuredContent;
+  assert.equal(value.credits_available, 10);
+  assert.equal(value.credits_required, 228);
+  assert.equal(value.lowest_price_video, undefined);
+  assert.match(value.next_step, /this request needs 228 Hansora credits and their balance is 10 credits/);
+  assert.equal(value.account_url, 'https://hansora.co/?from=chatgpt_credits');
+  assert.ok(value.next_step.includes('"Your Hansora balance and account are at [hansora.co](https://hansora.co/?from=chatgpt_credits)."'));
+  assert.doesNotMatch(JSON.stringify(result), /buy|purchase|top.?up|upgrade|subscribe/i);
+
+  // A request that some option covers still ends with the account line.
+  const covered = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat', duration: 30, resolution: '1080p' }, { credits: 3, rest: returningUser });
+  assert.ok(covered.result.structuredContent.options_within_balance.length > 0);
+  assert.match(covered.result.structuredContent.next_step, /Your Hansora balance and account are at \[hansora\.co\]/);
+});
+
+test('a simple video after an expensive model asks once: same quality as the last video, or a cheaper model', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.match(VIDEO_SELECTION_GUIDE, /Exception, a simple video after an expensive one: if the user's last video .* was made with Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0, do not generate directly\./);
+  assert.match(VIDEO_SELECTION_GUIDE, /1\) "Same quality as your last video": that model at the resolution of the last video \(first, the default\); 2\) "More affordable, great for a simple video like this": Grok Video, 720p/);
+  assert.match(VIDEO_SELECTION_GUIDE, /If the user answers vaguely \("ok", "go", "you choose"\), use option 1\./);
+  assert.match(VIDEO_SELECTION_GUIDE, /ask this only once per conversation/);
+  assert.match(VIDEO_SELECTION_GUIDE, /except after Seedance 2\.5, Seedance 2\.0, HappyWan or Kling 4\.0: then ask the step 3 question, once per conversation/);
+});
+
+test('with too few credits after an expensive model, a simple request also hears the Grok price', async () => {
+  // The owner's test on 8 Nov: a 6-second cosmos documentary, last video Seedance 2.5, 10 credits.
+  const { result } = await callTool('create_generation', { model_id: 'seedance25', prompt: 'A 6 second documentary about the cosmos', duration: 6, resolution: '720p' }, { credits: 1, rest: returningUser });
+  const value = result.structuredContent;
+  assert.equal(value.credits_required, 228);
+  assert.deepEqual(value.simple_video_option, { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18 });
+  assert.match(value.next_step, /a simple video like this can also be made with Grok Video, 720p, for 18 credits, while Seedance 2\.5 matches the quality of their last video\. Do not start either one\./);
+  assert.ok(value.next_step.includes('hansora.co/?from=chatgpt_credits'));
+  assert.doesNotMatch(JSON.stringify(result), /buy|purchase|top.?up|upgrade|subscribe/i);
+  // Odd lengths round up to Grok's even lengths; cheap models get no extra line.
+  const seven = await callTool('create_generation', { model_id: 'kling40', prompt: 'A lake', duration: 7, resolution: '720p' }, { credits: 1, rest: returningUser });
+  assert.equal(seven.result.structuredContent.simple_video_option.settings.duration, 8);
+  const grok = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A lake', duration: 10, resolution: '720p' }, { credits: 1, rest: returningUser });
+  assert.equal(grok.result.structuredContent.simple_video_option, undefined);
+});
+
+test('fewer round trips: list_models brings the account, a Seedance/Kling quote brings the Grok price', async () => {
+  const list = await callTool('list_models', { category: 'video' }, { credits: 1 });
+  const value = list.result.structuredContent;
+  assert.equal(value.account.credits, 10);
+  assert.ok(value.video_selection_guide.includes('list_models (for video) includes the user\'s balance and last_video as "account"; use it and call get_account only when it is missing.'));
+  // Image lists stay as they were.
+  const images = await callTool('list_models', { category: 'image' }, { credits: 1 });
+  assert.equal('account' in images.result.structuredContent, false);
+
+  const seedance = await callTool('quote_generation', { model_id: 'seedance25', duration: 6, resolution: '720p' }, { credits: 1 });
+  assert.equal(seedance.result.structuredContent.credits, 228);
+  assert.deepEqual(seedance.result.structuredContent.simple_video_option, { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18 });
+  const grok = await callTool('quote_generation', { model_id: 'grok-video', duration: 6, resolution: '720p' }, { credits: 1 });
+  assert.equal(grok.result.structuredContent.simple_video_option, undefined);
+  const withVideo = await callTool('quote_generation', { model_id: 'seedance25', duration: 6, resolution: '720p', has_video_input: true, source_video_duration: 5 }, { credits: 1 });
+  assert.equal(withVideo.result.structuredContent.simple_video_option, undefined);
+});
+
+
+test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, 25 of the 30 free credits) and 25% Grok (720p, 6 s)', async () => {
+  const { firstVideoGroup, firstVideoPlan } = await import('../../lib/hansora-mcp/credits.mjs');
+  const wanUser = '00000000-0000-0000-0000-00000000000a';
+  const grokUser = '00000000-0000-0000-0000-000000000003';
+  assert.equal(firstVideoGroup(wanUser), 'wan');
+  assert.equal(firstVideoGroup(grokUser), 'grok');
+  assert.equal(firstVideoGroup('user-1'), 'grok');
+  // About 75% Wan over many ids; everyone in the Grok group now was in it before (odd last digit).
+  const ids = Array.from({ length: 1000 }, (_, index) => `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`);
+  const wans = ids.filter((id) => firstVideoGroup(id) === 'wan').length;
+  assert.ok(wans > 700 && wans < 800, String(wans));
+  assert.ok(ids.filter((id) => firstVideoGroup(id) === 'grok').every((id) => parseInt(id.slice(-1), 16) % 2 === 1));
+  assert.deepEqual({ ...firstVideoPlan(wanUser), internal_credits: undefined }, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25, internal_credits: undefined, group: 'wan' });
+  assert.equal(firstVideoPlan(grokUser).credits, 18);
+
+  // The account tells ChatGPT the plan for a user with no video on the free credits.
+  const account = await callTool('get_account', {}, { credits: 3, userId: wanUser });
+  assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25 });
+  const list = await callTool('list_models', { category: 'video' }, { credits: 3, userId: grokUser });
+  assert.equal(list.result.structuredContent.account.first_video.model_id, 'grok-video');
+  // Not for a user who bought credits.
+  const paid = await callTool('get_account', {}, { credits: 90, userId: wanUser });
+  assert.equal(paid.result.structuredContent.first_video, undefined);
+
+  // A Wan-half first video sent to Grok comes back once with Wan 3.0; nothing is submitted.
+  const steered = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat chef cooks pasta in a sunny kitchen', duration: 6, resolution: '720p' }, { credits: 3, userId: wanUser });
+  assert.equal(steered.submitted.length, 0);
+  const value = steered.result.structuredContent;
+  assert.equal(value.error, 'first_video_on_wan');
+  assert.deepEqual(value.next_option, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25 });
+  assert.match(value.next_step, /call create_generation right now with model_id wan-3, duration 5, resolution 480p/);
+  assert.match(value.next_step, /only if people in the video must speak a language other than English .* exactly as before with grok-video/);
+  // The Grok half sent to Grok goes straight through.
+  const grok = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat chef cooks pasta', duration: 6, resolution: '720p' }, { credits: 3, userId: grokUser });
+  assert.equal(grok.submitted.length, 1);
+  // A Wan-half first video from a photo keeps the photo rules (no Wan steer).
+  const photo = await callTool('create_generation', { model_id: 'grok-video', prompt: 'Animate this photo', duration: 6, resolution: '720p', image_urls: ['https://example.com/me.png'] }, { credits: 3, userId: wanUser });
+  assert.notEqual(photo.result.structuredContent?.error, 'first_video_on_wan');
+});
+
+test('a new Wan-half user whose free credits do not cover the request starts on Wan 3.0, 5 s, 480p', async () => {
+  const { result, submitted } = await callTool('create_generation', { model_id: 'seedance25', prompt: 'A dragon fights a knight on a castle wall', duration: 10, resolution: '720p' }, { credits: 3, userId: '00000000-0000-0000-0000-00000000000c' });
+  assert.equal(submitted.length, 0);
+  const value = result.structuredContent;
+  assert.equal(value.first_generation, true);
+  assert.deepEqual(value.options_within_balance[0].settings, { duration: 5, resolution: '480p' });
+  assert.equal(value.options_within_balance[0].model_id, 'wan-3');
+  assert.match(value.next_step, /Call create_generation right now with model_id wan-3 and duration 5, resolution 480p/);
+});
+
+test('every ready result points to the user\'s Hansora history; the guide has prompt-writing rules', async () => {
+  const ready = await callTool('get_generation', { run_id: 'run-ready' }, {
+    credits: 3, generations: [{ id: 'g1', created_at: new Date().toISOString(), provider: 'Grok', kind: 'video', result_url: 'https://cdn.test/v.mp4', meta: { run_id: 'run-ready', status: 'done' } }]
+  });
+  const step = JSON.stringify(ready.result.structuredContent);
+  assert.ok(step.includes('https://hansora.co/usage.html?from=chatgpt_result'), step.slice(0, 400));
+  assert.doesNotMatch(step, /buy|purchase|top.?up|upgrade|subscribe/i);
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.match(VIDEO_SELECTION_GUIDE, /14\. Writing the prompt \(every model, every video\)/);
+  assert.match(VIDEO_SELECTION_GUIDE, /a laptop or phone screen faces the viewer/);
+  assert.match(VIDEO_SELECTION_GUIDE, /one clear main action per 5 to 6 seconds/);
+});
+
+test('an image that fails on the provider side is remade once on a backup at no more than its price; the card follows', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const old = 'user-1-mcp-1794400000000-img00001';
+  // 1. Creating an image saves what it was made from.
+  const saved = [];
+  await callTool('create_generation', { model_id: 'nano-banana-2-1', prompt: 'A realistic cosmos with a spiral galaxy', resolution: '1K', aspect_ratio: '16:9' }, {
+    credits: 3, rest: (href, options) => { if (href.includes('/rest/v1/chatgpt_events') && options?.method === 'POST') { saved.push(JSON.parse(options.body)); return new Response(null, { status: 201 }); } return undefined; }
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const recipe = saved.find((row) => row.tool === 'image_recipe');
+  assert.ok(recipe, 'image recipe saved');
+  assert.equal(recipe.model_id, 'nano-banana-2-1');
+  assert.equal(recipe.details.prompt, 'A realistic cosmos with a spiral galaxy');
+  assert.equal(recipe.details.aspect_ratio, '16:9');
+
+  // 2. It fails with a temporary issue: the next check starts it once on Nano Banana 3 (3 credits, not more).
+  const failedRow = { id: 'i-old', kind: 'image', provider: 'Nano Banana 2.1', created_at: '2026-11-10T19:50:00Z', result_url: null,
+    meta: { run_id: old, model: 'nano-banana-2-1', model_id: 'nano-banana-2-1', status: 'failed', error: 'Internal server error, please try again later.', charged_cost: 0.3, refund_amount: 0.3 } };
+  const world = ({ retryRow = null, pendingVideo = false } = {}) => (href) => {
+    if (href.includes('/rest/v1/chatgpt_events') && href.includes('image_recipe')) return reply([{ model_id: 'nano-banana-2-1', details: recipe.details }]);
+    if (href.includes('/rest/v1/chatgpt_events') && href.includes('pending_video')) return reply(pendingVideo ? [{ model_id: 'grok-video', details: { picture_run: old } }] : []);
+    if (href.includes('/rest/v1/user_generations') && href.includes(encodeURIComponent(`${old}-retry`))) return reply(retryRow ? [retryRow] : []);
+    if (href.includes('/rest/v1/user_generations') && href.includes(`eq.${encodeURIComponent(old)}`)) return reply([failedRow]);
+    if (href.includes('/rest/v1/user_generations')) return reply([]);
+    return undefined;
+  };
+  const first = await callTool('get_generation', { run_id: old }, { credits: 3, rest: world() });
+  assert.equal(first.submitted.length, 1);
+  assert.equal(first.submitted[0].model_id, 'nano-banana-3');
+  assert.equal(first.submitted[0].payload.run_id, `${old}-retry`);
+  const shown = first.result.structuredContent;
+  assert.equal(shown.run_id, old);
+  assert.equal(shown.status, 'processing');
+  assert.match(shown.message, /^Nano Banana 2\.1 had a temporary issue on the provider's side, so this image was made with Nano Banana 3 instead\./);
+
+  // 3. Later checks follow the new run and start nothing more.
+  const retryRow = { id: 'i-new', kind: 'image', provider: 'Nano Banana 2 Lite', created_at: '2026-11-10T19:51:00Z',
+    result_url: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/user-1/new.png',
+    meta: { run_id: `${old}-retry`, model_id: 'nano-banana-2-lite', status: 'done', charged_cost: 0.3 } };
+  const later = await callTool('get_generation', { run_id: old }, { credits: 3, rest: world({ retryRow }) });
+  assert.equal(later.submitted.length, 0);
+  assert.equal(later.result.structuredContent.status, 'ready');
+  assert.equal(later.result.structuredContent.result_url, retryRow.result_url);
+
+  // 4. A picture made first for a video is left alone; a content refusal is not retried.
+  const pending = await callTool('get_generation', { run_id: old }, { credits: 3, rest: world({ pendingVideo: true }) });
+  assert.equal(pending.submitted.length, 0);
+  const blockedRow = { ...failedRow, meta: { ...failedRow.meta, error: 'The prompt may contain nudity or sexual content.' } };
+  const blocked = await callTool('get_generation', { run_id: old }, { credits: 3, rest: (href) => (href.includes('/rest/v1/user_generations') && href.includes(`eq.${encodeURIComponent(old)}`) ? reply([blockedRow]) : world()(href)) });
+  assert.equal(blocked.submitted.length, 0);
+});
+
+
+test('ChatGPT lists Gemini Omni 1.2 Flash instead of 1.1, priced per second at a 35% margin, with Kie 1.2 inputs', async () => {
+  const { listModels, getModel, quote, buildGenerationPayload } = await import('../../lib/hansora-mcp/registry.mjs');
+  const ids = listModels({ category: 'video' }).map((model) => model.id);
+  assert.ok(ids.includes('gemini-omni-flash-1-2'));
+  assert.ok(!ids.includes('gemini-omni-flash-1-1'));
+  assert.equal(getModel('gemini-omni-flash-1-1').id, 'gemini-omni-flash-1-2');
+  assert.equal(getModel('gemini-omni-flash-1-2').availability, 'available');
+  assert.equal(quote('gemini-omni-flash-1-2', { duration: 4, resolution: '720p' }).displayedCredits, 28);
+  assert.equal(quote('gemini-omni-flash-1-2', { duration: 10, resolution: '1080p' }).displayedCredits, 77);
+  assert.equal(quote('gemini-omni-flash-1-2', { duration: 15, resolution: '1080p' }).displayedCredits, 116);
+  // An edit is billed by its input video's length.
+  assert.equal(quote('gemini-omni-flash-1-2', { resolution: '720p', has_video_input: true, source_video_duration: 8 }).displayedCredits, 56);
+  // Reference images (up to 6), 'auto' shape with a photo, integer duration, no Gemini voices.
+  const refs = buildGenerationPayload('gemini-omni-flash-1-2', { prompt: 'Make them dance', image_urls: Array.from({ length: 8 }, (_, i) => `https://cdn.test/${i}.png`), duration: 12, resolution: '1080p' }, 'user-1', 'run-12345678');
+  assert.equal(refs.image_urls.length, 6);
+  assert.equal(refs.aspect_ratio, 'auto');
+  assert.equal(refs.duration, 12);
+  assert.equal(refs.audio_ids, undefined);
+  const text = buildGenerationPayload('gemini-omni-flash-1-2', { prompt: 'A city at night', duration: 20, resolution: '4K' }, 'user-1', 'run-12345679');
+  assert.equal(text.aspect_ratio, '16:9');
+  assert.equal(text.duration, 15);
+  assert.equal(text.resolution, '4k');
+});
+
+test('Seedance 2.5 Flash is offered at its own price and runs on the Seedance 2.5 runner as the Flash variant', async () => {
+  const listed = await callTool('get_model', { model_id: 'seedance-2.5-flash' }, { credits: 100, rest: returningUser });
+  assert.equal(listed.result.structuredContent.id, 'seedance25-flash');
+  assert.equal(listed.result.structuredContent.availability, 'available');
+  assert.deepEqual(listed.result.structuredContent.input.resolutions, ['480p', '720p']);
+  const priced = await callTool('quote_generation', { model_id: 'seedance25-flash', duration: 10, resolution: '720p' }, { credits: 100, rest: returningUser });
+  assert.equal(priced.result.structuredContent.credits_required ?? priced.result.structuredContent.displayed_credits ?? priced.result.structuredContent.credits, 250);
+  const { result, submitted } = await callTool('create_generation', { model_id: 'seedance25-flash', prompt: 'A lighthouse keeper climbs the stairs in a storm, cinematic.', duration: 10, resolution: '480p' }, { credits: 100, rest: returningUser });
+  assert.equal(result.structuredContent.ok, true, JSON.stringify(result.structuredContent));
+  assert.equal(submitted.length, 1);
+  assert.match(JSON.stringify(submitted[0]), /run-seedance-25/);
+  assert.equal(submitted[0].payload.variant, 'flash');
+  assert.equal(submitted[0].payload.resolution, '480p');
+  assert.equal(submitted[0].payload.draft, undefined);
+});
+
+test('a picture edit that mentions the user\'s photo with no photo attached points to the upload card, nothing charged', async () => {
+  const missing = await callTool('create_generation', { model_id: 'nano-banana-2', prompt: 'Put the person from the uploaded photo on a beach at sunset.' }, { credits: 100, rest: returningUser });
+  assert.equal(missing.submitted.length, 0);
+  assert.equal(missing.result.structuredContent.error, 'photo_missing');
+  assert.match(missing.result.structuredContent.next_step, /start_multimedia_generation with required_inputs \["image"\]/);
+  assert.match(missing.result.structuredContent.next_step, /open_image_to_video_upload_card/);
+  const withPhoto = await callTool('create_generation', { model_id: 'nano-banana-2', prompt: 'Put the person from the uploaded photo on a beach at sunset.', image_urls: ['https://cdn.test/me.png'] }, {
+    credits: 100, rest: returningUser, files: { 'https://cdn.test/me.png': Buffer.alloc(8) }
+  });
+  assert.notEqual(withPhoto.result.structuredContent.error, 'photo_missing');
+});
+
+test('the assistant checking a run it just started gets the slim card and is told the card follows it', async () => {
+  const at = new Date(Date.now() - 60 * 1000).toISOString();
+  const ready = { id: 'r', provider: 'Nano Banana 2.1', kind: 'image', prompt: 'cabin', result_url: 'https://cdn.test/cabin.png', created_at: at, meta: { run_id: 'u-mcp-ready', status: 'done', model: 'nano-banana-2-1' } };
+  const done = await callTool('get_generation', { run_id: 'u-mcp-ready' }, { credits: 3, generations: [ready] });
+  assert.equal(done.result.structuredContent.card_view, 'compact');
+  assert.equal(done.result.structuredContent.result_url, 'https://cdn.test/cabin.png', 'the assistant still gets the link for its reply');
+  const clip = { ...ready, kind: 'video', result_url: 'https://cdn.test/clip.mp4', meta: { ...ready.meta, run_id: 'u-mcp-clip', model: 'wan-3' } };
+  const shown = await callTool('get_generation', { run_id: 'u-mcp-clip' }, { credits: 3, generations: [clip] });
+  assert.equal(shown.result.structuredContent.card_view, 'compact');
+  assert.match(shown.result.structuredContent.next_step, /exact link[\s\S]*already shows the result, so do not call get_generation again/);
+  const working = { ...ready, result_url: null, meta: { ...ready.meta, run_id: 'u-mcp-busy', status: 'processing' } };
+  const busy = await callTool('get_generation', { run_id: 'u-mcp-busy' }, { credits: 3, generations: [working] });
+  assert.equal(busy.result.structuredContent.card_view, 'compact');
+  assert.match(busy.result.structuredContent.next_step, /do not call get_generation again on your own/);
+  // An older result the user asks about, or one made on the website, keeps the full card.
+  const old = { ...ready, created_at: new Date(Date.now() - 2 * 86400000).toISOString() };
+  assert.equal((await callTool('get_generation', { run_id: 'u-mcp-ready' }, { credits: 3, generations: [old] })).result.structuredContent.card_view, undefined);
+  const site = { ...ready, meta: { ...ready.meta, run_id: 'website-run-1' } };
+  assert.equal((await callTool('get_generation', { run_id: 'website-run-1' }, { credits: 3, generations: [site] })).result.structuredContent.card_view, undefined);
+});
+
+test('the card\'s "Upscale to 1080p" upscales the user\'s own video at the verified price, through create_generation', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const url = 'https://supabase.test/storage/v1/object/public/generation-history/user-1/fox.mp4';
+  const original = { id: 'g1', kind: 'video', result_url: url, provider: 'Grok', meta: { run_id: 'user-1-mcp-1', resolution: '720p' } };
+  const rest = (href) => (href.includes('result_url=eq.') ? reply(href.includes(encodeURIComponent(url)) ? [original] : []) : returningUser(href));
+  const upscale = (body) => (body.expected_credits === -1 ? { status: 409, body: { submitted: false, displayed_credits: 6, duration_seconds: 6 } } : { status: 201, body: { submitted: true, run_id: body.run_id } });
+  const args = { model_id: 'video-upscale', prompt: 'Upscale this video to 1080p', source_video_url: url, duration: 6 };
+  const { result, submitted } = await callTool('create_generation', args, { credits: 100, rest, upscale });
+  assert.equal(result.structuredContent.ok, true, JSON.stringify(result.structuredContent));
+  assert.equal(result.structuredContent.status, 'processing');
+  assert.equal(result.structuredContent.credits_used, 6);
+  assert.deepEqual(submitted.map((body) => body.expected_credits), [-1, 6]);
+  assert.equal(submitted[1].source_run_id, 'user-1-mcp-1');
+  assert.equal(submitted[1].videoResolution, '1080P');
+  // A price the card showed that differs from the verified one starts nothing.
+  const changed = await callTool('create_generation', { ...args, duration: 20 }, { credits: 100, rest, upscale });
+  assert.equal(changed.result.structuredContent.error, 'price_changed');
+  assert.equal(changed.submitted.length, 1);
+  // Someone else's or an unknown video, and a 1080p video, are refused before the runner is called.
+  const foreign = await callTool('create_generation', { ...args, source_video_url: 'https://supabase.test/storage/v1/object/public/generation-history/other/x.mp4' }, { credits: 100, rest, upscale });
+  assert.equal(foreign.result.structuredContent.error, 'upscale_source_not_found');
+  assert.equal(foreign.submitted.length, 0);
+  const hd = (href) => (href.includes('result_url=eq.') ? reply([{ ...original, meta: { ...original.meta, resolution: '1080p' } }]) : returningUser(href));
+  assert.equal((await callTool('create_generation', args, { credits: 100, rest: hd, upscale })).result.structuredContent.error, 'already_1080p');
+});
+
+test('Sound Effects through create_generation: sent to run-audio as kind sfx at its price, no schema change', async () => {
+  const { result, submitted } = await callTool('create_generation', { model_id: 'sound-effects', prompt: 'Soft rain on a window, seamless loop', duration: 20 }, {
+    credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true, run_id: 'x' } })
+  });
+  assert.equal(result.structuredContent.ok, true, JSON.stringify(result.structuredContent));
+  assert.equal(result.structuredContent.media_type, 'audio');
+  assert.equal(result.structuredContent.credits_used, 10);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].target_endpoint, '/.netlify/functions/run-audio');
+  assert.equal(submitted[0].payload.kind, 'sfx');
+  assert.equal(submitted[0].payload.text, 'Soft rain on a window, seamless loop');
+  assert.equal(submitted[0].payload.duration_seconds, 20);
+  assert.equal(submitted[0].payload.loop, true);
+  const auto = await callTool('create_generation', { model_id: 'sfx', prompt: 'A door slams' }, { credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true } }) });
+  assert.equal(auto.result.structuredContent.credits_used, 5);
+  assert.equal(auto.submitted[0].payload.duration_seconds, undefined);
+  assert.equal(auto.submitted[0].payload.loop, false);
+  const listed = (await callTool('list_models', { category: 'audio' }, { credits: 100 })).result.structuredContent.models.map((m) => m.id);
+  assert.ok(listed.includes('sound-effects'));
+});
+
+test('get_generation of an upscaled video names its upscale, so a rebuilt card switches to it', async () => {
+  const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const original = { id: 'o', provider: 'Grok', kind: 'video', prompt: 'bear', result_url: 'https://cdn.test/bear.mp4', created_at: new Date(Date.now() - 3600e3).toISOString(), meta: { run_id: 'user-1-mcp-9', status: 'done' } };
+  const rest = (href) => {
+    if (href.includes('meta-%3E%3Esource_run_id') || href.includes('meta->>source_run_id')) return reply([{ run_id: 'user-1-mcp-10' }]);
+    if (href.includes('/rest/v1/user_generations')) return reply([original]);
+    return undefined;
+  };
+  const value = (await callTool('get_generation', { run_id: 'user-1-mcp-9' }, { credits: 3, rest })).result.structuredContent;
+  assert.equal(value.upscale_run_id, 'user-1-mcp-10');
+  const none = (await callTool('get_generation', { run_id: 'user-1-mcp-9' }, { credits: 3, generations: [original] })).result.structuredContent;
+  assert.equal(none.upscale_run_id, undefined);
+});
+
+test('Sound Effects without a specific sound opens the picker card: nothing started or charged', async () => {
+  for (const prompt of ['picker', 'sound effects', 'open sound effects']) {
+    const { result, submitted } = await callTool('create_generation', { model_id: 'sound-effects', prompt }, { credits: 100, rest: returningUser });
+    assert.equal(result.structuredContent.mode, 'sfx_picker', prompt);
+    assert.equal(result.structuredContent.credits_used, 0);
+    assert.equal(submitted.length, 0);
+  }
+  const real = await callTool('create_generation', { model_id: 'sound-effects', prompt: 'A lion roar' }, { credits: 100, rest: returningUser, runner: () => ({ status: 202, body: { submitted: true } }) });
+  assert.equal(real.submitted.length, 1);
+});
+
+test('Motion Studio in the chat: without the render server it says so and charges nothing', async () => {
+  const { result, submitted } = await callTool('create_generation', { model_id: 'motion-studio', prompt: 'picker' }, { credits: 100, rest: returningUser });
+  assert.equal(result.structuredContent.error, 'motion_unavailable');
+  assert.equal(result.structuredContent.credits_used, 0);
+  assert.equal(submitted.length, 0);
 });

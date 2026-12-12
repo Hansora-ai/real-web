@@ -12,7 +12,8 @@
 
   // Title: words rise in one after another.
   const title = $('[data-words]');
-  if (title) {
+  // After the translation (Armenian/Russian) is in place, so the words that rise are the translated ones.
+  if (title) (window.HansoraI18n?.ready || Promise.resolve()).then(() => {
     let index = 0;
     const wrap = node => {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -28,7 +29,7 @@
     };
     [...title.childNodes].forEach(wrap);
     requestAnimationFrame(() => title.classList.add('in'));
-  }
+  });
 
   // Scroll reveal without relying on IntersectionObserver alone: scroll/resize checks plus a timer fallback.
   const pending = new Set(document.querySelectorAll('[data-reveal]'));
@@ -64,7 +65,7 @@
   // Hansora Creative: a prompt is typed, the tiles "generate", then the next prompt.
   async function playCreative(section) {
     const text = section.querySelector('#lx-gen-text');
-    const prompts = ['Girl with silver wings flying over the mountains', 'Robot warrior in a misty forest, cinematic', 'Chocolate bar ad, bright and playful', 'Sunset sky lettering, GPT Image'];
+    const prompts = ['Girl with silver wings flying over the mountains', 'Motorbike racing through an ice canyon, cinematic', 'Chocolate bar ad, bright and playful', 'Giant octopus pulling down an aircraft carrier'];
     // Real Hansora Creative results, loaded only now that the section is on screen.
     const media = [...section.querySelectorAll('[data-src]')];
     media.forEach(item => { item.src = item.dataset.src; });
@@ -133,9 +134,9 @@
       result: ['📅', 'Booking #2087', 'Sat 16:30 · Manicure · Anna'], alert: 'Booking added to your calendar'
     },
     {
-      business: 'Bella Pasta', logo: 'B', tone: 'bella', channel: 'TikTok', icon: 'tiktok',
+      business: 'Bella Pasta', logo: 'B', tone: 'bella', channel: 'Instagram', icon: 'instagram',
       steps: [
-        ['note', 'Commented “menu?? 😍” under your video'],
+        ['note', 'Commented “menu?? 😍” under your reel'],
         ['a', 'Hi! Here is our menu 🍝 Our truffle tagliatelle is today’s favourite.'],
         ['card', { title: 'Tonight’s menu', price: '12 dishes', tone: 'bella' }],
         ['c', 'Table for 4 tonight at 8pm?'],

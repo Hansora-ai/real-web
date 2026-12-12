@@ -1,2 +1,18 @@
-# Search discovery; existing default crawler access is unchanged.
+# Search and AI assistant discovery. Everything public may be crawled.
+User-agent: *
+Allow: /
+
+# ChatGPT search and browsing, and Bing (which ChatGPT search also uses).
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
 Sitemap: https://hansora.co/sitemap.xml

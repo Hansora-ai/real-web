@@ -180,7 +180,7 @@ export async function handler(event) {
         return json(500, { error: "profiles update failed", detail });
       }
       credited = true;
-      await notifySale({ uid, transactionId: transaction_id, provider: "yoomoney", amountCents: amount_cents, currency, credits }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
+      await notifySale({ uid, transactionId: transaction_id, provider: "yoomoney", amountCents: amount_cents, currency, credits, product: info.source === "automation" ? "automation" : "" }, { supabaseUrl: SUPABASE_URL, serviceKey: SUPABASE_SERVICE_ROLE_KEY });
     }
 
     const purchaseAttribution = await attributePurchaseToChat({

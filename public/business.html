@@ -2,6 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <meta name="referrer" content="no-referrer" />
@@ -125,6 +132,16 @@
       <section class="panel">
         <h2>Sales</h2>
         <div class="table-wrap"><table id="sales"></table></div>
+      </section>
+
+      <section class="panel">
+        <h2>Auto top-up</h2>
+        <p class="hint">People who set up auto top-up (card saved once, charged only when their credits run low), and the top-ups in this period. Auto top-up sales are also marked 🔁 in Sales.</p>
+        <div class="kv" id="topup-totals"></div>
+        <h3 class="hint">Top-ups in this period</h3>
+        <div class="table-wrap"><table id="topup-charges"></table></div>
+        <h3 class="hint">Who set it up</h3>
+        <div class="table-wrap"><table id="topup-people"></table></div>
       </section>
 
       <section class="panel">

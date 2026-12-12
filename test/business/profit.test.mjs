@@ -158,3 +158,33 @@ test("YooMoney: its own paid and received rubles at the day's rate, the real fee
   close(paymentUsd(row, { rubRates: { "2026-10-24": 0.0125 } }).net, 727.5 * 0.0125, "the period's rate");
   assert.equal(paymentUsd(row, {}).known, false, "no rate at all: reported, not guessed");
 });
+
+test("Grok (model name 'grok-imagine') is costed as Grok, never as MAGI-2", () => {
+  for (const model of ["grok-imagine/image-to-video", "grok-imagine-video-1-5", "grok-imagine/text-to-video"]) {
+    const c = runCost({ kind: "video", provider: "Grok", model, status: "done", resolution: "720p", duration: 6, charged_cost: 1.4 });
+    assert.equal(c.model, "Grok Video", model);
+    assert.ok(c.usd < 0.2, model + " costed " + c.usd);
+  }
+  for (const model of ["magi-2-text-to-video", "magi-2-reference-to-video"]) {
+    assert.equal(runCost({ kind: "video", provider: "MAGI-2", model, status: "done", resolution: "1080p", duration: 5 }).model, "MAGI-2");
+  }
+});
+
+test("HappyWan is costed per billed second at its resolution, never as Wan 3.0", () => {
+  const c = runCost({ kind: "video", provider: "HappyWan", model: "happywan", status: "done", resolution: "720p", duration: 10, billed_seconds: 15, charged_cost: 18.3 });
+  assert.equal(c.model, "HappyWan");
+  assert.ok(Math.abs(c.usd - 1.275) < 1e-9, String(c.usd));
+  const plain = runCost({ kind: "video", provider: "HappyWan", model: "happywan", status: "done", resolution: "1080p", duration: 45, charged_cost: 109.3 });
+  assert.ok(Math.abs(plain.usd - 7.65) < 1e-9, String(plain.usd));
+  // Without settings: $0.007 per displayed credit (30% margin).
+  const byCredits = runCost({ kind: "video", provider: "HappyWan", model: "happywan", status: "done", charged_cost: 12.2 });
+  assert.ok(Math.abs(byCredits.usd - 0.854) < 1e-9, String(byCredits.usd));
+});
+
+test("Nano Banana 3 is costed per image by resolution (KIE), never as Nano Banana 2", () => {
+  for (const [resolution, usd] of [["1K", 0.02], ["2K", 0.03], ["4K", 0.045], ["8K", 0.09]]) {
+    const c = runCost({ kind: "image", provider: "Nano Banana 3", model: "nano-banana-3", status: "done", resolution, charged_cost: 1.3 });
+    assert.equal(c.model, "Nano Banana 3");
+    assert.equal(c.usd, usd, resolution);
+  }
+});

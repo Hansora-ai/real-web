@@ -277,6 +277,11 @@ a.ui-row:hover .ui-chevron{transform:translateX(3px);color:var(--text)}
 .ui-review>div{padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft)}
 .ui-review span{display:block;color:var(--text-3);font-size:12px}
 .ui-review strong{display:block;margin-top:4px;font-size:14px;font-weight:500}
+/* Phone summary: each card opens the step where it is changed */
+.ui-review>button{width:100%;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.ui-review>button:hover{border-color:var(--accent);background:var(--hover)}
+.ui-review>button span{display:flex;justify-content:space-between;gap:8px}
+.ui-review em{color:var(--accent-2,var(--accent));font-style:normal;font-size:12px;font-weight:600}
 .setup-actions{position:sticky;bottom:0;z-index:2;background:var(--glass);backdrop-filter:blur(12px);border-radius:0 0 var(--radius-lg) var(--radius-lg)}
 .setup-actions .ui-save-state{margin-right:auto;margin-left:4px}
 .setup-actions #back-button:not([hidden])+.ui-save-state{margin-left:0}
@@ -310,6 +315,11 @@ a.ui-row:hover .ui-chevron{transform:translateX(3px);color:var(--text)}
 .ui-provider-text small{display:block;margin-top:2px;color:var(--text-3);font-size:13px}
 .ui-provider-state{width:22px;height:22px;border:1.5px solid var(--border-3);border-radius:50%;transition:all .3s var(--ease)}
 .ui-provider-button.connected{border-color:rgba(62,207,142,.4);background:var(--green-soft)}
+.ui-provider-mark.has-photo{background:none;padding:0;overflow:hidden;border-radius:50%;box-shadow:0 0 0 2px var(--green)}
+.ui-provider-photo{width:100%;height:100%;object-fit:cover;display:block;animation:ui-pop .45s var(--ease) both}
+.ui-provider-button.just-connected{animation:ui-connected-glow 1.6s var(--ease) 1}
+@keyframes ui-connected-glow{0%{box-shadow:0 0 0 0 rgba(62,207,142,.55)}70%{box-shadow:0 0 0 12px rgba(62,207,142,0)}100%{box-shadow:0 0 0 0 rgba(62,207,142,0)}}
+@media (prefers-reduced-motion:reduce){.ui-provider-photo,.ui-provider-button.just-connected{animation:none}}
 .ui-provider-button.connected .ui-provider-state{border-color:var(--green);background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/13px no-repeat;animation:ui-pop .4s var(--ease)}
 .ui-permissions{display:grid;gap:8px;margin:18px 0 0;padding:0;list-style:none}
 .ui-permissions li{position:relative;padding-left:22px;color:var(--text-2);font-size:13px}
@@ -362,6 +372,11 @@ a.ui-row:hover .ui-chevron{transform:translateX(3px);color:var(--text)}
 .ui-convo.active{background:var(--surface-3)}
 .ui-convo.active::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--accent)}
 .ui-convo.resolved{opacity:.55}
+/* Waiting for the team: red, so it is seen first. */
+.ui-convo.urgent{background:rgba(239,68,68,.08)}
+.ui-convo.urgent:hover{background:rgba(239,68,68,.13)}
+.ui-convo.urgent::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:#ef4444}
+.ui-convo.urgent .ui-convo-avatar::after{content:"";position:absolute;left:-2px;top:-2px;width:11px;height:11px;border-radius:50%;background:#ef4444;border:2px solid var(--bg-soft)}
 .ui-convo-avatar{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--surface-3);border:1px solid var(--border-2);color:var(--text-2);font-size:13px;font-weight:600}
 .ui-convo-channel{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:2px solid var(--bg-soft);background:var(--surface-3);color:var(--text-2)}
 .ui-convo-channel svg{width:10px;height:10px}
@@ -517,6 +532,8 @@ a.ui-row:hover .ui-chevron{transform:translateX(3px);color:var(--text)}
 .ui-pane-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:22px 24px;border-bottom:1px solid var(--border)}
 .ui-pane-head h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em}
 .ui-pane-head p{max-width:560px;margin:6px 0 0;color:var(--text-2);font-size:14px}
+.pane-switch{display:inline-flex;align-items:center;gap:10px;flex:none;cursor:pointer;color:#34c759;font-size:13px;font-weight:600;white-space:nowrap}
+.pane-switch.off{color:var(--text-3);font-weight:500}
 .ui-switch.lg{width:44px;height:24px;margin-top:4px}
 .ui-switch.lg::after{width:18px;height:18px}
 .ui-switch.lg:checked::after{transform:translateX(20px)}
@@ -620,6 +637,31 @@ a.ui-row:hover .ui-chevron{transform:translateX(3px);color:var(--text)}
 /* Phone */
 .ui-connect-logo.phone{background:linear-gradient(145deg,#4c8dff,#2a4fb0)}
 .ui-option-mark svg{width:18px;height:18px}
+.flow-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.flow-card{margin-top:12px;padding:16px;border:1px solid var(--border-2);border-radius:14px;background:var(--surface-2)}
+.flow-card.on{border-color:var(--accent-line)}
+.flow-head{display:flex;align-items:center;gap:14px}
+.flow-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface-3);font-size:18px}
+.flow-card.on .flow-icon{background:var(--accent-soft)}
+.flow-text{flex:1;min-width:0;font-size:14.5px;line-height:1.45}
+.flow-when{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:var(--surface-3);color:var(--text-2);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.flow-then{color:var(--text-2)}
+.flow-body{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.flow-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.flow-row .ui-input[type=number]{width:90px}
+.flow-hours{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;color:var(--text-2);font-size:13.5px}
+.flow-hours .ui-input{width:auto}
+@media(max-width:640px){.flow-top{flex-direction:column}}
+.ui-voice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ui-voice-grid .ui-option{padding:12px 14px;gap:12px}
+.ui-voice-play{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--border-2);border-radius:50%;background:var(--surface-3);color:var(--text);font-size:13px;cursor:pointer;transition:background .2s,border-color .2s}
+.ui-voice-play:hover{border-color:var(--accent-line)}
+.ui-voice-play.playing{background:var(--accent);border-color:var(--accent);color:#fff}
+.ui-voice-play.loading{opacity:.6;cursor:progress}
+.ui-voice-more{margin-top:12px}
+.ui-voice-more summary{cursor:pointer;color:var(--text-2);font-size:13.5px}
+#voice-hint{display:block;margin-top:10px}
+@media(max-width:640px){.ui-voice-grid{grid-template-columns:1fr}}
 .ui-voice-card{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--accent-line);border-radius:14px;background:var(--accent-soft)}
 .ui-voice-card>div{flex:1}
 .ui-voice-card strong{display:block;font-size:15px;font-weight:600}
@@ -809,6 +851,7 @@ body[data-comment-platform="tiktok"] .workflows-kicker{color:#ff2d55}
 body[data-comment-platform="tiktok"] .workflow-channel{background:radial-gradient(70% 200% at 0 50%,rgba(255,45,85,.1),transparent 70%),var(--surface)}
 @media(max-width:640px){.flow-topbar .ui-platform-switch{order:3}}
 body[data-comment-platform="tiktok"] .flow-node-icon:has(.is-tiktok){background:#111;color:#ff2d55}
+.ui-icon-tile.website{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.24);color:#38bdf8}
 .ui-icon-tile.tiktok{background:rgba(255,45,85,.1);border-color:rgba(255,45,85,.22);color:#ff2d55}
 body[data-comment-platform="tiktok"] .post-picker-grid{grid-template-columns:repeat(3,minmax(0,150px));justify-content:center}
 body[data-comment-platform="tiktok"] .post-picker-grid img{width:100%;aspect-ratio:9/16;height:auto;object-fit:cover;border-radius:8px}
@@ -837,6 +880,8 @@ body[data-comment-platform="tiktok"] .post-picker-grid img{width:100%;aspect-rat
 .ui-pack-capacity ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
 .ui-pack-capacity li{display:grid;grid-template-columns:16px auto 1fr;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
 .ui-pack-capacity li svg{width:15px;height:15px;color:var(--text-3)}
+.ui-pack-perk{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.28);color:var(--text-2);font-size:13px;line-height:1.45}
+.ui-pack-perk b{color:var(--text)}
 .ui-pack-capacity li b{color:var(--text);font-variant-numeric:tabular-nums}
 .ui-pack-capacity small{color:var(--text-3);font-size:11.5px}
 .ui-pack.popular .ui-pack-capacity{border-color:color-mix(in srgb,var(--accent) 45%,var(--border-2))}
@@ -924,3 +969,82 @@ body[data-comment-platform="tiktok"] .post-picker-grid img{width:100%;aspect-rat
 .ui-contact-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;max-width:1120px;margin:48px auto 0;padding:22px 24px 40px;border-top:1px solid var(--border);color:var(--text-3);font-size:12px;letter-spacing:.08em}
 .ui-contact-footer nav{display:flex;flex-wrap:wrap;gap:18px;letter-spacing:0}
 .ui-contact-footer a{color:var(--text-3);text-decoration:none;font-size:13px}.ui-contact-footer a:hover{color:var(--text)}
+
+/* Monthly plans: the lower prices sit right under the price, so they are the first thing people see. */
+.ui-plan-rates{padding:12px 14px;border:1px solid var(--accent-line);border-radius:var(--radius-sm);background:var(--accent-soft)}
+.ui-plan-rates p{margin:0 0 9px;color:var(--text);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.ui-plan-rates .ui-pack-list{gap:7px;font-size:13.5px}
+.ui-pack .ui-plan-rates+.ui-pack-buy{margin-top:0}
+
+/* Pay as you go: the free credits, shown like on the Hansora Creative pricing page. */
+.ui-pack-gift{justify-self:start;align-self:start;width:fit-content;padding:6px 12px;border-radius:999px;background:linear-gradient(100deg,#16a34a,#22c55e);color:#fff;font-size:13.5px;font-weight:700;white-space:nowrap}
+.ui-pack-more{margin:0;color:var(--green);font-size:14px;font-weight:600;line-height:1.4}
+.ui-pack-upsell{margin:0;padding:9px 12px;border:1px dashed var(--green);border-radius:var(--radius-sm);background:var(--green-soft);color:var(--text-2);font-size:13.5px;line-height:1.4}
+.ui-pack-upsell b{color:var(--green)}
+.ui-pack .ui-pack-more+.ui-pack-buy,.ui-pack .ui-pack-upsell+.ui-pack-buy{margin-top:0}
+
+/* Knowledge files: a long file name is cut with "…" instead of pushing the row out of the card. */
+.ui-kfiles,.ui-kfiles-list,.ui-kfile{min-width:0}
+.ui-kfiles-list{grid-template-columns:minmax(0,1fr)}
+/* Card header links (Edit →, Manage →, View log →) stay on one line in every language */
+.ui-card-head a,.ui-card-head .ui-link{white-space:nowrap}
+
+/* Armenian and Russian: row descriptions wrap instead of being cut off with … */
+html[lang="hy"] .ui-row-sub,html[lang="ru"] .ui-row-sub{white-space:normal}
+/* Long Armenian/Russian row titles wrap instead of running under the badge */
+html[lang="hy"] .ui-row-title,html[lang="ru"] .ui-row-title{overflow-wrap:anywhere;min-width:0}
+
+/* Call recording: pinned at the top of a recorded call in the inbox, big and easy to play. */
+.ui-call-recordings{position:sticky;top:-1px;z-index:3;display:grid;gap:8px;margin:0 0 12px;padding:6px 0 8px;background:var(--bg,#08090b)}
+.ui-call-recording{display:grid;gap:10px;padding:14px 16px;border:1px solid rgba(79,156,255,.45);border-radius:14px;background:linear-gradient(135deg,rgba(79,156,255,.14),rgba(139,92,246,.10));box-shadow:0 8px 24px -14px rgba(79,156,255,.6)}
+.ui-call-recording-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ui-call-recording-head strong{font-size:15px;color:var(--text)}
+.ui-call-recording-head small{margin-left:auto;color:var(--text-2);font-size:12.5px}
+.ui-call-recording-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(79,156,255,.2);font-size:18px}
+.ui-call-recording-player{margin:0}
+.ui-call-recording-player audio{display:block;width:100%;height:44px}
+.ui-call-recording-gone{margin:0;color:var(--text-2);font-size:13px}
+.phone-record-setting{margin-top:16px;padding:14px 16px;border:1px solid rgba(79,156,255,.45);border-radius:14px;background:rgba(79,156,255,.08)}
+.phone-record-setting strong{font-size:15px}
+.phone-record-setting.off{border-color:var(--border);background:transparent}
+/* Longer Russian and Armenian labels: keep the inbox list header inside its column (badges wrap, filter tabs scroll). */
+.ui-inbox-list{min-width:0;overflow:hidden}
+.ui-inbox-list-head{grid-template-columns:minmax(0,1fr)}
+.ui-inbox-title{flex-wrap:wrap;min-width:0;row-gap:6px}
+.ui-inbox-list-head{gap:8px}
+.ui-inbox-list .ui-filter-pills{min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
+.ui-inbox-list .ui-filter-pills::-webkit-scrollbar{display:none}
+.ui-inbox-list .ui-filter-pills button{height:26px;padding:0 9px;font-size:11.5px;gap:5px;flex:none;scroll-snap-align:start}
+.ui-inbox-list .ui-stage-pills{margin-top:0}
+/* Phones, longer Russian and Armenian labels: keep headers and switches inside the screen. */
+@media(max-width:640px){
+  .ui-connect-head>div{flex:1 1 calc(100% - 80px)}
+}
+@media(max-width:700px){
+  .ui-pricing-switches .ui-platform-switch{max-width:100%;box-sizing:border-box}
+  .ui-pricing-switches .ui-platform-switch button{min-width:0;white-space:normal;flex-wrap:wrap;justify-content:center;text-align:center;line-height:1.2}
+  .ui-pricing-switches .ui-platform-switch:first-child button{height:auto;min-height:50px;padding:8px 14px;row-gap:4px}
+  .ui-pricing-switches .ui-platform-switch:last-child button{height:auto;min-height:44px;padding:6px 10px;font-size:14px}
+  .ui-pricing-switches em{white-space:normal}
+}
+@media(max-width:700px){
+  .ui-compare-head{min-width:0;max-width:100%}
+  .ui-pricing-hero .ui-badge,.ui-compare-head .ui-badge{max-width:100%;height:auto;min-height:24px;white-space:normal;text-align:center;line-height:1.3;padding:4px 10px}
+  .ui-vs-switch{display:flex;width:100%;max-width:100%;box-sizing:border-box}
+  .ui-vs-switch button{flex:1 1 0;min-width:0;height:auto;min-height:36px;white-space:normal;text-align:center;justify-content:center;line-height:1.2;padding:6px 10px}
+}
+/* Segmented choices with long Russian/Armenian labels wrap inside their half instead of widening the card. */
+.ui-segmented label{min-width:0}.ui-segmented span{white-space:normal;height:auto;min-height:32px;text-align:center;line-height:1.2;padding:4px 6px}
+/* Pricing: a quiet "look here" cue on the Monthly option while pay as you go is shown. A thin light travels around the
+   button's edge with a soft breathing halo; it stays inside the switch, never blinks, and is removed for good once the
+   visitor opens Monthly. Reduced motion: a still accent edge instead. */
+@property --ui-cue-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+.ui-pricing-switches button.ui-cue{position:relative;isolation:isolate;color:var(--text)}
+.ui-pricing-switches button.ui-cue::before,.ui-pricing-switches button.ui-cue::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.ui-pricing-switches button.ui-cue::before{padding:1.5px;background:conic-gradient(from var(--ui-cue-angle),transparent 0deg,transparent 210deg,color-mix(in srgb,var(--green) 55%,transparent) 270deg,var(--green) 318deg,color-mix(in srgb,var(--accent-2) 85%,transparent) 340deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:ui-cue-orbit 3.6s linear infinite}
+.ui-pricing-switches button.ui-cue::after{z-index:-1;background:radial-gradient(120% 140% at 50% 50%,var(--green-soft),transparent 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 22%,transparent),0 0 10px color-mix(in srgb,var(--green) 18%,transparent);opacity:.35;animation:ui-cue-breathe 3.6s ease-in-out infinite}
+.ui-pricing-switches button.ui-cue em{box-shadow:0 0 0 1px color-mix(in srgb,var(--green) 28%,transparent)}
+.ui-pricing-switches button.ui-cue:hover::after{opacity:1}
+@keyframes ui-cue-orbit{to{--ui-cue-angle:360deg}}
+@keyframes ui-cue-breathe{0%,100%{opacity:.3}50%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){.ui-pricing-switches button.ui-cue::before{animation:none;background:color-mix(in srgb,var(--green) 45%,transparent)}.ui-pricing-switches button.ui-cue::after{animation:none;opacity:.6}}

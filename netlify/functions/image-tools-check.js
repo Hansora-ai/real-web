@@ -37,7 +37,10 @@ exports.handler = async (event) => {
     if (!ids.taskId) return json(200, { ok: false, status: "pending", error: "missing_task_id", version: VERSION_TAG });
 
     const inputUrls = collectKnownInputUrls(row);
-    const state = await fetchKieState(ids.taskId, inputUrls, debug);
+    // Full Angles runs on GPT Image 2.6 at reAPI (run-image-tools.js); the rest are KIE tasks.
+    const state = row.meta?.provider_api === "reapi-image"
+      ? await require("../../lib/reapi/client.cjs").imageState(ids.taskId)
+      : await fetchKieState(ids.taskId, inputUrls, debug);
 
     if (state.done && state.urls.length) {
       const savedUrls = await markDone({ row, ids, urls: state.urls });

@@ -2,6 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HANSORA • Search Models</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%235b5ce2'/%3E%3Ctext x='50' y='60' font-size='54' text-anchor='middle' fill='white' font-family='Arial'%3EH%3C/text%3E%3C/svg%3E" />
@@ -3502,6 +3509,47 @@
       object-fit:cover !important;
       display:block !important;
     }
+    /* Frame pictures (first/last frame, every model): fill the whole box and show the whole picture, never a small or cropped square. */
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoFirstFrameThumb:has(img),
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoLastFrameThumb:has(img){
+      padding:0 !important;
+      overflow:hidden !important;
+      display:flex !important;
+      align-items:stretch !important;
+      justify-content:stretch !important;
+    }
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoFirstFrameThumb > div,
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoLastFrameThumb > div{
+      width:100% !important;
+      height:100% !important;
+      flex:1 1 100% !important;
+    }
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoFirstFrameThumb .relative,
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoLastFrameThumb .relative,
+    html body.workspace-redesign #seedanceFirstThumb .relative,
+    html body.workspace-redesign #seedanceLastThumb .relative,
+    html body.workspace-redesign #kling30FirstThumb .relative,
+    html body.workspace-redesign #kling30LastThumb .relative,
+    html body.workspace-redesign #startFrameThumb .relative,
+    html body.workspace-redesign #lastFrameThumb .relative{
+      width:100% !important;
+      height:100% !important;
+      border:0 !important;
+      background:#07080d !important;
+    }
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoFirstFrameThumb img,
+    html body.workspace-redesign #videoRefsUploadWrap[class] #videoLastFrameThumb img,
+    html body.workspace-redesign #seedanceFirstThumb img,
+    html body.workspace-redesign #seedanceLastThumb img,
+    html body.workspace-redesign #kling30FirstThumb img,
+    html body.workspace-redesign #kling30LastThumb img,
+    html body.workspace-redesign #startFrameThumb img,
+    html body.workspace-redesign #lastFrameThumb img{
+      width:100% !important;
+      height:100% !important;
+      object-fit:contain !important;
+      display:block !important;
+    }
     body.workspace-redesign .upload-drop-card.drag-over{
       border-color:rgba(129,140,248,.95) !important;
       background:rgba(99,102,241,.16) !important;
@@ -4275,10 +4323,14 @@
     }
 
 	    </style>
-  <script src="/kling4-pricing.js?v=20261022"></script>
+  <script src="/kling4-pricing.js?v=20261125"></script>
+  <script src="/new-image-pricing.js?v=20261125b"></script>
+  <script src="/magi-pricing.js?v=20261125"></script>
+  <script src="/happywan-pricing.js?v=20261209"></script>
+  <script src="/gemini-omni-12-pricing.js?v=20261110"></script>
   <script src="/seedance-pricing.js?v=20261025-prices"></script>
-  <script src="/seedance-draft.js?v=20261024"></script>
-  <script src="/wan-pricing.js?v=20261021"></script>
+  <script src="/video-upscale-ui.js?v=20261130"></script>
+  <script src="/wan-pricing.js?v=20261202"></script>
 <style>
 button[aria-busy="true"] { opacity:1!important;cursor:wait; }
 svg.download-progress-spinner { display:inline-block!important;width:18px!important;height:18px!important;min-width:18px;flex:none;vertical-align:middle;animation:download-progress-rotate .7s linear infinite!important; }
@@ -5128,6 +5180,9 @@ async function __mjFetchNbCheck(params){
     if (!actionsHost) return;
     actionsHost.innerHTML = '';
     const isVideo = String(data.kind || '').toLowerCase() === 'video';
+    if (isVideo && window.createVideoUpscaleAction && window.VideoUpscaleUI && window.VideoUpscaleUI.eligible(data)) {
+      actionsHost.appendChild(window.createVideoUpscaleAction(data, 'wide').button);
+    }
     if (!isVideo) actionsHost.appendChild(button('Create Video', 'create-video', true));
     actionsHost.appendChild(button('Recreate', 'recreate', false));
     actionsHost.appendChild(button('Download', 'download', false));
@@ -5658,8 +5713,16 @@ async function __mjFetchNbCheck(params){
       requestFirstFrame();
     }
 
-    function createSeedanceFinalAction(data) {
-      return window.SeedanceDraftUI.createButton(data, {
+    // "Upscale to 1080p" (KIE Video Upscale) on finished videos below 1080p: cards get a small chip, the preview
+    // window a full-width button. The upscaled copy is added to the history like any other generation.
+    function createVideoUpscaleAction(data, variant) {
+      return window.VideoUpscaleUI.createButton(data, {
+        async uid() {
+          const {data:session} = await supabaseClient.auth.getSession();
+          const id = session?.session?.user?.id || currentUser?.id;
+          if (!id) throw Error('Please log in first.');
+          return id;
+        },
         async token() {
           const {data:session} = await supabaseClient.auth.getSession();
           const token = session?.session?.access_token;
@@ -5668,18 +5731,20 @@ async function __mjFetchNbCheck(params){
         },
         start(runId, original) {
           return createClientRequestPlaceholder({uid:currentUser?.id,runId,
-            model:{id:'seedance25',name:'Seedance 2.5 · 1080p',category:'video'},
-            prompt:original.prompt||'',resolution:'1080p'});
+            model:{id:'video-upscale',name:'Video Upscale · 1080p',category:'video'},
+            prompt:'Video upscale to 1080P',resolution:'1080p'});
         },
-        async accepted(reply, context) {
+        async accepted(reply, context, message) {
           if (!context || context.runId !== reply.run_id) {
             if (context) context.remove();
             await loadRecentHistory();
           } else {
             context.markGenerating();
             context.controller.apply({status:reply.result_url?'ready':'generating',result_url:reply.result_url||null,meta:reply.meta||{}});
-            if (!reply.result_url) startPollGeneration(reply.run_id,[context.controller],reply.taskId||'','reapi-check');
+            if (!reply.result_url) startPollGeneration(reply.run_id,[context.controller],reply.taskId||'','kling4-check');
           }
+          if (window.closePreview) window.closePreview();
+          if (message) showStatus(message,'success');
           await refreshCredits();
         },
         async rejected(error, context) {
@@ -5687,8 +5752,9 @@ async function __mjFetchNbCheck(params){
           showStatus(error.message,'error');
           await refreshCredits();
         }
-      });
+      }, variant || 'chip');
     }
+    window.createVideoUpscaleAction = createVideoUpscaleAction;
 
     function createResultThumb(data) {
       if (!shouldShowResultGeneration(data)) return null;
@@ -5831,7 +5897,7 @@ async function __mjFetchNbCheck(params){
 
       actions.appendChild(state);
       actions.appendChild(getBtn);
-      const finalAction = createSeedanceFinalAction(data);
+      const finalAction = createVideoUpscaleAction(data, 'chip');
       actions.appendChild(finalAction.button);
 
       row.appendChild(meta);
@@ -6107,7 +6173,7 @@ function createResultCard(data) {
       const createVideoBtn = createResultShortcutButton('create-video', 'Create video');
       const recreateBtn = createResultShortcutButton('recreate', 'Recreate');
       const downloadBtn = createResultShortcutButton('download', 'Download');
-      const finalAction = createSeedanceFinalAction(data);
+      const finalAction = createVideoUpscaleAction(data, 'chip');
       downloadBtn.classList.add('hidden');
       createVideoBtn.classList.add('hidden');
       createVideoBtn.addEventListener('click', (event) => {
@@ -6795,7 +6861,7 @@ function createResultCard(data) {
     }
 
     function checkerForCurrentModel(model, endpoint) {
-      return ['seedance25', 'seedance20', 'wan-3'].includes(model?.id) ? 'reapi-check' : 'kie-check';
+      return ['seedance25', 'seedance20', 'wan-3', 'magi-2', 'happywan'].includes(model?.id) ? 'reapi-check' : 'kie-check';
     }
 
     function directResultUrlFromCheck(js) {
@@ -7156,6 +7222,26 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         minCredits: 1.2
       },
 	      {
+	        id: 'nano-banana-3',
+	        name: 'Nano Banana 3',
+        emoji: '🍌',
+        subtitle: 'Text / (Image) → Image',
+        category: 'image',
+        description: 'Nano Banana 3: the newest Google image model for generation and editing, with up to 14 reference images, 1K to 8K.',
+        endpoint: '/.netlify/functions/run-nano-banana-3',
+        needsImage: false,
+        maxFiles: 14,
+        uploadMaxMB: 30,
+        resolutionOptions: ['1K', '2K', '4K', '8K'],
+        defaultResolution: '1K',
+        aspectOptions: ['auto', '1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '4:3', '4:5', '5:4', '8:1', '9:16', '16:9', '21:9'],
+        defaultAspect: 'auto',
+        durations: null,
+	        costLabel: '3⚡–13⚡ per job',
+	        minCredits: 0.3,
+	        isNew: true
+	      },
+	      {
 	        id: 'nano-banana-2-1',
 	        name: 'Nano Banana 2.1',
         emoji: '🍌',
@@ -7243,6 +7329,24 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         minCredits: 1.5
       },
       {
+        id: 'gpt-image-2-6',
+        name: 'GPT Image 2.6',
+        emoji: '🧠',
+        subtitle: 'Text / (Image) → Image',
+        category: 'image',
+        description: 'GPT Image 2.6 Sunburst — the newest OpenAI image model, always at high quality, for text-to-image and image editing.',
+        endpoint: '/.netlify/functions/run-gpt-image-2-6',
+        needsImage: false,
+        maxFiles: 16,
+        uploadMaxMB: 10,
+        aspectOptions: ['auto', '1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
+        defaultAspect: 'auto',
+        durations: null,
+        costLabel: '4⚡ per job',
+        minCredits: 0.4,
+        isNew: true
+      },
+      {
         id: 'gpt-image-2-5',
         name: 'GPT Image 2.5',
         emoji: '🧠',
@@ -7312,6 +7416,45 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         durations: null,
         costLabel: '3⚡ per job',
         minCredits: 0.3
+      },
+      {
+        id: 'seedream-5-5',
+        name: 'Seedream 5.5',
+        emoji: '🎨',
+        subtitle: 'Text / (Image) → Image',
+        category: 'image',
+        description: 'Newest Seedream: photorealistic images and precise edits with up to 10 reference images.',
+        endpoint: '/.netlify/functions/run-seedream-5-5',
+        needsImage: false,
+        maxFiles: 10,
+        uploadMaxMB: 10,
+        aspectOptions: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9'],
+        defaultAspect: '1:1',
+        resolutionOptions: ['1K', '1.5K', '2K'],
+        defaultResolution: '1K',
+        durations: null,
+        costLabel: '',
+        minCredits: 0.3,
+        isNew: true
+      },
+      {
+        id: 'flux-3-klein',
+        name: 'FLUX 3 Klein',
+        emoji: '🎨',
+        subtitle: 'Text / (Image) → Image',
+        category: 'image',
+        description: 'Fast, low-cost FLUX 3 images up to 4K, and edits with up to 10 reference images.',
+        endpoint: '/.netlify/functions/run-flux-3-klein',
+        needsImage: false,
+        maxFiles: 10,
+        uploadMaxMB: 30,
+        aspectOptions: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9', '9:21'],
+        defaultAspect: '1:1',
+        resolutionOptions: ['1K', '2K', '4K'],
+        defaultResolution: '1K',
+        durations: null,
+        costLabel: '',
+        minCredits: 0.15
       },
       {
         id: 'seedream-5-pro',
@@ -7568,6 +7711,34 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         minCredits: 5.9
       },
       {
+        id: 'seedance25-flash',
+        name: 'Seedance 2.5 Flash',
+        emoji: '🌱',
+        subtitle: 'Cheaper Seedance 2.5 · 480p / 720p',
+        category: 'video',
+        description: 'Seedance 2.5 quality at a lower price: 480p or 720p, 4–30 seconds, first/last frame or image, video and audio references.',
+        __flashOf: 'seedance25',
+        isNew: true
+      },
+      {
+        id: 'happywan', name: 'HappyWan', emoji: 'HW', subtitle: 'Text / Frames / Media refs → Video', category: 'video',
+        description: 'HappyWan: videos up to 45 seconds with native speech, sound and music, from a prompt, a first/last frame, or up to 10 images and 5 audio references. Upload a video to edit it: describe what to change, and the result keeps its length and shape. 480p, 720p or 1080p.',
+        endpoint: '/.netlify/functions/run-happywan', needsImage: false, maxFiles: 0,
+        uploadMaxMB: 100, uploadLimitsMB: { image: 30, video: 100, audio: 15 }, specificUpload: 'wan30',
+        aspectOptions: ['adaptive','16:9','9:16','1:1','4:3','3:4','21:9'], defaultAspect: '16:9',
+        resolutionOptions: ['480p','720p','1080p'], defaultResolution: '720p',
+        durations: Array.from({length:44},(_,i)=>i+2), defaultDuration: 5, costLabel: '', minCredits: 1.3, isNew: true
+      },
+      {
+        id: 'magi-2', name: 'MAGI-2', emoji: 'M2', subtitle: 'Text / Frames / Media refs → Video', category: 'video',
+        description: 'MAGI-2: 1080p videos up to 30 seconds with native speech, sound and music, from a prompt, a first/last frame, or up to 10 images, 5 videos and 5 audio references.',
+        endpoint: '/.netlify/functions/run-magi-2', needsImage: false, maxFiles: 0,
+        uploadMaxMB: 100, uploadLimitsMB: { image: 30, video: 100, audio: 15 }, specificUpload: 'wan30',
+        aspectOptions: ['16:9','9:16','1:1','4:3','3:4','21:9'], defaultAspect: '16:9',
+        resolutionOptions: ['1080p'], defaultResolution: '1080p',
+        durations: Array.from({length:27},(_,i)=>i+4), costLabel: '', minCredits: 4.6, isNew: true
+      },
+      {
         id: 'kling40', name: 'Kling 4.0', emoji: 'K4', subtitle: 'Text / Image / Video / Voice → Video', category: 'video',
         description: 'Kling 4.0 with image, video and voice references, native audio, and 3–30 second videos.',
         endpoint: '/.netlify/functions/run-kling-40', needsImage: false, maxFiles: 0,
@@ -7576,7 +7747,17 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         resolutionOptions: ['720p','1080p'], defaultResolution: '720p',
         durations: Array.from({length:28},(_,i)=>i+3), costLabel: '', minCredits: 5.7, isNew: true
       },
+      {
+        id: 'kling40-flash', name: 'Kling 4.0 Flash', emoji: 'K4', subtitle: 'Text / First frame / Image / Video → Video', category: 'video',
+        description: 'Faster, cheaper Kling 4.0 at 720p: a first frame, or up to 10 image and 5 video references, native audio, and 3–20 second videos.',
+        endpoint: '/.netlify/functions/run-kling-40-flash', needsImage: false, maxFiles: 0,
+        uploadMaxMB: 10, uploadLimitsMB: { image: 10, video: 10, audio: 10 }, specificUpload: 'kling40',
+        aspectOptions: ['auto','16:9','9:16','1:1','21:9','4:3','3:4'], defaultAspect: 'auto',
+        resolutionOptions: ['720p'], defaultResolution: '720p',
+        durations: Array.from({length:18},(_,i)=>i+3), costLabel: '', minCredits: 3.7, isNew: true
+      },
       { id:'henshin', name:'Henshin', emoji:'H', category:'video', subtitle:'Transform the scene. Keep the motion.', __navTo:'/henshin.html', isTop:true },
+      { id:'motion-studio', name:'Motion Studio', emoji:'M', category:'video', subtitle:'AI adds animations to your talking video', __navTo:'/motion-studio.html', isNew:true },
       {
         id: 'seedance20',
         name: 'Seedance 2.0',
@@ -7618,6 +7799,27 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
         costLabel: 'Mini 1.3⚡/s',
         minCredits: 5.2
+      },
+      {
+        id: 'gemini-omni-flash-1-2',
+        name: 'Gemini Omni 1.2 Flash',
+        emoji: 'GF',
+        subtitle: 'Text / Frames / Image / Video → Video',
+        category: 'video',
+        description: 'Gemini Omni 1.2 Flash: 3-15 s videos with sound, first/last frame, up to 6 reference images, or editing a video of up to 15 s.',
+        endpoint: '/.netlify/functions/run-gemini-omni-flash-1-2',
+        needsImage: false,
+        maxFiles: 0,
+        uploadMaxMB: 100,
+        specificUpload: 'geminiOmni',
+        aspectOptions: ['16:9', '9:16', 'auto'],
+        defaultAspect: '16:9',
+        resolutionOptions: ['360p', '720p', '1080p', '4K'],
+        defaultResolution: '720p',
+        durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        costLabel: '',
+        minCredits: 1,
+        isNew: true
       },
       {
         id: 'gemini-omni-flash-1-1',
@@ -7676,8 +7878,8 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         resolutionOptions: ['480p', '720p', '1080p'],
         defaultResolution: '1080p',
         durations: Array.from({ length: 29 }, (_, index) => index + 2),
-        costLabel: '480p 6⚡/s · 720p 10⚡/s · 1080p 20⚡/s',
-        minCredits: 1.2
+        costLabel: '480p 5⚡/s · 720p 9.1⚡/s · 1080p 20⚡/s',
+        minCredits: 1
       },
       {
         id: 'wan27-video',
@@ -7879,9 +8081,9 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     let currentVeoVariant = 'fast'; // 'lite' | 'fast' | 'quality'
     let uploadedFiles = [];
     // Models that should APPEND images when user uploads again (multi-image support)
-	    const __MULTI_APPEND_IMAGE_MODELS = new Set(['nano-banana-2-1', 'seedream-5-flash', 'nano-banana-pro', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana', 'gpt-image-1', 'gpt-image-1.5', 'gpt-image-2-5', 'gpt-image-2', 'seedream-4-5', 'seedream-5-lite', 'seedream-5-pro', 'grok-image', 'wan-2-7-image', 'qwen-2']);
-	    const IMAGE_MODEL_ORDER = ['nano-banana-2-1', 'gpt-image-2-5', 'gpt-image-2', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana-pro', 'seedream-5-flash', 'seedream-5-pro', 'seedream-5-lite', 'grok-image'];
-    const VIDEO_MODEL_ORDER = ['seedance25', 'kling40', 'henshin', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
+	    const __MULTI_APPEND_IMAGE_MODELS = new Set(['nano-banana-3', 'nano-banana-2-1', 'seedream-5-5', 'flux-3-klein', 'seedream-5-flash', 'nano-banana-pro', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana', 'gpt-image-1', 'gpt-image-1.5', 'gpt-image-2-6', 'gpt-image-2-5', 'gpt-image-2', 'seedream-4-5', 'seedream-5-lite', 'seedream-5-pro', 'grok-image', 'wan-2-7-image', 'qwen-2']);
+	    const IMAGE_MODEL_ORDER = ['nano-banana-3', 'nano-banana-2-1', 'gpt-image-2-6', 'seedream-5-5', 'gpt-image-2-5', 'gpt-image-2', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana-pro', 'seedream-5-flash', 'seedream-5-pro', 'seedream-5-lite', 'flux-3-klein', 'grok-image'];
+    const VIDEO_MODEL_ORDER = ['seedance25', 'seedance25-flash', 'happywan', 'magi-2', 'kling40-flash', 'kling40', 'henshin', 'motion-studio', 'gemini-omni-flash-1-2', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
 
     function normalizeUnlimitedValue(value) {
       return String(value || '').trim().toLowerCase();
@@ -8031,6 +8233,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
     function getModelLogoText(model) {
       const id = String(model?.id || '');
+	      if (id === 'gpt-image-2-6') return 'G26';
 	      if (id === 'gpt-image-2-5') return 'G25';
 	      if (id === 'gpt-image-2') return 'G2';
 	      if (id.includes('gpt')) return 'AI';
@@ -8039,12 +8242,13 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id === 'nano-banana-pro') return 'NP';
       if (id.includes('nano')) return 'NB';
       if (id.includes('seedream')) return 'S';
+      if (id.includes('flux')) return 'FX';
       if (id.includes('grok')) return '𝕏';
       if (id.includes('wan')) return 'W';
       if (id.includes('happyhorse')) return 'HH';
       if (id.includes('qwen')) return 'Q';
       if (id.includes('z-image')) return 'Z';
-      if (id === 'seedance25') return 'S25';
+      if (id === 'seedance25' || id === 'seedance25-flash') return 'S25';
       if (id === 'seedance20-mini') return 'SM';
       if (id.includes('seedance20')) return 'S2';
       if (id.includes('gemini-omni')) return 'GO';
@@ -8067,7 +8271,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id.includes('happyhorse')) return 'seedance';
       if (id.includes('qwen')) return 'qwen';
       if (id.includes('z-image')) return 'z';
-      if (id.includes('seedance20') || id === 'seedance25') return 'seedance';
+      if (id.includes('seedance20') || id.startsWith('seedance25')) return 'seedance';
       if (id.includes('gemini-omni')) return 'seedance';
       if (id.includes('kling')) return 'kling';
       if (id.includes('veo')) return 'veo';
@@ -8080,17 +8284,21 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
     function getModelLogoUrl(model) {
       const id = String(model?.id || '').toLowerCase();
+      if (id === 'happywan') return '/icons/happywan.svg';
       if (id.includes('gpt-image')) return MODEL_LOGO_BASE_URL + '2.png';
       if (id.includes('nano-banana')) return MODEL_LOGO_BASE_URL + '13.png';
       if (id.includes('seedream')) return MODEL_LOGO_BASE_URL + '5.png';
       if (id.includes('grok')) return MODEL_LOGO_BASE_URL + '4.png';
       if (id.includes('wan') || id.includes('qwen') || id.includes('z-image')) return MODEL_LOGO_BASE_URL + '6.png';
-      if (id.includes('seedance20') || id === 'seedance25') return MODEL_LOGO_BASE_URL + '5.png';
+      if (id.includes('seedance20') || id.startsWith('seedance25')) return MODEL_LOGO_BASE_URL + '5.png';
       if (id.includes('gemini-omni') || id.includes('veo')) return MODEL_LOGO_BASE_URL + '3.png';
       if (id.includes('happyhorse')) return MODEL_LOGO_BASE_URL + '15.png';
       if (id === 'henshin') return '/icons/henshin.svg';
+      if (id === 'motion-studio') return '/icons/motion-studio.svg';
       if (id.includes('kling')) return MODEL_LOGO_BASE_URL + '14.png';
       if (id.includes('aleph')) return MODEL_LOGO_BASE_URL + '16.png';
+      if (id.includes('flux')) return '/icons/flux.svg';
+      if (id === 'magi-2') return '/icons/magi.svg';
       return '';
     }
 
@@ -8269,10 +8477,10 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         kling30ElementsThumbs: { inputId: 'kling30ElementsInput', kind: 'image', max: 4 }
       };
       if (id === 'videoRefVideosThumbs') {
-        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && ['wan-3','kling40'].includes(currentModel.id) ? 5 : 3 };
+        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3 };
       }
       if (id === 'videoRefAudioThumbs') {
-        return { inputId: 'videoRefAudioInput', kind: 'audio', max: currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && currentModel.id === 'wan-3' ? 5 : 1) };
+        return { inputId: 'videoRefAudioInput', kind: 'audio', max: currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan'].includes(currentModel.id) ? 5 : 1) };
       }
       if (id === 'seedanceImageRefsThumbs') {
         return { inputId: 'seedanceImageRefsInput', kind: 'image', max: getSeedanceReferenceLimit('image') };
@@ -8286,7 +8494,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id === 'videoRefImagesThumbs') {
         const max = currentModel && currentModel.id === 'grok-video'
           ? getGrokVideoImageLimit()
-          : (currentModel && currentModel.id.startsWith('gemini-omni') ? 7 : (currentModel && ['wan-3','kling40'].includes(currentModel.id) ? 10 : 9));
+          : (currentModel && currentModel.id.startsWith('gemini-omni') ? 7 : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9));
         return { inputId: 'videoRefImagesInput', kind: 'image', max };
       }
       return byId[id] || null;
@@ -8410,6 +8618,8 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     let currentResolution = '1K';
     let currentSoraTier = 'base';
     let currentWanTier = 'normal';
+    // GPT Image 2.6: how much the model plans before drawing (same size and price at every level).
+    let currentGptComplexity = 'medium';
     let currentMotionModel = 'kling26';
     let currentSeedanceVariant = 'standard';
     let seedanceFirstFrameFile = null;
@@ -8525,7 +8735,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	    }
 
 	    function getPromptMentionImageItems() {
-          if(currentModel?.id==='kling40') return videoRefImageFiles.map((file,index)=>({file,key:getPromptMentionFileKey(file),label:'image_'+(index+1),url:getPromptMentionPreviewUrl(file)}));
+          if(['kling40','kling40-flash'].includes(currentModel?.id)) return videoRefImageFiles.map((file,index)=>({file,key:getPromptMentionFileKey(file),label:'image_'+(index+1),url:getPromptMentionPreviewUrl(file)}));
 	      const files = [];
 	      const seen = new Set();
 	      const addFile = (file) => {
@@ -9021,7 +9231,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       return files;
     }
 
-    function applyReusableImagesToCurrentModel(files) {
+    function applyReusableImagesToCurrentModel(files, { fromArticle = false } = {}) {
       const imageFiles = (files || []).filter((file) => file && (fileIsKind(file, 'image') || fileHasGenericMime(file)));
       if (!currentModel || !imageFiles.length) return false;
       clearPreviewInputValues();
@@ -9046,16 +9256,21 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         syncSeedanceInputLocks();
         return true;
       }
-      if (currentModel.specificUpload === 'grokVideo' || currentModel.specificUpload === 'geminiOmni') {
-        const limit = currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : 7;
+      const wanArticle = fromArticle && currentModel.specificUpload === 'wan30';
+      if (wanArticle || currentModel.specificUpload === 'grokVideo' || currentModel.specificUpload === 'geminiOmni') {
+        const limit = wanArticle
+          ? getListUploadConfig('videoRefImagesThumbs').max
+          : (currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : currentModel.id === 'gemini-omni-flash-1-2' ? 6 : 7);
         videoRefImageFiles = imageFiles.slice(0, limit);
         renderFileListThumbs(videoRefImageFiles, document.getElementById('videoRefImagesThumbs'), (index) => {
           videoRefImageFiles.splice(index, 1);
           const input = document.getElementById('videoRefImagesInput');
           if (input) input.value = '';
+          if (wanArticle) syncVideoRefsInputLocks();
           updateCostDisplay();
           updateRunButtonLabel();
         });
+        if (wanArticle) syncVideoRefsInputLocks();
         updateCostDisplay();
         updateRunButtonLabel();
         return true;
@@ -9112,13 +9327,21 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     }
 
     function selectWorkspaceModel(id, options = {}) {
-      const next = MODELS.find((m) => m.id === id);
+      let next = MODELS.find((m) => m.id === id);
       if (!next) return;
+      if (next.__flashOf) {
+        currentSeedanceVariant = 'flash';
+        next = MODELS.find((m) => m.id === next.__flashOf);
+        if (!next) return;
+      } else if (next.id === 'seedance25') {
+        currentSeedanceVariant = 'standard';
+      }
       if (next.__navTo) { window.location.href = next.__navTo; return; }
       const shouldPreserveUploads = options.preserveUploads !== false;
       const reusableImages = shouldPreserveUploads ? collectReusableImageFiles() : [];
       currentModel = next;
       if (next.id === 'kling40') { videoFirstFrameFile = null; videoLastFrameFile = null; videoSourceFile = null; }
+      if (next.id === 'kling40-flash') { videoLastFrameFile = null; videoSourceFile = null; }
       currentMode = next.category === 'video' ? 'video' : 'image';
       const btnImage = document.getElementById('btnModeImage');
       const btnVideo = document.getElementById('btnModeVideo');
@@ -9160,19 +9383,33 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         'seedance20': 'seedance20',
         'seedance-2.5': 'seedance25',
         'seedance25': 'seedance25',
+        'seedance25-flash': 'seedance25-flash',
+        'seedance-2.5-flash': 'seedance25-flash',
+        'seedance-2-5-flash': 'seedance25-flash',
+        'seedance25flash': 'seedance25-flash',
         'seedance-2-mini': 'seedance20-mini',
         'seedance-2.0-mini': 'seedance20-mini',
         'seedance20-mini': 'seedance20-mini',
         'gemini-omni-flash': 'gemini-omni-flash-1-1',
         'gemini-omni-1.1-flash': 'gemini-omni-flash-1-1',
         'gemini-omni-flash-1-1': 'gemini-omni-flash-1-1',
+        'gemini-omni-flash-1-2': 'gemini-omni-flash-1-2',
+        'gemini-omni-1.2-flash': 'gemini-omni-flash-1-2',
         'gemini-omni': 'gemini-omni-video',
 	        'geminiomni': 'gemini-omni-video',
 	        'gemini-omni-video': 'gemini-omni-video',
 	        'nano-banana-2-lite': 'nano-banana-2-lite',
+	        'nano-banana-3.0': 'nano-banana-3',
 	        'nano-banana-2.1': 'nano-banana-2-1',
           'seedream-5.0-flash': 'seedream-5-flash',
+          'seedream-5.5': 'seedream-5-5',
+          'flux-3': 'flux-3-klein',
+          'kling-4-flash': 'kling40-flash',
+          'magi2': 'magi-2',
+          'happy-wan': 'happywan',
           'nanobanana2lite': 'nano-banana-2-lite',
+	        'gpt-image-2.6': 'gpt-image-2-6',
+	        'gptimage26': 'gpt-image-2-6',
 	        'gpt-image-2.5': 'gpt-image-2-5',
 	        'gptimage25': 'gpt-image-2-5',
 	        'seedream-5-pro': 'seedream-5-pro',
@@ -9266,7 +9503,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       items.forEach((model) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const active = currentModel && (currentModel.id === model.id || (model.id === 'veo31-lite' && ['veo31-lite','veo31-fast','veo31'].includes(currentModel.id)));
+        const active = currentModel && (model.id === 'seedance25-flash' ? seedance25FlashSelected() : model.id === 'seedance25' ? (currentModel.id === 'seedance25' && !seedance25FlashSelected()) : currentModel.id === model.id || (model.id === 'veo31-lite' && ['veo31-lite','veo31-fast','veo31'].includes(currentModel.id)));
         btn.className = 'model-tab' + (active ? ' active' : '');
         const newMark = model.isTop ? '<span class="model-top-badge">Top</span>' : model.isNew ? '<span class="text-[9px] font-bold uppercase tracking-wide text-emerald-300">NEW</span>' : '';
         btn.innerHTML = modelLogoHTML(model) + '<span>' + model.name + '</span>' + newMark;
@@ -9352,7 +9589,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
 
     function updateModelButtonLabels() {
-      const labelText = currentModel ? currentModel.name : 'Choose model';
+      const labelText = currentModel ? (seedance25FlashSelected() ? 'Seedance 2.5 Flash' : currentModel.name) : 'Choose model';
       const btnLabel = document.getElementById('modelButtonLabel');
       if (btnLabel) btnLabel.textContent = labelText;
 
@@ -9383,9 +9620,15 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	      if (!model) return null;
 	      if (model.id === 'nano-banana-pro') return currentResolution === '4K' ? 1.5 : 1.2;
 	      if (model.id === 'nano-banana-2') return currentResolution === '4K' ? 1.3 : (currentResolution === '2K' ? 0.8 : 0.5);
+	      if (model.id === 'nano-banana-3') return ({ '1K': 0.3, '2K': 0.5, '4K': 0.7, '8K': 1.3 })[currentResolution || '1K'] ?? 0.3;
 	      if (model.id === 'nano-banana-2-1') return currentResolution === '4K' ? 0.7 : (currentResolution === '2K' ? 0.5 : 0.3);
           if (model.id === 'seedream-5-flash') return 0.3;
+          // Seedream 5.5 also bills each uploaded image; FLUX 3 Klein references are free (new-image-pricing.js).
+          if (model.id === 'seedream-5-5' || model.id === 'flux-3-klein') {
+            try { return window.NewImagePricing.quote(model.id, { resolution: currentResolution || '1K', imageCount: model === currentModel ? Math.min(10, uploadedFiles.length) : 0 }).internalCredits; } catch { return null; }
+          }
           if (model.id === 'nano-banana-2-lite') return 0.3;
+	      if (model.id === 'gpt-image-2-6') return 0.4;
 	      if (model.id === 'gpt-image-2' || model.id === 'gpt-image-2-5') return currentResolution === '4K' ? 1.2 : (currentResolution === '2K' ? 0.7 : 0.5);
 	      if (model.id === 'seedream-5-pro') return currentResolution === '2K' ? 1 : 0.5;
       if (model.id === 'wan-2-7-image') return currentWanTier === 'pro' ? 1 : 0.5;
@@ -9396,6 +9639,23 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         const seconds = Math.max(1, Number(currentDuration || 5));
         const rate = currentResolution === '1080p' ? 2 : 1.5;
         return Number((seconds * rate).toFixed(1));
+      }
+      if (model.id === 'happywan') {
+        // Per second at the chosen resolution; images and audio are free. With an uploaded video it is a video edit:
+        // the result keeps the video's length, so the video's seconds are billed twice (input + output).
+        const inputSeconds = videoFirstFrameFile || videoLastFrameFile ? 0 : wan3InputSeconds();
+        if (inputSeconds === null) return null;
+        const edit = !videoFirstFrameFile && !videoLastFrameFile && videoRefVideoFiles.length > 0;
+        try { return window.HappyWanPricing.quote({ resolution: currentResolution || '720p', duration: Number(currentDuration || 5), inputSeconds, edit }).internalCredits; } catch { return null; }
+      }
+      if (model.id === 'magi-2') {
+        // $0.08/s at 1080p; references are free, so only the length sets the price.
+        try { return window.MagiPricing.quote({ duration: Number(currentDuration || 5) }).internalCredits; } catch { return null; }
+      }
+      if (model.id === 'kling40-flash') {
+        const inputSeconds = videoFirstFrameFile ? 0 : wan3InputSeconds();
+        if (inputSeconds === null) return null;
+        try { return window.Kling4Pricing.quote({resolution:'720p',duration:Number(currentDuration||5),inputSeconds,flash:true}).internalCredits; } catch { return null; }
       }
       if (model.id === 'kling40') {
         const inputSeconds = wan3InputSeconds();
@@ -9432,6 +9692,13 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         const seconds = Math.max(1, Number(currentDuration || 5));
         return Number((seconds * 1.3).toFixed(1));
       }
+	      if (model.id === 'gemini-omni-flash-1-2') {
+	        // Per second (public/gemini-omni-12-pricing.js); an edit is priced by its source video's length.
+	        const firstAndLast = !!(videoFirstFrameFile && videoLastFrameFile);
+	        const seconds = Math.max(3, Math.min(firstAndLast ? 10 : 15, Math.round(Number(currentDuration || 4))));
+	        const inputSeconds = videoSourceFile ? Math.min(15, Number(geminiOmniSourceDuration) || 15) : 0;
+	        return window.GeminiOmni12Pricing.quote({ resolution: currentResolution, duration: seconds, inputSeconds, firstAndLast }).internalCredits;
+	      }
 	      if (model.id === 'gemini-omni-flash-1-1') {
 	        const hasVideoInput = !!videoSourceFile;
 	        if (hasVideoInput) return currentResolution === '4K' ? 16 : 11;
@@ -9593,6 +9860,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     function isResolutionAllowedForCurrentModel(val) {
       if (!currentModel) return true;
       if (currentModel.id === 'seedance20' && currentSeedanceVariant === 'fast') return val === '720p';
+      if (seedance25FlashSelected()) return val === '480p' || val === '720p';
       if (currentModel.id !== 'gpt-image-2') return true;
       if (currentAspect === 'auto') return val === '1K';
       if (currentAspect === '1:1') return val === '1K' || val === '2K';
@@ -9666,7 +9934,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       const durationPills = document.getElementById('durationPills');
       const opts = getDurationOptionsForCurrentModel();
       const durationCurrentLabel = document.getElementById('durationCurrentLabel');
-      if (seedance25UsesSourceVideoSettings()) {
+      if (seedance25UsesSourceVideoSettings() || happyWanEditsVideo()) {
         if (durationBlock) durationBlock.classList.add('hidden');
         if (durationPills) durationPills.innerHTML = '';
         if (durationCurrentLabel) durationCurrentLabel.textContent = 'Source';
@@ -9948,7 +10216,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       const veoQualityLabel = document.getElementById('veoQualityLabel');
 
       currentAspect = currentModel.defaultAspect || (currentModel.aspectOptions && currentModel.aspectOptions[0]) || null;
-      currentDuration = currentModel.durations && currentModel.durations.length ? currentModel.durations[0] : null;
+      currentDuration = currentModel.defaultDuration || (currentModel.durations && currentModel.durations.length ? currentModel.durations[0] : null);
       currentResolution = currentModel.defaultResolution || (currentModel.category === 'image' ? '1K' : '720p');
 
       // Veo Fast / Quality toggle (only for Veo 3.1)
@@ -9982,6 +10250,31 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
           veoQualityPills.appendChild(makeBtn('Normal', 'normal'));
           veoQualityPills.appendChild(makeBtn('Pro', 'pro'));
         }
+      } else if (currentModel.id === 'gpt-image-2-6') {
+        if (veoQualityLabel) veoQualityLabel.textContent = 'Detail';
+        currentWanTier = 'normal';
+        currentVeoFamily = null;
+        currentVeoVariant = 'fast';
+        if (!['low', 'medium', 'high'].includes(currentGptComplexity)) currentGptComplexity = 'medium';
+        if (veoQualityBlock) veoQualityBlock.classList.remove('hidden');
+        if (veoQualityPills) {
+          veoQualityPills.innerHTML = '';
+          [['Simple', 'low'], ['Balanced', 'medium'], ['Complex', 'high']].forEach(([label, level]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.className = 'px-3 py-1 text-[11px] chip border-r border-white/10 last:border-r-0';
+            if (level === currentGptComplexity) b.classList.add('chip-active');
+            b.addEventListener('click', () => {
+              currentGptComplexity = level;
+              Array.from(veoQualityPills.querySelectorAll('button')).forEach(x => x.classList.remove('chip-active'));
+              b.classList.add('chip-active');
+              updateCostDisplay();
+              updateRunButtonLabel();
+            });
+            veoQualityPills.appendChild(b);
+          });
+        }
       } else if (currentModel.id === 'seedance20') {
         if (veoQualityLabel) veoQualityLabel.textContent = 'Model';
         currentWanTier = 'normal';
@@ -10010,6 +10303,37 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
           };
           veoQualityPills.appendChild(makeBtn('Seedance 2.0', 'standard'));
           veoQualityPills.appendChild(makeBtn('Fast', 'fast'));
+        }
+      } else if (currentModel.id === 'seedance25') {
+        if (veoQualityLabel) veoQualityLabel.textContent = 'Model';
+        currentWanTier = 'normal';
+        currentVeoFamily = null;
+        currentVeoVariant = 'fast';
+        currentSeedanceVariant = currentSeedanceVariant === 'flash' ? 'flash' : 'standard';
+        if (currentSeedanceVariant === 'flash' && currentResolution === '1080p') currentResolution = '720p';
+        if (veoQualityBlock) veoQualityBlock.classList.remove('hidden');
+        if (veoQualityPills) {
+          veoQualityPills.innerHTML = '';
+          const makeBtn = (label, val) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.className = 'px-3 py-1 text-[11px] chip border-r border-white/10 last:border-r-0';
+            if (val === currentSeedanceVariant) b.classList.add('chip-active');
+            b.addEventListener('click', () => {
+              currentSeedanceVariant = val;
+              if (val === 'flash' && currentResolution === '1080p') currentResolution = '720p';
+              Array.from(veoQualityPills.querySelectorAll('button')).forEach(x => x.classList.remove('chip-active'));
+              b.classList.add('chip-active');
+              renderResolutionControls();
+              updateModelButtonLabels();
+              updateCostDisplay();
+              updateRunButtonLabel();
+            });
+            return b;
+          };
+          veoQualityPills.appendChild(makeBtn('Seedance 2.5', 'standard'));
+          veoQualityPills.appendChild(makeBtn('Flash', 'flash'));
         }
       } else if (isMotionControl) {
         if (veoQualityLabel) veoQualityLabel.textContent = 'Model';
@@ -10120,7 +10444,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       
 
       // Aspect pills
-      if (currentModel.aspectOptions && currentModel.aspectOptions.length) {
+      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !happyWanEditsVideo()) {
         aspectBlock.classList.remove('hidden');
         aspectPills.innerHTML = '';
         currentModel.aspectOptions.forEach((val) => {
@@ -10459,17 +10783,20 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (hint) hint.textContent = '';
       if (imageLabel) imageLabel.textContent = 'Upload images';
       if (imageInput) imageInput.multiple = true;
-      const isGeminiFlash = kind === 'geminiOmni' && currentModel && currentModel.id === 'gemini-omni-flash-1-1';
-      const showsFirstFrame = kind === 'wan27' || kind === 'wan30' || kind === 'happyhorse' || isGeminiFlash;
+      const isGeminiFlash = kind === 'geminiOmni' && currentModel && currentModel.id.startsWith('gemini-omni-flash');
+      // Gemini Omni 1.2 Flash has no voice presets.
+      const hasGeminiVoices = kind === 'geminiOmni' && !(currentModel && currentModel.id === 'gemini-omni-flash-1-2');
+      const isKlingFlash = kind === 'kling40' && currentModel && currentModel.id === 'kling40-flash';
+      const showsFirstFrame = kind === 'wan27' || kind === 'wan30' || kind === 'happyhorse' || isGeminiFlash || isKlingFlash;
       const showsLastFrame = kind === 'wan27' || kind === 'wan30' || isGeminiFlash;
       const showsSourceVideo = kind === 'wan27' || kind === 'happyhorse' || kind === 'geminiOmni';
       const showsVideoReferences = kind === 'wan27' || kind === 'wan30' || kind === 'kling40';
-      const showsAudioReferences = kind === 'wan27' || kind === 'wan30' || kind === 'kling40';
+      const showsAudioReferences = kind === 'wan27' || kind === 'wan30' || (kind === 'kling40' && !isKlingFlash);
       show('videoFramesSection', showsFirstFrame || showsLastFrame);
       show('videoImageReferencesSection', true);
       show('videoVideoReferencesSection', showsSourceVideo || showsVideoReferences);
       show('videoAudioReferencesSection', showsAudioReferences);
-      show('geminiVoiceSection', kind === 'geminiOmni');
+      show('geminiVoiceSection', hasGeminiVoices);
       show('wanPromptExtendSection', kind === 'wan27');
       show('videoFirstFrameControl', showsFirstFrame);
       show('videoLastFrameControl', showsLastFrame);
@@ -10477,7 +10804,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       show('videoRefImagesControl', true);
       show('videoRefVideosControl', showsVideoReferences);
       show('videoRefAudioControl', showsAudioReferences);
-      show('geminiAudioIdsControl', kind === 'geminiOmni');
+      show('geminiAudioIdsControl', hasGeminiVoices);
       show('wanPromptExtendControl', kind === 'wan27');
       syncUploadButtonCopy();
       if (typeof syncVideoRefsInputLocks === 'function') syncVideoRefsInputLocks();
@@ -10500,7 +10827,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       }
 
       // AR
-      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !seedance25UsesAdaptiveAspect()) {
+      if (currentModel.aspectOptions && currentModel.aspectOptions.length && !seedance25UsesAdaptiveAspect() && !happyWanEditsVideo()) {
         arBtn.classList.remove('hidden');
         arLabel.textContent = currentAspect || currentModel.aspectOptions[0];
       } else {
@@ -10509,7 +10836,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
       // Duration (ONLY for video models that actually have durations)
       const durationOptions = getDurationOptionsForCurrentModel();
-      if (currentModel.category === 'video' && durationOptions.length && !seedance25UsesSourceVideoSettings()) {
+      if (currentModel.category === 'video' && durationOptions.length && !seedance25UsesSourceVideoSettings() && !happyWanEditsVideo()) {
         durBtn.classList.remove('hidden');
         const val = (currentDuration != null ? String(currentDuration) : String(durationOptions[0]));
         durLabel.textContent = val + 's';
@@ -11029,6 +11356,23 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	      }
 	    }
 
+	    // Gemini Omni 1.2 Flash edits the whole video (up to 15 s, no trimming); the price follows its length.
+	    async function checkGemini12SourceVideo(file) {
+	      geminiOmniSourceDuration = await readVideoFileDuration(file) || 0;
+	      if (videoSourceFile !== file) return;
+	      if (geminiOmniSourceDuration > 15.05) {
+	        videoSourceFile = null;
+	        geminiOmniSourceDuration = 0;
+	        const input = document.getElementById('videoSourceInput');
+	        if (input) input.value = '';
+	        renderSingleThumb(null, document.getElementById('videoSourceThumb'));
+	        showStatus('Gemini Omni 1.2 Flash edits a video of up to 15 seconds. Trim it and try again.', 'error');
+	      }
+	      syncVideoRefsInputLocks();
+	      updateCostDisplay();
+	      updateRunButtonLabel();
+	    }
+
 	    function openGeminiOmniTrimModal(file) {
 	      if (!file || !currentModel || !currentModel.id.startsWith('gemini-omni')) return;
 	      const overlay = document.getElementById('geminiOmniTrimOverlay');
@@ -11094,6 +11438,21 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (card) card.classList.toggle('control-disabled', !!disabled);
     }
 
+    // Seedance 2.5 Flash: the cheaper Seedance 2.5 option (480p/720p, no 1080p draft finish), sent as variant 'flash'.
+    function seedance25FlashSelected() {
+      return !!(currentModel && currentModel.id === 'seedance25' && currentSeedanceVariant === 'flash');
+    }
+    // HappyWan edits an uploaded video: reAPI sets the length and shape from the video, so hide Duration and AR.
+    function happyWanEditsVideo() {
+      return !!(currentModel && currentModel.id === 'happywan' && videoRefVideoFiles.length && !videoFirstFrameFile && !videoLastFrameFile);
+    }
+    function syncHappyWanEditControls() {
+      if (!currentModel || currentModel.id !== 'happywan') return;
+      const aspectBlock = document.getElementById('aspectBlock');
+      if (aspectBlock) aspectBlock.classList.toggle('hidden', happyWanEditsVideo());
+      renderDurationControls();
+      updateMobileQuickOptions();
+    }
     function seedance25UsesSourceVideoSettings() {
       return !!(currentModel && currentModel.id === 'seedance25' && seedanceVideoRefFiles.length === 1);
     }
@@ -11369,6 +11728,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     }
     function getSeedanceReferenceLimit(kind) {
       const defaults = { image: 9, video: 3, audio: 3 };
+      if (seedance25FlashSelected()) return { image: 10, video: 5, audio: 5 }[kind] || 1;
       const configured = currentModel && currentModel.referenceLimits;
       return Math.max(1, Number(configured && configured[kind] || defaults[kind] || 1));
     }
@@ -11488,21 +11848,24 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     }
 
     function usesExclusiveVideoFramePair() {
-      return !!(currentModel && (currentModel.id === 'gemini-omni-flash-1-1' || currentModel.id === 'wan-3'));
+      return !!(currentModel && (currentModel.id.startsWith('gemini-omni-flash') || currentModel.id === 'wan-3' || currentModel.id === 'magi-2' || currentModel.id === 'happywan' || currentModel.id === 'kling40-flash'));
     }
 
     function hasVideoReferenceInputs() {
       if (!currentModel) return false;
-      if (currentModel.id === 'gemini-omni-flash-1-1') {
-        return !!(videoSourceFile || videoRefImageFiles.length || geminiOmniAudioIds.length);
+      if (currentModel.id.startsWith('gemini-omni-flash')) {
+        return !!(videoSourceFile || videoRefImageFiles.length || (currentModel.id === 'gemini-omni-flash-1-1' && geminiOmniAudioIds.length));
       }
       if (currentModel.id === 'wan-3') {
         return !!(videoRefImageFiles.length || videoRefVideoFiles.length || videoRefAudioFiles.length);
       }
+      if (currentModel.id === 'kling40-flash') return !!(videoRefImageFiles.length || videoRefVideoFiles.length);
+      if (currentModel.id === 'magi-2' || currentModel.id === 'happywan') return !!(videoRefImageFiles.length || videoRefVideoFiles.length || videoRefAudioFiles.length);
       return false;
     }
 
     function syncVideoRefsInputLocks() {
+      syncHappyWanEditControls();
       const lastControl = document.getElementById('videoLastFrameControl');
       const lastIsVisible = !!(lastControl && !lastControl.classList.contains('hidden'));
       if (lastIsVisible && !videoFirstFrameFile && videoLastFrameFile) clearVideoLastFrame();
@@ -11690,7 +12053,8 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	        updateRunButtonLabel();
 	        syncVideoRefsInputLocks();
 	      });
-	      if (videoSourceFile && currentModel && currentModel.id.startsWith('gemini-omni')) openGeminiOmniTrimModal(videoSourceFile);
+	      if (videoSourceFile && currentModel && currentModel.id === 'gemini-omni-flash-1-2') checkGemini12SourceVideo(videoSourceFile);
+	      else if (videoSourceFile && currentModel && currentModel.id.startsWith('gemini-omni')) openGeminiOmniTrimModal(videoSourceFile);
 	      updateCostDisplay();
 	      updateRunButtonLabel();
 	      syncVideoRefsInputLocks();
@@ -11702,7 +12066,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         showStatus('Remove the frames before adding image references.', 'error');
         return;
       }
-      const max = currentModel && currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : (currentModel && currentModel.id.startsWith('gemini-omni') ? (videoSourceFile ? 5 : 7) : (currentModel && ['wan-3','kling40'].includes(currentModel.id) ? 10 : 9));
+      const max = currentModel && currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : (currentModel && currentModel.id.startsWith('gemini-omni') ? (videoSourceFile ? 5 : (currentModel.id === 'gemini-omni-flash-1-2' ? 6 : 7)) : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9));
       videoRefImageFiles = appendFilesWithLimit(videoRefImageFiles, e.target.files, max, 'image/*');
       e.target.value = '';
       renderFileListThumbs(videoRefImageFiles, document.getElementById('videoRefImagesThumbs'), (index) => {
@@ -11723,7 +12087,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         showStatus('Remove the frames before adding video references.', 'error');
         return;
       }
-      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && ['wan-3','kling40'].includes(currentModel.id) ? 5 : 3);
+      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3);
       renderFileListThumbs(videoRefVideoFiles, document.getElementById('videoRefVideosThumbs'), (index) => {
         videoRefVideoFiles.splice(index, 1);
         document.getElementById('videoRefVideosInput').value = '';
@@ -11732,6 +12096,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       });
       syncVideoRefsInputLocks();
       updateCostDisplay(); updateRunButtonLabel();
+      if (currentModel && currentModel.id === 'happywan' && videoRefVideoFiles.length) showStatus('HappyWan will edit this video: describe what to change. The result keeps your video\'s length and shape, and the price follows its length.', 'info');
     });
 	    document.getElementById('videoRefAudioInput').addEventListener('change', (e) => {
 	      if (usesExclusiveVideoFramePair() && (videoFirstFrameFile || videoLastFrameFile)) {
@@ -11740,7 +12105,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	        showStatus('Remove the frames before adding audio references.', 'error');
 	        return;
 	      }
-	      videoRefAudioFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && currentModel.id === 'wan-3' ? 5 : 1));
+	      videoRefAudioFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan'].includes(currentModel.id) ? 5 : 1));
 	      renderFileListThumbs(videoRefAudioFiles, document.getElementById('videoRefAudioThumbs'), (index) => {
 	        videoRefAudioFiles.splice(index, 1);
 	        document.getElementById('videoRefAudioInput').value = '';
@@ -12735,9 +13100,14 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           return { urls, prompt: prompt || '.', format: 'png', size: aspect || 'auto', run_id: runId };
         case 'nano-banana-pro':
           return { urls, prompt: prompt || '.', format: 'png', size: aspect || '1:1', resolution: (resolution || '1K'), run_id: runId };
+	        case 'nano-banana-3':
 	        case 'nano-banana-2-1':
             return { urls, prompt: prompt || '.', format: 'png', size: aspect || 'auto', resolution: (resolution || '1K'), run_id: runId };
           case 'seedream-5-flash':
+            return { urls, prompt: prompt || '.', format: 'png', size: aspect || '1:1', resolution: (resolution || '1K'), run_id: runId };
+          case 'seedream-5-5':
+            return { urls, prompt: prompt || '', format: 'png', size: aspect || '1:1', resolution: (resolution || '1K'), run_id: runId };
+          case 'flux-3-klein':
             return { urls, prompt: prompt || '.', format: 'png', size: aspect || '1:1', resolution: (resolution || '1K'), run_id: runId };
           case 'nano-banana-2':
 	          return { urls, prompt: prompt || '.', format: 'png', size: aspect || 'auto', resolution: (resolution || '1K'), google_search: true, run_id: runId };
@@ -12751,6 +13121,8 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           return { urls, prompt: prompt || '.', format: 'png', size: aspect || '1:1', resolution: (resolution || '1K'), quality: (resolution === '2K' ? 'high' : 'basic'), run_id: runId };
         case 'gpt-image-1':
           return { prompt, aspect_ratio: aspect || '1:1', image_urls: urls && urls.length ? urls : undefined, run_id: runId };
+        case 'gpt-image-2-6':
+          return { urls, prompt: prompt || '.', format: 'png', aspect_ratio: aspect || 'auto', size: aspect || 'auto', complexity: currentGptComplexity || 'medium', run_id: runId };
         case 'gpt-image-2':
         case 'gpt-image-2-5':
           return { urls, prompt: prompt || '.', format: 'png', aspect_ratio: aspect || 'auto', size: aspect || 'auto', resolution: (resolution || '1K'), run_id: runId };
@@ -12829,13 +13201,13 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
             uid,
             user_id: uid,
             prompt,
-            variant: model.id === 'seedance20-mini' ? 'mini' : (currentSeedanceVariant === 'fast' ? 'fast' : 'standard'),
+            variant: model.id === 'seedance20-mini' ? 'mini' : (model.id === 'seedance25' && currentSeedanceVariant === 'flash' ? 'flash' : (currentSeedanceVariant === 'fast' ? 'fast' : 'standard')),
             model: model.id === 'seedance20-mini' ? 'bytedance/seedance-2-mini' : undefined,
             aspect_ratio: model.id === 'seedance25' && ((firstFrameUrl || lastFrameUrl) || seedance25UsesSourceVideoSettings()) ? 'adaptive' : (aspect || '16:9'),
             duration: model.id === 'seedance25' && seedance25UsesSourceVideoSettings() ? -1 : (duration ? Number(duration) : 5),
             source_video_duration: model.id === 'seedance25' && seedance25UsesSourceVideoSettings() ? seedanceSingleVideoDuration : undefined,
             resolution: model.id === 'seedance20-mini' ? (currentResolution || '720p') : (currentSeedanceVariant === 'fast' ? '720p' : (currentResolution || '720p')),
-            draft: model.id === 'seedance25' && currentResolution === '480p',
+            draft: model.id === 'seedance25' && currentSeedanceVariant !== 'flash' && currentResolution === '480p',
             generate_audio: !!seedanceGenerateAudio,
             enable_web_search: !!seedanceWebSearch,
             web_search: !!seedanceWebSearch,
@@ -12844,6 +13216,26 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
             reference_image_urls: imageRefUrls,
             reference_video_urls: videoRefUrls,
             reference_audio_urls: audioRefUrls,
+            run_id: runId
+          };
+        }
+        case 'gemini-omni-flash-1-2': {
+          let cursor = 0;
+          const firstFrameUrl = videoFirstFrameFile ? (urls || [])[cursor++] : '';
+          const lastFrameUrl = videoLastFrameFile ? (urls || [])[cursor++] : '';
+          const sourceVideoUrl = videoSourceFile ? (urls || [])[cursor++] : '';
+          const imageUrls = (urls || []).slice(cursor, cursor + videoRefImageFiles.length);
+          return {
+            uid,
+            user_id: uid,
+            prompt,
+            aspect_ratio: aspect || '16:9',
+            duration: Number(duration || 4),
+            resolution: String(resolution || currentResolution || '720p').toLowerCase(),
+            first_frame_url: firstFrameUrl || undefined,
+            last_frame_url: lastFrameUrl || undefined,
+            image_urls: imageUrls,
+            video_url: sourceVideoUrl || undefined,
             run_id: runId
           };
         }
@@ -12872,11 +13264,46 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
 	            run_id: runId
 	          };
         }
+        case 'kling40-flash': {
+          // A first frame goes to the keyframe model alone; otherwise images then videos (no voices on Flash).
+          if (videoFirstFrameFile) return {uid,run_id:runId,prompt,duration:Number(duration||5),resolution:'720p',aspect_ratio:'auto',first_frame_url:(urls||[])[0],image_urls:[],video_urls:[]};
+          const images=(urls||[]).slice(0,videoRefImageFiles.length), start=images.length;
+          const videos=(urls||[]).slice(start,start+videoRefVideoFiles.length);
+          return {uid,run_id:runId,prompt,duration:Number(duration||5),resolution:'720p',aspect_ratio:aspect||'auto',image_urls:images,video_urls:videos,keep_original_sound:true};
+        }
         case 'kling40': {
           const images=(urls||[]).slice(0,videoRefImageFiles.length), start=images.length;
           const videos=(urls||[]).slice(start,start+videoRefVideoFiles.length);
           const voices=(urls||[]).slice(start+videoRefVideoFiles.length);
           return {uid,run_id:runId,prompt,duration:Number(duration||5),resolution:currentResolution||'720p',aspect_ratio:aspect||'auto',image_urls:images,video_urls:videos,audio_urls:voices,keep_original_sound:true};
+        }
+        case 'happywan': {
+          // Upload order: first frame, last frame, images, videos, audio (frames are never mixed with references).
+          let cursor = 0;
+          const firstFrameUrl = videoFirstFrameFile ? (urls || [])[cursor++] : '';
+          const lastFrameUrl = videoLastFrameFile ? (urls || [])[cursor++] : '';
+          const imageRefUrls = (urls || []).slice(cursor, cursor + videoRefImageFiles.length);
+          cursor += videoRefImageFiles.length;
+          const videoRefUrls = (urls || []).slice(cursor, cursor + videoRefVideoFiles.length);
+          cursor += videoRefVideoFiles.length;
+          const audioRefUrls = (urls || []).slice(cursor, cursor + videoRefAudioFiles.length);
+          return { uid, user_id: uid, prompt, aspect_ratio: aspect || '16:9', duration: duration ? Number(duration) : 5, resolution: currentResolution || '720p', generate_audio: true,
+            first_frame_url: firstFrameUrl || undefined, last_frame_url: lastFrameUrl || undefined,
+            reference_image_urls: imageRefUrls, reference_video_urls: videoRefUrls, reference_audio_urls: audioRefUrls, run_id: runId };
+        }
+        case 'magi-2': {
+          // Upload order: first frame, last frame, images, videos, audio (frames are never mixed with references).
+          let cursor = 0;
+          const firstFrameUrl = videoFirstFrameFile ? (urls || [])[cursor++] : '';
+          const lastFrameUrl = videoLastFrameFile ? (urls || [])[cursor++] : '';
+          const imageRefUrls = (urls || []).slice(cursor, cursor + videoRefImageFiles.length);
+          cursor += videoRefImageFiles.length;
+          const videoRefUrls = (urls || []).slice(cursor, cursor + videoRefVideoFiles.length);
+          cursor += videoRefVideoFiles.length;
+          const audioRefUrls = (urls || []).slice(cursor, cursor + videoRefAudioFiles.length);
+          return { uid, user_id: uid, prompt, aspect_ratio: aspect || '16:9', duration: duration ? Number(duration) : 5, resolution: '1080p', generate_audio: true,
+            first_frame_url: firstFrameUrl || undefined, last_frame_url: lastFrameUrl || undefined,
+            reference_image_urls: imageRefUrls, reference_video_urls: videoRefUrls, reference_audio_urls: audioRefUrls, run_id: runId };
         }
         case 'wan-3': {
           let cursor = 0;
@@ -13106,7 +13533,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
     }
 
     function persistGenerationInputUrlsInBackground(details) {
-      if (['seedance20','seedance25','wan-3','kling40'].includes(details?.model?.id)) return; // Metadata is server-owned for reAPI jobs.
+      if (['seedance20','seedance25','wan-3','magi-2','happywan','kling40','kling40-flash'].includes(details?.model?.id)) return; // Metadata is server-owned for reAPI jobs.
       const uid = String(details && details.uid || '').trim();
       const runId = String(details && details.runId || '').trim();
       const inputUrls = Array.isArray(details && details.urls)
@@ -13192,6 +13619,16 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         return;
       }
 
+      if (currentModel.id === 'kling40-flash') {
+        const durations=await Promise.all(videoRefVideoFiles.map(readWan3VideoDuration));
+        const total=durations.reduce((sum,value)=>sum+value,0);
+        const mixed=!!videoFirstFrameFile&&(videoRefImageFiles.length||videoRefVideoFiles.length);
+        if (!prompt || prompt.length>8000 || videoRefImageFiles.length>10 || videoRefVideoFiles.length>5 || mixed || durations.some(value=>!Number.isFinite(value)||value<2||value>20) || (videoRefVideoFiles.length && total>20.0001)) {
+          removeClientRequestPlaceholder(initialRequestContext);
+          showStatus('Kling 4.0 Flash: use 1–8,000 prompt characters and either a first frame, or up to 10 images and 5 videos (2–20 seconds combined).','error');return;
+        }
+      }
+
       if (currentModel.id === 'kling40') {
         const durations=await Promise.all(videoRefVideoFiles.map(readWan3VideoDuration));
         const total=durations.reduce((sum,value)=>sum+value,0);
@@ -13200,6 +13637,13 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           removeClientRequestPlaceholder(initialRequestContext);
           showStatus('Kling 4.0: use 1–10,000 prompt characters, up to 10 images, 5 videos (2–30 seconds each, 30 seconds combined), 3 voices, and 15 reference items total.','error');return;
         }
+      }
+
+      if (seedance25FlashSelected() && (seedanceImageRefFiles.length > 10 || seedanceVideoRefFiles.length > 5 || seedanceAudioRefFiles.length > 5
+          || ((seedanceFirstFrameFile || seedanceLastFrameFile) && (seedanceImageRefFiles.length || seedanceVideoRefFiles.length || seedanceAudioRefFiles.length)))) {
+        removeClientRequestPlaceholder(initialRequestContext);
+        showStatus('Seedance 2.5 Flash takes up to 10 images, 5 videos and 5 audio clips, and first/last frames cannot be combined with references.', 'error');
+        return;
       }
 
       if (['seedance20','seedance25'].includes(currentModel.id)) {
@@ -13234,6 +13678,31 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         removeClientRequestPlaceholder(initialRequestContext);
         showStatus('Grok 1080p supports one reference image. Remove the extra images and try again.', 'error');
         return;
+      }
+
+      if (currentModel.id === 'happywan') {
+        const videoDurations = await Promise.all(videoRefVideoFiles.map(readWan3VideoDuration));
+        const audioDurations = await Promise.all(videoRefAudioFiles.map(readAudioFileDuration));
+        const total = list => list.reduce((sum, value) => sum + value, 0);
+        const hasInputs = videoFirstFrameFile || videoLastFrameFile || videoRefImageFiles.length || videoRefVideoFiles.length || videoRefAudioFiles.length;
+        let happyError = '';
+        if (prompt.length > 25000 || (!hasInputs && !prompt)) happyError = 'HappyWan: enter a prompt of up to 25,000 characters.';
+        else if (videoRefVideoFiles.length && !prompt) happyError = 'HappyWan: describe what to change in your video.';
+        else if (![...videoDurations, ...audioDurations].every(Number.isFinite)) happyError = 'Could not read a reference duration. Please upload a valid video or audio file.';
+        else if ([...videoDurations, ...audioDurations].some(value => value < 2 || value > 45) || total(videoDurations) > 45.0001 || total(audioDurations) > 45.0001) happyError = 'HappyWan: your video and each audio file must be 2–45 seconds, with at most 45 seconds of audio in total.';
+        if (happyError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(happyError, 'error'); return; }
+      }
+
+      if (currentModel.id === 'magi-2') {
+        const videoDurations = await Promise.all(videoRefVideoFiles.map(readWan3VideoDuration));
+        const audioDurations = await Promise.all(videoRefAudioFiles.map(readAudioFileDuration));
+        const total = list => list.reduce((sum, value) => sum + value, 0);
+        const hasInputs = videoFirstFrameFile || videoRefImageFiles.length || videoRefVideoFiles.length || videoRefAudioFiles.length;
+        let magiError = '';
+        if (prompt.length > 15000 || (!hasInputs && !prompt)) magiError = 'MAGI-2: enter a prompt of up to 15,000 characters.';
+        else if (![...videoDurations, ...audioDurations].every(Number.isFinite)) magiError = 'Could not read a reference duration. Please upload a valid video or audio file.';
+        else if ([...videoDurations, ...audioDurations].some(value => value < 2 || value > 30) || total(videoDurations) > 30.0001 || total(audioDurations) > 30.0001) magiError = 'MAGI-2 reference videos and audio must each be 2–30 seconds, and at most 30 seconds combined per type.';
+        if (magiError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(magiError, 'error'); return; }
       }
 
       if (currentModel.id === 'wan-3') {
@@ -13415,7 +13884,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           soraQuality: __soraQuality,
           resolution: currentResolution
         });
-        if (['seedance20','seedance25','wan-3','kling40'].includes(currentModel.id)) {
+        if (['seedance20','seedance25','wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id)) {
           const unitCredits = getModelUnitCreditValue();
           if (!Number.isFinite(unitCredits)) throw new Error('Please check the reference durations and output length before generating.');
           body.expected_credits = Math.round(unitCredits * 10);
@@ -13611,7 +14080,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
               seedanceVerifiedQuote = {files:[...seedanceVideoRefFiles],seconds:j.input_seconds};
               updateCostDisplay(); updateRunButtonLabel();
             }
-            if (res.status === 409 && ['wan-3','kling40'].includes(currentModel.id) && Number.isFinite(j.input_seconds)) {
+            if (res.status === 409 && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) && Number.isFinite(j.input_seconds)) {
               wan3VerifiedQuote = {files:[...videoRefVideoFiles],seconds:j.input_seconds};
               updateCostDisplay(); updateRunButtonLabel();
             }
@@ -13840,16 +14309,23 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
       const normalized = normalizePreviewModelToken(label);
       const compact = compactPreviewModelToken(label);
       const aliases = {
+        'gpt image 2.6': 'gpt-image-2-6',
+        'gptimage26': 'gpt-image-2-6',
         'gpt image 2.5': 'gpt-image-2-5',
         'gptimage25': 'gpt-image-2-5',
         'gptimage20': 'gpt-image-2',
         'gptimage2': 'gpt-image-2',
+        'nano banana 3': 'nano-banana-3', 'nanobanana3': 'nano-banana-3', 'nano-banana-3': 'nano-banana-3',
         'nano banana 2.1': 'nano-banana-2-1',
         'nanobanana21': 'nano-banana-2-1',
         'seedream 5 flash': 'seedream-5-flash',
         'seedream 5.0 flash': 'seedream-5-flash',
         'seedream5flash': 'seedream-5-flash',
         'seedream50flash': 'seedream-5-flash',
+        'seedream 5.5': 'seedream-5-5',
+        'seedream55': 'seedream-5-5',
+        'flux 3 klein': 'flux-3-klein',
+        'flux3klein': 'flux-3-klein',
         'nano banana 2 lite': 'nano-banana-2-lite',
         'nanobanana2lite': 'nano-banana-2-lite',
         'nano banana 2': 'nano-banana-2',
@@ -13866,6 +14342,9 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         'wan27image': 'wan-2-7-image',
         'grok video': 'grok-video',
         'grokvideo': 'grok-video',
+        'magi 2': 'magi-2', 'magi2': 'magi-2', 'magi-2': 'magi-2',
+        'happywan': 'happywan', 'happy wan': 'happywan', 'happy-wan': 'happywan',
+        'kling 4.0 flash': 'kling40-flash', 'kling40flash': 'kling40-flash', 'kling40-flash': 'kling40-flash',
         'kling 4.0': 'kling40', 'kling-4': 'kling40', 'kling40': 'kling40',
         'kling 3.0': 'kling30',
         'kling30': 'kling30',
@@ -14047,6 +14526,38 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           updateRunButtonLabel();
           return true;
         }
+        if (currentModel.id.startsWith('gemini-omni-flash') || ['wan27', 'wan30', 'happyhorse'].includes(currentModel.specificUpload)) {
+          // The picture becomes the video's first frame, so the video starts from it.
+          videoFirstFrameFile = files[0] || null;
+          renderSingleThumb(videoFirstFrameFile, document.getElementById('videoFirstFrameThumb'), () => {
+            videoFirstFrameFile = null;
+            const input = document.getElementById('videoFirstFrameInput');
+            if (input) input.value = '';
+            clearVideoLastFrame();
+            syncVideoRefsInputLocks();
+            updateCostDisplay();
+            updateRunButtonLabel();
+          });
+          syncVideoRefsInputLocks();
+          updateCostDisplay();
+          updateRunButtonLabel();
+          return true;
+        }
+        if (currentModel.specificUpload === 'geminiOmni') {
+          videoRefImageFiles = files.slice(0, 1);
+          renderFileListThumbs(videoRefImageFiles, document.getElementById('videoRefImagesThumbs'), (index) => {
+            videoRefImageFiles.splice(index, 1);
+            const input = document.getElementById('videoRefImagesInput');
+            if (input) input.value = '';
+            syncVideoRefsInputLocks();
+            updateCostDisplay();
+            updateRunButtonLabel();
+          });
+          syncVideoRefsInputLocks();
+          updateCostDisplay();
+          updateRunButtonLabel();
+          return true;
+        }
         if (currentModel.id === 'kling30') {
           kling30FirstFrameFile = files[0] || null;
           renderSingleThumb(kling30FirstFrameFile, document.getElementById('kling30FirstThumb'), () => {
@@ -14189,13 +14700,70 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
       return false;
     }
 
+    // Recreate for reference video models (MAGI-2, Wan 3.0, Kling 4.0 / Flash, Seedance): the saved first/last frame and
+    // reference images, videos and audio go back into the same upload boxes, through their own change handlers (limits,
+    // durations and the frame-or-references rule stay the same as a manual upload). Returns false for other models.
+    const PREVIEW_REFERENCE_INPUTS = {
+      seedance: ['seedanceFirstInput', 'seedanceLastInput', 'seedanceImageRefsInput', 'seedanceVideoRefsInput', 'seedanceAudioRefsInput'],
+      video: ['videoFirstFrameInput', 'videoLastFrameInput', 'videoRefImagesInput', 'videoRefVideosInput', 'videoRefAudioInput']
+    };
+    async function restorePreviewReferenceInputs(data, setStatus) {
+      const kind = currentModel && currentModel.specificUpload;
+      if (!['wan30', 'kling40', 'seedance'].includes(kind)) return false;
+      const meta = getPreviewMeta(data || {});
+      const one = (value) => (typeof value === 'string' && /^https?:\/\//i.test(value.trim()) ? value.trim() : '');
+      const list = (value) => (Array.isArray(value) ? value.map(one).filter(Boolean) : []);
+      const groups = [
+        { urls: [one(meta.first_frame_url)].filter(Boolean), name: 'first-frame.png', mime: 'image/png' },
+        { urls: [one(meta.last_frame_url)].filter(Boolean), name: 'last-frame.png', mime: 'image/png' },
+        { urls: list(meta.reference_image_urls), name: 'reference-image.png', mime: 'image/png' },
+        { urls: list(meta.reference_video_urls), name: 'reference-video.mp4', mime: 'video/mp4' },
+        { urls: list(meta.reference_audio_urls), name: 'reference-audio.mp3', mime: 'audio/mpeg' }
+      ];
+      // Start from empty boxes so nothing from the previous run is mixed in.
+      if (kind === 'seedance') {
+        seedanceFirstFrameFile = null; seedanceLastFrameFile = null; seedanceImageRefFiles = []; seedanceVideoRefFiles = []; seedanceAudioRefFiles = [];
+      } else {
+        videoFirstFrameFile = null; videoLastFrameFile = null; videoSourceFile = null; videoRefImageFiles = []; videoRefVideoFiles = []; videoRefAudioFiles = [];
+      }
+      if (!groups.some((group) => group.urls.length)) return true;
+      if (typeof setStatus === 'function') setStatus('Restoring uploaded files...', '');
+      let loaded;
+      try {
+        loaded = await Promise.all(groups.map((group) => Promise.all(group.urls.map((url) => fileFromPreviewUrl(url, group.name, group.mime)))));
+      } catch (_) {
+        throw new Error('Could not restore the uploaded files for this generation. Please upload them again.');
+      }
+      const ids = PREVIEW_REFERENCE_INPUTS[kind === 'seedance' ? 'seedance' : 'video'];
+      loaded.forEach((files, index) => {
+        if (!files.length) return;
+        const input = document.getElementById(ids[index]);
+        if (!input) return;
+        const transfer = new DataTransfer();
+        files.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const restored = kind === 'seedance'
+        ? [seedanceFirstFrameFile, seedanceLastFrameFile, ...seedanceImageRefFiles, ...seedanceVideoRefFiles, ...seedanceAudioRefFiles].filter(Boolean).length
+        : [videoFirstFrameFile, videoLastFrameFile, ...videoRefImageFiles, ...videoRefVideoFiles, ...videoRefAudioFiles].filter(Boolean).length;
+      const expected = groups.reduce((sum, group, index) => sum + (kind === 'kling40' && index === 4 && currentModel.id === 'kling40-flash' ? 0 : group.urls.length), 0);
+      // Never re-run with fewer inputs than the original: that would make a different (text-only) video.
+      if (restored < expected) throw new Error('Could not restore all uploaded files for this generation. Please upload them again.');
+      updateCostDisplay();
+      updateRunButtonLabel();
+      return true;
+    }
+
     async function restorePreviewGeneration(data, setStatus) {
       const model = findPreviewModel(data);
       if (model) {
-        selectWorkspaceModel(model.id, { preserveUploads: false });
+        const flashRun = model.id === 'seedance25' && (data?.meta?.variant === 'flash' || /flash/i.test(String(data?.provider || '')));
+        selectWorkspaceModel(flashRun ? 'seedance25-flash' : model.id, { preserveUploads: false });
       }
       setPromptForPreviewRun(data && data.prompt ? data.prompt : '');
       applyPreviewOptions(data || {});
+      if (await restorePreviewReferenceInputs(data || {}, setStatus)) return;
 
       const urls = collectPreviewInputUrls(data || {});
       const diag = getPreviewDiagnostic(data || {});
@@ -14227,7 +14795,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
       if (!imageUrl) throw new Error('No image URL found for Create Video.');
       if (typeof setStatus === 'function') setStatus('Preparing image for video...', '');
       const file = await fileFromPreviewUrl(imageUrl, 'hansora-video-reference.png', 'image/png');
-      applyPreviewFilesToCurrentModel([file], 'video-source');
+      if (!applyPreviewFilesToCurrentModel([file], 'video-source')) throw new Error('Could not add the image to the video model. Please upload it manually.');
       updateModelButtonLabels();
       updateCostDisplay();
       updateRunButtonLabel();
@@ -14263,7 +14831,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           ? getSeedanceReferenceLimit('image')
           : Math.max(1, Number(currentModel && currentModel.maxFiles || referenceUrls.length));
         const files = await hydratePreviewFiles(referenceUrls, 'image', limit);
-        if (!applyReusableImagesToCurrentModel(files)) {
+        if (!applyReusableImagesToCurrentModel(files, { fromArticle: true })) {
           throw new Error('Could not add the article reference images to this model.');
         }
       }

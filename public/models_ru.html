@@ -11,6 +11,13 @@
   </script>
 
   <meta charset="utf-8" />
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HANSORA AI — Модели</title>
   <meta name="description" content="Простая и красивая генерация изображений и видео с помощью ИИ." />
@@ -178,8 +185,10 @@
     ];
     const MODEL_IMAGE_BASE = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/IMAGEVIDEO%20UPSCALE';
     const MODEL_IMAGE_URLS = {
+      'gpt-image-2-6': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/HANSORA%20%285%29.jpg',
       'gpt-image-2-5': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/HANSORA%20%285%29.jpg',
       'seedance25': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/HANSORA%20%286%29.jpg',
+      'seedance25-flash': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/HANSORA%20%286%29.jpg',
       'wan-3': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/HANSORA%20%287%29.jpg',
       'gpt-image-2': `${MODEL_IMAGE_BASE}/2.png`,
       'nano-banana-2': `${MODEL_IMAGE_BASE}/4.png`,
@@ -205,10 +214,9 @@
       'wan-2-7-video': `${MODEL_IMAGE_BASE}/10.png`,
       'kling-motion-control': `${MODEL_IMAGE_BASE}/20.png`,
       'aleph': `${MODEL_IMAGE_BASE}/21.png`,
-      '/upscale.html': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/7.png',
+      '/upscale.html?mode=image': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/7.png',
       '/expand.html?mode=angles': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/4.png',
       '/expand.html?mode=expand': `${MODEL_IMAGE_BASE}/25.png`,
-      '/expand.html?mode=face-swap': `${MODEL_IMAGE_BASE}/26.png`,
       '/character.html': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/5.png',
       '/upscale.html?mode=video': `${MODEL_IMAGE_BASE}/22.png`,
       '/lipsync.html': 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/Untitled%20design/Untitled%20design%20(27).png',
@@ -242,8 +250,11 @@
 
     const LOGO = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/';
     const IMAGE_MODELS = fromHeaderItems([
+      { label: 'Nano Banana 3', id: 'nano-banana-3', logo: 13, note: 'Новейшие изображения Google, до 8K' },
       { label: 'Nano Banana 2.1', id: 'nano-banana-2-1', logo: 13, note: 'Быстрое редактирование изображений' },
-      { label: 'GPT Image 2.5', id: 'gpt-image-2-5', logo: 2, note: 'Новейшая генерация изображений' },
+      { label: 'GPT Image 2.6', id: 'gpt-image-2-6', logo: 2, note: 'Новейшая модель изображений OpenAI' },
+      { label: 'Seedream 5.5', id: 'seedream-5-5', logo: 5, note: 'Новейшие изображения Seedream' },
+      { label: 'GPT Image 2.5', id: 'gpt-image-2-5', logo: 2, note: 'Модель изображений OpenAI' },
       { label: 'GPT Image 2', id: 'gpt-image-2', logo: 2, note: 'Новейшая генерация изображений' },
       { label: 'Nano Banana 2', id: 'nano-banana-2', logo: 13, note: 'Быстрое редактирование изображений' },
       { label: 'Nano Banana 2 Lite', id: 'nano-banana-2-lite', logo: 13, note: 'Доступное редактирование изображений 1K' },
@@ -251,6 +262,7 @@
       { label: 'Seedream 5.0 Pro', id: 'seedream-5-pro', logo: 5, note: 'Профессиональное управляемое редактирование' },
       { label: 'Seedream 5 Flash', id: 'seedream-5-flash', logo: 5, note: 'Быстрые креативные изображения' },
       { label: 'Seedream 5.0 Lite', id: 'seedream-5-lite', logo: 5, note: 'Быстрые креативные изображения' },
+      { label: 'FLUX 3 Klein', id: 'flux-3-klein', logoUrl: '/icons/flux.svg', note: 'Быстрые и недорогие изображения' },
       { label: 'Grok Image', id: 'grok-image', logo: 4, note: 'Модель для стилизованных изображений' },
       { label: 'Seedream 4.5', id: 'seedream-4-5', logo: 5, note: 'Генерация изображений' },
       { label: 'Wan 2.7', id: 'wan-2-7', logo: 6, note: 'Работа с изображениями и кадрами' },
@@ -262,8 +274,13 @@
 
     const VIDEO_MODELS = fromHeaderItems([
       { label: 'Seedance 2.5', id: 'seedance25', logo: 5, note: 'Модель кинематографичного видео' },
+      { label: 'Seedance 2.5 Flash', id: 'seedance25-flash', logo: 5, note: 'Качество Seedance 2.5 дешевле' },
+      { label: 'HappyWan', id: 'happywan', logoUrl: '/icons/happywan.svg', note: 'Видео со звуком, до 45 с' },
+      { label: 'MAGI-2', id: 'magi-2', logoUrl: '/icons/magi.svg', note: 'Видео 1080p со звуком, до 30 с' },
+      { label: 'Kling 4.0 Flash', id: 'kling40-flash', logo: 14, note: 'Kling 4.0 быстрее и дешевле' },
       { label: 'Kling 4.0', id: 'kling40', logo: 14, note: 'Создание и редактирование видео' },
       { label: 'Henshin', id: 'henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Преобразуйте персонажей в видео' },
+      { label: 'Gemini Omni Flash 1.2', id: 'gemini-omni-flash-1-2', logo: 3, note: 'Новейшее видео Gemini, до 15 с' },
       { label: 'Gemini Omni Flash 1.1', id: 'gemini-omni-flash-1-1', logo: 3, note: 'Prompt, изображение и видео на входе' },
       { label: 'Wan 3.0', id: 'wan-3', logo: 6, note: 'Продвинутая генерация видео' },
       { label: 'Seedance 2.0', id: 'seedance-2', logo: 5, note: 'Модель кинематографичного видео' },
@@ -282,6 +299,7 @@
 
     const FEATURES = fromHeaderItems([
       { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Преобразовать персонажей видео' },
+      { label: 'Motion Studio', href: '/motion-studio.html', logoUrl: '/icons/motion-studio.svg', note: 'ИИ добавит анимации в ваше видео' },
       { label: 'Субтитры и монтаж', href: '/caption-studio.html', logoUrl: '/icons/caption-studio.svg', note: 'Добавляйте субтитры и монтируйте видео' },
       { label: 'Video Edit', href: '/henshin.html?mode=edit', logo: 22, note: 'Редактировать загруженное видео' },
       { label: 'Background Change', href: '/background-change.html', logo: 23, note: 'Изменить фон видео' },
@@ -290,7 +308,7 @@
       { label: 'Lips sync / Avatar', href: '/lipsync.html', logo: 26, note: 'Видео с говорящим avatar' },
       { label: 'Kid Cartoon', href: '/kid-cartoon.html', logo: 27, note: 'Добавить ребёнка в мультфильм' },
       { label: 'Hook analyse', href: '/analyse.html', logo: 21, note: 'Анализировать хуки и идеи' },
-      { label: 'Image Upscale', href: '/upscale.html', logo: 7, note: 'Повысить качество изображения' },
+      { label: 'Image Upscale', href: '/upscale.html?mode=image', logo: 7, note: 'Повысить качество изображения' },
       { label: 'Full angles', href: '/expand.html?mode=angles', logo: 8, note: 'Создать разные ракурсы' },
       { label: 'Expand', href: '/expand.html?mode=expand', logo: 9, note: 'Расширить границы изображения' },
       { label: 'Character', href: '/character.html', logo: 11, note: 'Создание персонажей' },
@@ -305,7 +323,7 @@
       { label: 'Song Creation', href: '/audio.html?tool=song-creation', logo: 20, note: 'Создавать музыкальные треки' }
     ], 'audio', 9);
 
-    const MX_TAGS = { 'seedance25': 'TOP', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-5': 'NEW', 'wan-3': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
+    const MX_TAGS = { 'nano-banana-3': 'NEW', 'seedance25': 'TOP', 'seedance25-flash': 'NEW', 'seedream-5-5': 'NEW', 'kling40-flash': 'NEW', 'happywan': 'NEW', 'magi-2': 'NEW', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-6': 'NEW', 'gemini-omni-flash-1-2': 'NEW', 'wan-3': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
 
     function tile(m) {
       const dataModel = m.id ? ` data-hansora-model="${m.id}"` : '';
@@ -366,6 +384,7 @@
       <nav class="flex items-center gap-5">
         <a href="/Termsofuse" class="hover:text-white/80">Условия</a>
         <a href="/policy" class="hover:text-white/80">Конфиденциальность</a>
+<a href="/acceptable-use" class="hover:text-white/80">Допустимое использование</a>
         <a href="/contact" class="hover:text-white/80">Контакты</a>
       </nav>
     </div>

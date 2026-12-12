@@ -228,7 +228,7 @@ exports.handler = async (event) => {
       generate_audio: body.generate_audio !== false,
       return_last_frame: !!body.return_last_frame,
       web_search: textOnly && !!(body.enable_web_search || body.web_search),
-      nsfw_checker: body.nsfw_checker === undefined ? false : !!body.nsfw_checker,
+      nsfw_checker: true, // the provider's adult-content filter always stays on
       ...(firstFrameUrl ? { first_frame_url: firstFrameUrl } : {}),
       ...(lastFrameUrl ? { last_frame_url: lastFrameUrl } : {}),
       ...(!hasFrameMode && referenceImageUrls.length ? { reference_image_urls: referenceImageUrls.slice(0, 9) } : {}),

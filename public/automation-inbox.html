@@ -1,7 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+<script src="automation-i18n.js?v=20261202fb"></script><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Inbox — Hansora Automation</title><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/favicon.png">
   <meta name="description" content="Every Instagram and WhatsApp conversation in one place.">
   <meta name="robots" content="noindex, nofollow">
@@ -9,9 +16,9 @@
   <script src="automation-theme.js?v=20261008"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="automation-header.css?v=20261008c"><link rel="stylesheet" href="automation-ui.css?v=20261027">
+  <link rel="stylesheet" href="automation-header.css?v=20261127a"><link rel="stylesheet" href="automation-ui.css?v=20261127t">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261010b"></script><script defer src="automation-header.js?v=20261014"></script><script defer src="automation-inbox.js?v=20261027"></script>
+  <script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261127a-web"></script><script defer src="automation-header.js?v=20261202gs"></script><script defer src="automation-inbox.js?v=20261204r"></script>
 </head>
 <body class="ui ui-app" data-automation-page="inbox">
   <div data-automation-header></div>
@@ -37,12 +44,19 @@
         </header>
         <div class="ui-thread-notice" id="conversation-notice"></div>
         <div class="ui-timeline" id="message-timeline" aria-live="polite"></div>
+        <div id="ai-call-box" hidden style="margin:0 16px 10px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)">
+          <strong id="ai-call-title">Your AI calls this customer</strong>
+          <label class="ui-label" for="ai-call-purpose" style="display:block;margin:10px 0 6px">What should the AI call about?</label>
+          <textarea class="ui-textarea" id="ai-call-purpose" rows="2" maxlength="500"></textarea>
+          <p class="ui-hint" id="ai-call-status" style="margin:8px 0 0">The AI says it is your assistant, explains why it is calling, and the call appears here. Billed per minute like other calls.</p>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="ui-btn ghost sm" id="ai-call-cancel" type="button">Cancel</button><button class="ui-btn accent sm" id="ai-call-start" type="button">Call now</button></div>
+        </div>
         <form class="ui-reply" id="human-composer">
           <p class="wa-window" id="wa-window" hidden></p>
           <div class="ui-reply-box">
             <textarea id="human-message" rows="2" placeholder="Write a reply…" disabled></textarea>
             <div class="template-picker" id="template-picker" hidden><div class="template-picker-head"><label for="template-select">Approved WhatsApp template</label><button class="ui-link" id="template-refresh" type="button">Reload</button></div><select class="ui-select" id="template-select"><option value="">Loading templates…</option></select><div class="template-variables" id="template-variables"></div><p class="template-preview" id="template-preview"></p></div>
-            <div class="ui-reply-foot"><span id="composer-help">Take over to reply yourself.</span><button class="ui-btn secondary sm" id="take-over" type="button">Take over</button><button class="ui-btn accent sm" type="submit" disabled>Send</button></div>
+            <div class="ui-reply-foot"><span id="composer-help">Take over to reply yourself.</span><button class="ui-btn secondary sm" id="ai-call" type="button" hidden>Call with AI</button><button class="ui-btn secondary sm" id="take-over" type="button">Take over</button><button class="ui-btn accent sm" type="submit" disabled>Send</button></div>
           </div>
         </form>
       </section>

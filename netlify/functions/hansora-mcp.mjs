@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import videoUpscalePricing from '../../public/video-upscale-pricing.js';
 import { McpServer, createMcpHandler, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, countRunning, getFirstVideoRecipe, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
+import { AuthUnavailableError, authenticateToken, getAccount, getGeneration, getGenerationByResultUrl, getUpscaleOf, countRunning, getFirstVideoRecipe, getPendingPhotos, getPendingVideo, getRecentAutoVideo, getRecentResultUrls, getUnfinishedPicture, startedVideoSince, hadRecentGrokFailure, hadRecentOutcome, getGenerationBatch, getLastVideo, isFirstGeneration, listGenerations } from '../../lib/hansora-mcp/data.mjs';
 import {
   GENERATION_APP_MIME,
   GENERATION_APP_URI,
@@ -9,24 +10,26 @@ import {
   generationAppResource
 } from '../../lib/hansora-mcp/generation-app.mjs';
 import { OPENAI_FILE_PARAMS, normalizeGenerationFiles, openAIFileSchema, storeGenerationFiles } from '../../lib/hansora-mcp/file-inputs.mjs';
+import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
+import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
 import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
 import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } from '../../lib/hansora-mcp/failures.mjs';
 import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
-import { recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
-import { NEW_SCENE_FIRST_VIDEO, accountSummary, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
+import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
+import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 const MCP_URL = new URL('/mcp', PUBLIC_ORIGIN);
 // Models that add a reference video's length to the price (on every platform that offers them).
-const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance20', 'wan-3', 'kling40']);
+const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
-const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance20', 'wan-3', 'henshin', 'henshin-lite', 'kling40']);
+const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that refuse any request without the quoted price, even without video input.
-const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40']);
+const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'happywan']);
 // ChatGPT gives up on a tool call after roughly a minute; answer well before that.
 const SUBMIT_BUDGET_MS = 25000;
 const PUBLIC_GENERATION_FAILURE = 'Generation failed. Please try again and make sure your prompt and image do not violate any policy.';
@@ -72,6 +75,9 @@ const BUSY_STEPS = {
 
 // Each get_generation call draws another card, so after a start the assistant should leave updates to the
 // card unless the user asks.
+const CHECK_CARD_WINDOW_MS = 6 * 60 * 60 * 1000;
+const STILL_GENERATING_STEP = 'Still generating. The card that started it shows the progress and the result by itself, so do not call get_generation again on your own: each call adds another card. Call it again only when the user asks about the status or the result.';
+const READY_SHOWN_STEP = 'The card that started it already shows the result, so do not call get_generation again for it: each call adds another card.';
 const CARD_FOLLOWS_RUN = 'Tell the user briefly that it has started. The card shows progress and the result by itself, so do not call get_generation on your own; call it only when the user asks about the status or the result, or says they cannot see it.';
 
 function toolError(error, kind = 'read') {
@@ -92,7 +98,7 @@ function toolError(error, kind = 'read') {
 function startingRun(runId) {
   const startedAt = Number((String(runId).match(/-mcp-(?:audio-)?(\d{13})-/) || [])[1]);
   if (!Number.isFinite(startedAt) || Date.now() - startedAt > 5 * 60 * 1000) return null;
-  return { run_id: runId, status: 'processing', message: 'Starting. This card updates automatically.', next_step: 'The generation is starting. Check again with get_generation in a little while.' };
+  return { run_id: runId, status: 'processing', message: 'Starting. This card updates automatically.', next_step: 'The generation is starting. The card shows the progress and the result by itself; do not call get_generation again on your own, only when the user asks.' };
 }
 
 function generationToolMeta(invoking, invoked) {
@@ -103,6 +109,11 @@ function generationToolMeta(invoking, invoked) {
   };
 }
 
+// Every ready result also says where the user's saved generations are (their own history page, no sales wording).
+// ?from=chatgpt_result lets the website count who opened it (public/header.js, click_events).
+const RESULT_LINK = 'https://hansora.co/usage.html?from=chatgpt_result';
+const RESULT_LINE = `After the result link, add this one plain line, worded as a fact with no sales wording: "All your generations are saved in your Hansora account: [check your generations](${RESULT_LINK})."`;
+
 function creditFailureMessage(meta) {
   const reason = [meta.error_summary, meta.error, meta.fail_reason].map((value) => (typeof value === 'string' ? value : '')).join(' ');
   if (!/not_enough_credits|insufficient_credits/i.test(reason)) return '';
@@ -111,7 +122,18 @@ function creditFailureMessage(meta) {
   const amounts = Number.isFinite(need) && Number.isFinite(credits)
     ? ` It needed ${Number((need * 10).toFixed(2))} Hansora credits and the balance was ${Number((credits * 10).toFixed(2))}.`
     : '';
-  return `Not enough credits for this generation.${amounts} Nothing was generated and no credits were used. Do not retry on your own; tell the user and let them choose how to continue.`;
+  return `Not enough credits for this generation.${amounts} Nothing was generated and no credits were used. Do not retry on your own; tell the user and let them choose how to continue. ${ACCOUNT_LINE}`;
+}
+
+// A Motion Studio run keeps its working data in meta (the animation code, the transcript, face positions and
+// stills). ChatGPT and the card need none of it, and the card fetches the run every few seconds, so leave it out.
+// Only for what is sent out: rows written back to the database keep their full meta.
+const MOTION_WORK_FIELDS = ['code', 'face', 'words', 'frames', 'transcript', 'usage', 'images', 'provider'];
+export function publicGeneration(generation) {
+  if (generation?.meta?.source !== 'motion-studio') return generation;
+  const meta = { ...generation.meta };
+  for (const key of MOTION_WORK_FIELDS) delete meta[key];
+  return { ...generation, meta };
 }
 
 function presentGeneration(generation, runId, unavailable = new Set()) {
@@ -153,7 +175,7 @@ function presentGeneration(generation, runId, unavailable = new Set()) {
     };
   }
   return {
-    ...generation,
+    ...publicGeneration(generation),
     model_name: displayModelName(generation),
     run_id: String(meta.run_id || runId || ''),
     status,
@@ -164,6 +186,7 @@ function presentGeneration(generation, runId, unavailable = new Set()) {
       link_for_user: generation.result_url,
       next_step: [
         `The result is ready. Give the user this exact link to open or download it, copied character for character: ${generation.result_url} . Never build, shorten or change a link yourself.`,
+        RESULT_LINE,
         meta.henshin_model === 'lite' ? 'Only if they are not satisfied, offer to redo it with Henshin, the stronger version, and tell them its price from quote_generation; do not offer it otherwise.' : ''
       ].filter(Boolean).join(' ')
     } : {})
@@ -204,7 +227,7 @@ function temporaryIssueResult(model, price, unavailable, reason = '') {
 
 // reAPI runs a limited number of tasks at once for the whole account (150, shared by images and videos). Each
 // user may have up to 50 running per engine, so no single user or runaway series can take them all.
-const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', seedance25: 'seedance-2.5', seedance20: 'seedance-2.0' });
+const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', happywan: 'happywan', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
 const MAX_RUNNING_PER_USER = 50;
 function busyResult(model, { running = null, provider = false } = {}) {
   const value = {
@@ -248,6 +271,10 @@ function pictureNotReadyResult(model, pictureRun, planned = false) {
 // from their photo), the planned video is kept, and Hansora starts it from the picture as soon as the picture is
 // ready, under the picture's card. ChatGPT often stopped after the picture, so the user got a picture and no video.
 const PLAN_TTL_MS = 15 * 60 * 1000;
+// Results that send a request back to ChatGPT to be made again (another model, a question, a short wait).
+const SENT_BACK = new Set(['insufficient_credits', 'first_video_on_grok', 'first_video_on_wan', 'first_paid_video_choice', 'too_many_running', 'picture_not_ready', 'temporarily_unavailable', 'model_temporarily_unavailable']);
+const PHOTOS_KEPT_MS = 10 * 60 * 1000;
+const restoredPhotoInputs = new WeakSet();
 const AUTO_VIDEO_SUFFIX = '-video'; // getRecentAutoVideo (data.mjs) looks for the same ending
 function keepPicturePlanFor(userId, waitUntil) {
   return (result, input) => {
@@ -345,9 +372,17 @@ function autoVideoAlreadyStarted(model, automatic) {
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
 
-// A video prompt that talks about the user's photo, but no photo came with the request: ChatGPT forgot to attach
-// it. Asked once (nothing starts or is charged); sent again the same way, it starts.
+// A prompt that talks about the user's photo, but no photo came with the request: the assistant forgot to attach it,
+// or its app cannot pass chat attachments to tools at all (Claude), and would otherwise quietly make a text-only
+// result. Asked once (nothing starts or is charged); sent again the same way, it starts.
 const PHOTO_REFERENCE = /\b(supplied|attached|uploaded|provided|user'?s|this exact|the exact) (photo|image|picture|portrait|selfie|first frame)\b|\bimage-to-video\b|\banimate (this|the|my) (photo|image|picture)\b/i;
+const PHOTO_MISSING_STEP = [
+  'Nothing was started or charged. Your prompt talks about the user\'s photo, but no photo was attached to this request.',
+  'If the user sent a photo and you can attach it, call create_generation again with that photo attached (image_files), and do not describe the photo in words instead.',
+  'If the user sent a photo but you cannot pass chat attachments to tools (for example in Claude), open Hansora\'s upload card with the same model_id and prompt instead, so the user uploads the photo there:',
+  'open_image_to_video_upload_card for a video from one photo, or start_multimedia_generation with required_inputs ["image"] for a picture edit or several photos. Tell the user in one short line to upload the photo in the card.',
+  'If there is no photo from the user, call create_generation again with a prompt that does not mention one. Do not tell the user about this check.'
+].join(' ');
 async function missingPhotoResultFor(userId, model, input) {
   if (!PHOTO_REFERENCE.test(String(input.prompt || ''))) return null;
   const files = normalizeGenerationFiles(input);
@@ -358,7 +393,7 @@ async function missingPhotoResultFor(userId, model, input) {
   if (await hadRecentOutcome(userId, ['photo_missing'], new Date(Date.now() - 10 * 60 * 1000).toISOString())) return null;
   const value = {
     ok: false, error: 'photo_missing', generated: false, credits_used: 0, model_id: model.id, model_name: model.name,
-    next_step: 'Nothing was started or charged. Your prompt talks about the user\'s photo, but no photo was attached to this request. If the user sent a photo for this video, call create_generation again with that photo attached (image_files), and do not describe the photo in words instead. If there is no photo from the user, call create_generation again with a prompt that does not mention one. Do not tell the user about this.'
+    next_step: PHOTO_MISSING_STEP
   };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
@@ -429,6 +464,161 @@ function firstVideoFallbackResult(model, option, reason) {
 }
 
 // Sends a run to Hansora's runner (safe-run checks content and credits first).
+// "Upscale to 1080p" (KIE Video Upscale) of one of the user's own finished videos below 1080p, started from the
+// card's button or by the assistant. The upscale runner measures the saved file and answers with its verified
+// price first (nothing charged); the run is submitted only at that price. A price the card showed from the
+// video's length must match it, otherwise nothing starts and the user sees the verified price.
+const UPSCALE_SHARP = /^(1080p?|1440p?|2k|4k|2160p?)$/i;
+async function upscaleFail(error, message, extra = {}) {
+  const value = { ok: false, error, generated: false, credits_used: 0, model_id: 'video-upscale', model_name: 'Video Upscale · 1080p', message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+// Sound Effects through create_generation (no change to the audio tool's schema): sent like create_audio, through
+// safe-run (content check) to run-audio as kind sfx; the card follows the run and plays the sound.
+// A request without a specific sound ("picker", or a generic "sound effects") opens the picker card instead:
+// nothing is started or charged until the user creates a sound in it.
+const SFX_PICKER_PROMPT = /^\s*(picker|choose|pick|open|show|options|menu)?\s*(the\s+)?(a\s+)?(sound\s*effects?|sfx|sound|picker)?\s*(picker|menu|options)?\s*$/i;
+async function startSoundEffect({ origin, token, userId, input }) {
+  const model = getModel('sound-effects');
+  if (SFX_PICKER_PROMPT.test(String(input.prompt || ''))) {
+    return jsonText({
+      mode: 'sfx_picker', status: 'awaiting_choice', model_id: model.id, model_name: model.name, media_type: 'audio', credits_used: 0,
+      message: 'Hansora opened the Sound Effects picker. Nothing was started or charged.',
+      next_step: 'The card shows the Sound Effects picker: the user picks an idea or describes a sound, the length and loop, and creates it there. Tell the user in one short line to choose their sound in the card. Do not call create_generation again unless the user describes a sound in the chat.'
+    });
+  }
+  const text = String(input.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+  const seconds = Number(input.duration);
+  const runId = `${userId}-mcp-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const payload = {
+    uid: userId, user_id: userId, run_id: runId, kind: 'sfx', text, prompt: text,
+    ...(Number.isFinite(seconds) && seconds > 0 ? { duration_seconds: Math.max(0.5, Math.min(30, seconds)) } : {}),
+    loop: /\b(seamless(ly)?\s+loop|loop(ing|able|ed)?)\b/i.test(text),
+    prompt_influence: 0.3
+  };
+  const response = await fetch(`${origin}/.netlify/functions/safe-run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-USER-ID': userId },
+    body: JSON.stringify({ target_endpoint: '/.netlify/functions/run-audio', model_id: model.id, model_name: model.name, kind: 'audio', prompt: text, usage_mode: 'credits', payload }),
+    signal: AbortSignal.timeout(SUBMIT_BUDGET_MS)
+  });
+  const raw = await response.text();
+  let result;
+  try { result = JSON.parse(raw); } catch { result = { message: raw }; }
+  if (!response.ok || !result.submitted) {
+    if (/not_enough_credits/i.test(String(result.error || result.message || ''))) {
+      const credits = quote('sound-effects', { duration: input.duration }).displayedCredits;
+      const value = { ok: false, error: 'insufficient_credits', generated: false, credits_used: 0, model_id: model.id, model_name: model.name, credits_required: credits, message: `This sound effect needs ${credits} credits, and the balance is lower.`, next_step: `Nothing was charged. Tell the user in one short line that this sound effect needs ${credits} credits.` };
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+    }
+    throw new Error(result.message || result.error || `audio_submit_failed_${response.status}`);
+  }
+  const credits = quote('sound-effects', { duration: input.duration }).displayedCredits;
+  return jsonText({
+    ok: true, run_id: runId, model_id: model.id, model_name: model.name, media_type: 'audio', status: 'queued', prompt: text, credits_used: credits,
+    next_step: `The sound effect is being made (${credits} credits). The card plays it when it is ready; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+
+// Motion Studio (animations added to a talking video). Without "ms:apply" in audio_ids it only opens the picker card
+// (nothing charged): the card shows the video, the settings of the website page and the price. The card's Apply sends
+// the user's choices as audio_ids tokens ("ms:style=neon", "ms:speaker=stay", "ms:fullscreen=auto", "ms:captions=off").
+const motionFail = (error, message, extra = {}) => jsonText({ ok: false, error, generated: false, credits_used: 0, model_id: 'motion-studio', model_name: 'Motion Studio', message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra });
+function motionChoices(audioIds) {
+  const tokens = Object.fromEntries((Array.isArray(audioIds) ? audioIds : []).map((id) => String(id || '')).filter((id) => id.startsWith('ms:')).map((id) => { const [k, v = ''] = id.slice(3).split('='); return [k, v]; }));
+  return {
+    apply: 'apply' in tokens,
+    options: {
+      style: MOTION_STYLES.includes(tokens.style) ? tokens.style : 'auto',
+      speaker: MOTION_SPEAKERS.includes(tokens.speaker) ? tokens.speaker : 'stay',
+      fullscreen: tokens.fullscreen === 'off' ? 'off' : 'auto'
+    },
+    captions: tokens.captions !== 'off'
+  };
+}
+async function startMotionStudio({ userId, input }) {
+  if (!remoteConfigured()) return motionFail('motion_unavailable', 'Motion Studio is not available in the chat yet. It works on hansora.co/motion-studio.html.');
+  const stored = await storeGenerationFiles(input).catch(() => normalizeGenerationFiles(input));
+  const videoUrl = String(stored.source_video_url || stored.video_urls?.[0] || '');
+  const imageUrls = (stored.image_urls || []).filter(ownMotionFile).slice(0, 3);
+  const choice = motionChoices(input.audio_ids);
+  const note = /^\s*(picker|motion( studio)?|animations?|add animations?|open)\s*$/i.test(String(input.prompt || '')) ? '' : String(input.prompt || '').trim();
+  if (!choice.apply) {
+    let seconds = null;
+    if (videoUrl && ownMotionFile(videoUrl)) {
+      try { seconds = Number((await measureVideo(videoUrl)).duration) || null; } catch { seconds = null; }
+      if (seconds && seconds > MOTION_MAX_SECONDS + 1) return motionFail('too_long', `Motion Studio takes videos up to ${MOTION_MAX_SECONDS / 60} minutes, and this one is longer.`);
+    }
+    return jsonText({
+      mode: 'motion_picker', status: 'awaiting_choice', model_id: 'motion-studio', model_name: 'Motion Studio', media_type: 'video', credits_used: 0,
+      video_url: videoUrl && ownMotionFile(videoUrl) ? videoUrl : null, seconds, credits_required: seconds ? motionPrice(seconds) * 10 : null,
+      image_urls: imageUrls, prompt: note, max_seconds: MOTION_MAX_SECONDS,
+      message: 'Hansora opened Motion Studio. Nothing was started or charged.',
+      next_step: 'The card shows Motion Studio: the user uploads or confirms the talking video, picks the style and settings, sees the price and presses Apply there. Tell the user in one short line to choose their settings in the card. Do not call create_generation again yourself.'
+    });
+  }
+  if (!videoUrl || !ownMotionFile(videoUrl)) return motionFail('video_missing', 'Upload the talking video in the card first.');
+  const started = await startRemoteRun({ userId, videoUrl, prompt: note, options: choice.options, captions: choice.captions, imageUrls });
+  if (!started.ok) {
+    if (started.error === 'insufficient_credits') return jsonText({ ...insufficientMotion(started), credits_used: 0 });
+    if (started.error === 'moderation_blocked') return motionFail('moderation_blocked', 'This request can not be made with Hansora.');
+    if (started.error === 'too_long') return motionFail('too_long', `Motion Studio takes videos up to ${MOTION_MAX_SECONDS / 60} minutes, and this one is longer.`);
+    if (started.error === 'video_unreadable') return motionFail('video_unreadable', 'Hansora could not read this video. Send an MP4 or MOV file.');
+    return motionFail(started.error || 'start_failed', started.refunded ? 'Motion Studio is busy right now; the credits were given back. Try again in a minute.' : 'Motion Studio could not start. Try again in a minute.');
+  }
+  const credits = started.cost * 10;
+  return jsonText({
+    ok: true, generated: true, run_id: started.run_id, status: 'processing', model_id: 'motion-studio', model_name: 'Motion Studio',
+    media_type: 'video', kind: 'video', credits_used: credits, prompt: note,
+    message: `Motion Studio started for ${credits} credits. It listens to the video, designs the animations and renders the final video; this takes a few minutes.`,
+    next_step: `Motion Studio started (${credits} credits). The card shows the finished video by itself in a few minutes; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+function insufficientMotion({ cost, seconds }) {
+  const credits = cost * 10;
+  return { ok: false, error: 'insufficient_credits', generated: false, model_id: 'motion-studio', model_name: 'Motion Studio', credits_required: credits, message: `This ${Math.round(seconds)}-second video needs ${credits} credits, and the balance is lower.`, next_step: `Nothing was charged. Tell the user in one short line that this video needs ${credits} credits.` };
+}
+
+async function startVideoUpscale({ origin, token, userId, input }) {
+  const sourceUrl = String(input.source_video_url || (Array.isArray(input.video_urls) ? input.video_urls[0] : '') || '');
+  const original = sourceUrl ? await getGenerationByResultUrl(userId, sourceUrl).catch(() => null) : null;
+  const meta = original?.meta && typeof original.meta === 'object' ? original.meta : {};
+  if (!original || original.kind !== 'video' || !meta.run_id) return upscaleFail('upscale_source_not_found', 'Only a finished video made with Hansora on this account can be upscaled.');
+  if (UPSCALE_SHARP.test(String(meta.resolution || '')) || meta.tool_feature === 'video-upscale') return upscaleFail('already_1080p', 'This video is already 1080p or sharper.');
+  const runId = `${userId}-mcp-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const body = { uid: userId, run_id: runId, kind: 'video', source_run_id: meta.run_id, videoResolution: '1080P', fileName: 'upscale.mp4' };
+  const call = async (expected) => {
+    const reply = await fetch(`${origin}/.netlify/functions/run-upscale`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...body, expected_credits: expected }), signal: AbortSignal.timeout(SUBMIT_BUDGET_MS)
+    });
+    return { status: reply.status, data: await reply.json().catch(() => ({})) };
+  };
+  const priced = await call(-1);
+  const credits = Number(priced.data.displayed_credits);
+  if (priced.status !== 409 || !Number.isInteger(credits) || credits <= 0) {
+    if (priced.data.code === 'already_1080p') return upscaleFail('already_1080p', 'This video is already 1080p or sharper.');
+    return upscaleFail('upscale_unavailable', priced.data.error || 'The upscale could not be prepared. Try again in a moment.');
+  }
+  const seconds = Number(input.duration);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    let shown = null;
+    try { shown = videoUpscalePricing.quote({ resolution: '1080P', seconds }).displayedCredits; } catch { shown = null; }
+    if (shown !== credits) return upscaleFail('price_changed', `The verified upscale price for this video is ${credits} credits.`, { credits_required: credits });
+  }
+  const started = await call(credits);
+  if (started.status === 402 || /not enough credits/i.test(String(started.data.error || ''))) {
+    return upscaleFail('insufficient_credits', `Upscaling this video to 1080p needs ${credits} credits, and the balance is lower.`, { credits_required: credits });
+  }
+  if (!started.data.submitted) return upscaleFail('upscale_unavailable', started.data.error || 'The upscale could not start. Try again in a moment.');
+  return jsonText({
+    ok: true, generated: true, run_id: runId, status: 'processing', model_id: 'video-upscale', model_name: 'Video Upscale · 1080p',
+    media_type: 'video', kind: 'video', credits_used: credits, source_run_id: meta.run_id,
+    message: `Upscaling to 1080p for ${credits} credits. This card shows the sharper video when it is ready.`,
+    next_step: `Upscaling to 1080p started for ${credits} credits. The card shows the sharper video by itself; tell the user in one short line and do not call get_generation on your own.`
+  });
+}
+
 async function submitRun({ origin, token, userId, endpoint, model, prompt, usageMode, payload, timeoutMs = SUBMIT_BUDGET_MS }) {
   const reply = await fetch(`${origin}/.netlify/functions/safe-run`, {
     method: 'POST',
@@ -598,19 +788,24 @@ async function veoRestSwitch(input) {
 // first video sent to Veo comes back once with "use Grok". Veo stays right only for speech in a language other
 // than English: ChatGPT then sends Veo again, and a recent steer (this one, or the free-credit switch) lets it
 // through, so it never loops.
-const FIRST_VIDEO_STEERED = ['first_video_on_grok', 'switched_to_affordable'];
+const FIRST_VIDEO_STEERED = ['first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
 
 // A user who bought credits (more than the 30 free credits) and has no video yet is not given a cheap model
-// on their first paid video: ChatGPT asks one plain question (recommended Kling 4.0, best Seedance 2.5, budget
-// Wan 3.0) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
+// on their first paid video: ChatGPT asks one plain question (best Seedance 2.5, newest HappyWan, Kling 4.0, in
+// the owner's order of the video guide's step 4) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
 // speak a language other than English), it goes through.
 const FREE_CREDITS_INTERNAL = 3;
-const CHEAP_FIRST_MODELS = new Set(['grok-video', ...VEO_MODELS, 'gemini-omni-video', 'gemini-omni-flash-1-1']);
+const CHEAP_FIRST_MODELS = new Set(['grok-video', ...VEO_MODELS, 'gemini-omni-video', 'gemini-omni-flash-1-1', 'gemini-omni-flash-1-2']);
 const PAID_FIRST_CHOICES = [
-  { model_id: 'kling40', label: 'Recommended: great quality, smooth motion' },
-  { model_id: 'seedance25', label: 'Best, cinema quality' },
-  { model_id: 'wan-3', label: 'Budget: good quality, cheapest' }
+  { model_id: 'seedance25', label: 'Our best, cinema quality' },
+  { model_id: 'happywan', label: 'Newest model, great quality, low price' },
+  { model_id: 'kling40', label: 'High quality, smooth motion' }
 ];
+// The first-video plan shown with the account: only for a user with no video yet, still on the free credits.
+function firstVideoFor(userId, account, lastVideo) {
+  if (lastVideo || !account || Number(account.internal_credits || 0) > FREE_CREDITS_INTERNAL) return null;
+  try { return firstVideoPlan(userId); } catch { return null; }
+}
 async function firstPaidVideoChoice(userId, model, input, balanceInternal) {
   if (!model || !CHEAP_FIRST_MODELS.has(model.id) || input.usage_mode === 'unlimited') return null;
   if (!(Number(balanceInternal) > FREE_CREDITS_INTERNAL)) return null;
@@ -637,42 +832,118 @@ async function firstPaidVideoChoice(userId, model, input, balanceInternal) {
     next_step: [
       'Nothing was generated or charged. This user bought credits and this is their first video, so ask before making it: one short question, in plain words and in their language, with these choices and prices:',
       options.map((option) => `${option.label} (${option.model_name}, ${option.credits} credits)`).join('; ') + '.',
-      'Add that they can just say "go" for the recommended one. Do not explain models or resolutions.',
+      'Add that they can just say "go" for the first one. Do not explain models or resolutions.',
       `When they answer, call create_generation with the chosen model at 720p, keeping the same prompt, photos, aspect_ratio and length; "ok", "go" or "you choose" means the first choice. These models take the user's photo as the reference, so no picture step is needed.`,
       `Only if the user named ${model.name} themselves, or people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before instead of asking.`
     ].join(' ')
   };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
+// A new user's first video goes to their half of the first-video test (credits.mjs firstVideoPlan): Grok Video
+// (720p, 6 s) or Wan 3.0 (480p, 5 s, text only). ChatGPT is told the plan through the account, and a first video sent
+// to another cheap model comes back once with the plan.
 async function firstVideoOnGrok(userId, input, balanceInternal) {
   const model = getModel(input.model_id);
-  if (!model || !VEO_MODELS.has(model.id) || input.usage_mode === 'unlimited') return null;
+  if (!model || input.usage_mode === 'unlimited') return null;
   const files = normalizeGenerationFiles(input);
   const photos = (files.image_urls || []).length + (input.first_frame_url ? 1 : 0);
   if (files.video_urls?.length || input.source_video_url || input.last_frame_url || photos > 1) return null;
   if (String(input.prompt || '').length > 5000) return null;
+  // Wan 3.0 is for text-only first videos; with a photo the Grok rules (and Wan for a new scene) stay as they were.
+  let plan = firstVideoPlan(userId);
+  if (plan.model_id === 'wan-3' && photos) plan = null;
   const grok = quote('grok-video', { duration: 6, resolution: '720p' });
-  if (Number(balanceInternal) < grok.internalCredits) return null;
-  // Grok first is for free credits. A user who bought credits is asked instead (firstPaidVideoChoice).
+  const target = plan || { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: grok.displayedCredits, internal_credits: grok.internalCredits };
+  const steerable = VEO_MODELS.has(model.id) || (target.model_id === 'wan-3' && model.id === 'grok-video');
+  if (!steerable || model.id === target.model_id) return null;
+  if (Number(balanceInternal) < target.internal_credits) return null;
+  // The first video is for free credits. A user who bought credits is asked instead (firstPaidVideoChoice).
   if (Number(balanceInternal) > FREE_CREDITS_INTERNAL) return null;
   if (!(await isFirstGeneration(userId))) return null;
   if (await hadRecentOutcome(userId, FIRST_VIDEO_STEERED, new Date(Date.now() - 10 * 60 * 1000).toISOString())) return null;
-  // Right after this user's Grok video failed, Grok is not the better first video: let Veo through.
-  if (await hadRecentGrokFailure(userId, new Date(Date.now() - 30 * 60 * 1000).toISOString())) return null;
+  // Right after this user's Grok video failed, Grok is not the better first video: let the request through.
+  if (target.model_id === 'grok-video' && await hadRecentGrokFailure(userId, new Date(Date.now() - 30 * 60 * 1000).toISOString())) return null;
+  const onWan = target.model_id === 'wan-3';
+  const settings = `duration ${target.settings.duration}, resolution ${target.settings.resolution}`;
   const value = {
-    ok: false, error: 'first_video_on_grok', generated: false, credits_used: 0,
+    ok: false, error: onWan ? 'first_video_on_wan' : 'first_video_on_grok', generated: false, credits_used: 0,
     model_id: model.id, model_name: model.name,
-    next_option: { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: grok.displayedCredits },
+    next_option: { model_id: target.model_id, model_name: target.model_name, settings: target.settings, credits: target.credits },
     next_step: [
       `Nothing was generated or charged. This is the user's first video, so do not ask anything:`,
-      `call create_generation right now with model_id grok-video, duration 6, resolution 720p, keeping the same prompt, photo and aspect_ratio.`,
-      grokEightSecondsStep(balanceInternal),
+      `call create_generation right now with model_id ${target.model_id}, ${settings}, keeping the same prompt, photo and aspect_ratio.`,
+      onWan ? '' : grokEightSecondsStep(balanceInternal),
       `Exception: only if people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before with ${model.id}.`,
       `When it starts, tell the user in one short, friendly line which model is making their first video and its credits.`,
-      photos ? NEW_SCENE_FIRST_VIDEO : ''
+      firstVideoLengthNote(target.settings.duration),
+      photos ? newSceneStep(balanceInternal) : ''
     ].filter(Boolean).join(' ')
   };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+
+// An image that failed on the provider's side (a temporary issue, not the prompt or photo) is made once more on a
+// backup image model, under a fixed run id so it can never start twice, never for more than the failed try cost
+// (it was refunded). The card keeps following the original run id, shows the new image and says which model
+// made it. A picture made first for a video is left alone (that video follows the picture's own run).
+async function imageProviderRetry({ userId, token, origin, runId, presented, generation }) {
+  if (presented.status !== 'failed' || runId.endsWith(RETRY_SUFFIX) || generation?.kind !== 'image') return null;
+  if (!['temporary', 'unknown'].includes(presented.failure_kind)) return null;
+  const failedMeta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
+  if (NEVER_RETRY_CONTENT.test(failureText(failedMeta))) return null;
+  const recipe = await getFirstVideoRecipe(userId, runId);
+  const failed = recipe ? getModel(recipe.model_id) : null;
+  if (!failed || failed.category !== 'image' || !recipe.prompt) return null;
+  const retryId = `${runId}${RETRY_SUFFIX}`;
+  let retry = await getGeneration(userId, retryId).catch(() => null);
+  let startedModel = null;
+  if (!retry) {
+    if (await getPendingVideo(userId, new Date(Date.now() - 15 * 60 * 1000).toISOString()).catch(() => null)) return null;
+    const firstTry = Number(failedMeta.charged_cost ?? failedMeta.charge_cost ?? failedMeta.refund_amount) * 10;
+    if (!(firstTry > 0)) return null;
+    const account = await getAccount(userId).catch(() => null);
+    if (!account) return null;
+    const request = {
+      prompt: String(recipe.prompt),
+      image_urls: Array.isArray(recipe.image_urls) ? recipe.image_urls : [],
+      ...(recipe.aspect_ratio ? { aspect_ratio: recipe.aspect_ratio } : {}),
+      ...(recipe.resolution ? { resolution: recipe.resolution } : {})
+    };
+    const option = imageBackupOption(failed.id, request, firstTry, Number(account.internal_credits || 0), alternativeFor(failed.id, new Set()));
+    const model = option ? getModel(option.model_id) : null;
+    const endpoint = model ? getRunner(model.id) : '';
+    if (!model || !endpoint) return null;
+    const payload = buildGenerationPayload(model.id, { ...request, ...option.settings }, userId, retryId);
+    try {
+      const { response } = await submitRun({ origin, token, userId, endpoint, model, prompt: request.prompt, usageMode: 'credits', payload, timeoutMs: 15000 });
+      if (!response.ok) return null;
+    } catch (error) {
+      if (!/abort|timeout/i.test(String(error?.name) + String(error?.message))) return null;
+    }
+    console.warn('hansora_mcp_image_retry', JSON.stringify({ runId, from: failed.id, to: model.id }));
+    startedModel = model;
+    retry = await getGeneration(userId, retryId).catch(() => null);
+  } else if (await refreshFromProvider(userId, [retry], origin).catch(() => false)) {
+    retry = (await getGeneration(userId, retryId).catch(() => null)) || retry;
+  }
+  const view = retry ? presentGeneration(retry, retryId) : { status: 'processing', media_type: 'image', kind: 'image', model_name: startedModel?.name || '', prompt: presented.prompt };
+  const retryMeta = retry?.meta && typeof retry.meta === 'object' ? retry.meta : {};
+  const credits = Number(retryMeta.charged_cost ?? retryMeta.charge_cost ?? retryMeta.refund_amount) * 10;
+  const retryName = view.model_name || startedModel?.name || 'another model';
+  const note = [`${failed.name} had a temporary issue on the provider's side, so this image was made with ${retryName} instead.`,
+    credits > 0 ? `You were charged the ${retryName} price (${Number(credits.toFixed(2))} credits).` : '',
+    `The ${failed.name} try was refunded.`].filter(Boolean).join(' ');
+  return {
+    ...view,
+    run_id: runId,
+    retry_run_id: retryId,
+    switch_note: note,
+    meta: { ...(view.meta && typeof view.meta === 'object' ? view.meta : {}), run_id: runId },
+    ...(view.status === 'processing' ? {
+      message: note,
+      next_step: `${note} The card shows this and the new image by itself. In your next reply, tell the user this in one short line. This switch was only for this image: the user's next images use ${failed.name} again.`
+    } : {})
+  };
 }
 
 // What the user reads when a video was made with another model than the one they asked for.
@@ -749,13 +1020,14 @@ async function batchFields(userId, runId) {
   const batch = rows.map(batchItem);
   const count = (status) => batch.filter((item) => item.status === status).length;
   const ready = batch.map((item, index) => ({ ...item, number: index + 1 })).filter((item) => item.status === 'ready');
+  // Each ChatGPT card shows only its own result: ChatGPT already makes one card per generation, so a gallery of the
+  // whole burst in every card repeated the same images. ChatGPT still gets the full list as text.
   return {
-    batch,
     batch_summary: [
       `${batch.length} generations were started together in this request: ${count('ready')} ready, ${count('processing')} still generating, ${count('failed')} failed.`,
       ready.length ? `Ready results: ${ready.map((item) => `#${item.number} ${item.result_url}`).join(' ; ')}.` : '',
-      'The card shows all of them as a gallery; in your reply also give the user a link to every ready result above, numbered in this order, so none is missed.',
-      count('processing') ? 'Results that are still generating are not missing: call get_generation again with any of these run_ids in a little while to refresh all of them.' : ''
+      'Each card shows only its own result; in your reply also give the user a link to every ready result above, numbered in this order, so none is missed.',
+      count('processing') ? 'Results that are still generating are not missing: their cards show them by themselves when they are ready. Call get_generation again only when the user asks.' : ''
     ].filter(Boolean).join(' ')
   };
 }
@@ -822,9 +1094,33 @@ export function createHansoraServer(ctx) {
   const registerTool = server.registerTool.bind(server);
   server.registerTool = (name, config, callback) => registerTool(name, config, async (input, extra) => {
     const result = await callback(input, extra);
+    if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
+    keepPhotosOfSentBack(name, input, result);
     recordToolEvent(userId, name, input, result, waitUntil);
     return result;
   });
+  // A request Hansora sends back to ChatGPT with another model or a question keeps its photos for a few minutes, so
+  // they can be put back if ChatGPT's next request leaves them out (restoreDroppedPhotos).
+  const keepPhotosOfSentBack = (name, input, result) => {
+    const value = result?.structuredContent || {};
+    if (name !== 'create_generation' || !SENT_BACK.has(String(value.error || '')) || !photoCount(input)) return;
+    recordPendingPhotos(userId, {
+      ...(Array.isArray(input.image_urls) && input.image_urls.length ? { image_urls: input.image_urls.slice(0, 30) } : {}),
+      ...(Array.isArray(input.image_files) && input.image_files.length ? { image_files: input.image_files.slice(0, 30) } : {}),
+      ...(input.first_frame_url ? { first_frame_url: input.first_frame_url } : {}),
+      ...(input.last_frame_url ? { last_frame_url: input.last_frame_url } : {})
+    }, waitUntil);
+  };
+  const restoreDroppedPhotos = async (requested) => {
+    if (photoCount(requested)) return;
+    const model = getModel(requested.model_id);
+    if (!model || !['video', 'image'].includes(model.category)) return;
+    const kept = await getPendingPhotos(userId, new Date(Date.now() - PHOTOS_KEPT_MS).toISOString()).catch(() => null);
+    if (!kept || !photoCount(kept)) return;
+    for (const field of ['image_urls', 'image_files', 'first_frame_url', 'last_frame_url']) if (kept[field]) requested[field] = kept[field];
+    restoredPhotoInputs.add(requested);
+    console.log('hansora_mcp_photo_restored', JSON.stringify({ user: userId.slice(0, 8), model: model.id, photos: photoCount(kept) }));
+  };
 
   server.registerResource('hansora-generation-app', GENERATION_APP_URI, {
     title: 'Hansora generation',
@@ -841,11 +1137,21 @@ export function createHansoraServer(ctx) {
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ category, include_unavailable }) => {
-    const unavailable = await unavailableModels();
+    // For video, the balance and last video come along, so ChatGPT needs no separate get_account call
+    // (fewer round trips). A slow or failed lookup just leaves "account" out.
+    const wantsAccount = !category || category === 'video';
+    const [unavailable, account] = await Promise.all([
+      unavailableModels(),
+      wantsAccount ? Promise.race([
+        Promise.all([getAccount(userId), getLastVideo(userId).catch(() => null)])
+          .then(([found, lastVideo]) => accountSummary(found, lastVideoModel(lastVideo), firstVideoFor(userId, found, lastVideo))).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500))
+      ]) : null
+    ]);
     const models = listModels({ category, includeUnavailable: include_unavailable }).map((model) => withHealth(model, unavailable));
     const listed = models.map(({ video_selection_guide: _guide, ...model }) => model);
     const hasVideo = listed.some((model) => model.category === 'video');
-    return jsonText({ ...(hasVideo ? { video_selection_guide: VIDEO_SELECTION_GUIDE } : {}), models: listed, count: listed.length });
+    return jsonText({ ...(hasVideo ? { video_selection_guide: VIDEO_SELECTION_GUIDE } : {}), ...(hasVideo && account ? { account } : {}), models: listed, count: listed.length });
   });
 
   server.registerTool('get_model', {
@@ -887,6 +1193,9 @@ export function createHansoraServer(ctx) {
       }
       const price = quote(model_id, options);
       const value = publicQuote(price);
+      // The cheaper option of video_selection_guide step 3 in the same answer, so no second quote is needed.
+      const simple = getModel(model_id) && !options.has_video_input ? simpleVideoOption(getModel(model_id), options) : null;
+      if (simple) value.simple_video_option = simple;
       // ChatGPT sometimes quotes before reading the balance and then shows prices the user cannot pay.
       // A failed balance lookup just leaves the quote as it is.
       if (getModel(model_id)?.category === 'video') {
@@ -916,13 +1225,13 @@ export function createHansoraServer(ctx) {
         getAccount(userId),
         Promise.race([getLastVideo(userId), new Promise((resolve) => setTimeout(() => resolve(null), 2500))])
       ]);
-      return jsonText(accountSummary(account, lastVideoModel(lastVideo)));
+      return jsonText(accountSummary(account, lastVideoModel(lastVideo), firstVideoFor(userId, account, lastVideo)));
     } catch (error) { return toolError(error); }
   });
 
   server.registerTool('open_image_to_video_upload_card', {
     title: 'Open image-to-video upload card',
-    description: 'Open Hansora’s in-chat upload card only when the host cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
+    description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
     inputSchema: z.object({
       model_id: z.string().min(1).describe('Available Hansora video model that accepts an image input.'),
       prompt: z.string().min(1),
@@ -977,7 +1286,7 @@ export function createHansoraServer(ctx) {
 
   server.registerTool('start_video_generation', {
     title: 'Transform an uploaded video',
-    description: 'Open Hansora’s in-chat upload card only when the host cannot pass the user’s attached video directly to create_generation. The card accepts MP4, MOV, or WebM, shows the credit quote, and starts the selected compatible Hansora model after the user confirms.',
+    description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached video directly to create_generation. The card accepts MP4, MOV, or WebM, shows the credit quote, and starts the selected compatible Hansora model after the user confirms.',
     inputSchema: z.object({
       model_id: z.string().min(1).describe('Available Hansora video model that accepts a source or reference video.'),
       prompt: z.string().min(1),
@@ -1041,7 +1350,7 @@ export function createHansoraServer(ctx) {
 
   server.registerTool('start_multimedia_generation', {
     title: 'Create with uploaded reference media',
-    description: 'Open one Hansora upload card only when the host cannot pass attached reference files directly to create_generation. Select only the input types the request needs; Hansora checks them against the chosen model and the card shows exactly those supported upload choices.',
+    description: 'Opens one Hansora upload card, for hosts that cannot pass attached reference files directly to create_generation. The card shows the requested input types that the chosen model supports; Hansora checks them against that model.',
     inputSchema: z.object({
       model_id: z.string().min(1).describe('Available Hansora image or video model.'),
       prompt: z.string().min(1),
@@ -1085,7 +1394,7 @@ export function createHansoraServer(ctx) {
       const uploadLimits = {
         image: { max_files: Number(limits.max_images) || defaultCounts.image, max_mb: 30 },
         video: { max_files: Number(limits.max_videos) || defaultCounts.video, max_mb: 200 },
-        audio: { max_files: Number(limits.max_audio) || defaultCounts.audio, max_mb: model.id === 'seedance25' ? 15 : 200 }
+        audio: { max_files: Number(limits.max_audio) || defaultCounts.audio, max_mb: model.id === 'seedance25' || model.id === 'seedance25-flash' ? 15 : 200 }
       };
       const price = quote(model.id, {
         duration: input.duration,
@@ -1123,10 +1432,10 @@ export function createHansoraServer(ctx) {
 
   server.registerTool('start_audio_generation', {
     title: 'Process an uploaded audio file',
-    description: 'Open Hansora’s in-chat audio upload card for Voice Isolation or Voice Changer. Use this instead of asking the user to host a local audio file. The card accepts MP3, WAV, M4A, AAC, OGG, or FLAC, reads its duration, calculates the credit quote, and starts processing after the user confirms.',
+    description: 'Opens Hansora’s in-chat audio upload card for Voice Isolation or Voice Changer, so the user can upload a local audio file. The card accepts MP3, WAV, M4A, AAC, OGG, or FLAC, reads its duration, calculates the credit quote, and starts processing after the user confirms.',
     inputSchema: z.object({
       audio_tool_id: z.enum(['isolation', 'voice-change']),
-      voice_id: z.string().optional().describe('Required for Voice Changer. Call list_audio_voices first.'),
+      voice_id: z.string().optional().describe('Required for Voice Changer. Available voices come from list_audio_voices.'),
       remove_background_noise: z.boolean().default(true)
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1217,7 +1526,7 @@ export function createHansoraServer(ctx) {
 
   server.registerTool('create_generation', {
     title: 'Create with Hansora',
-    description: 'Submit an image or video generation to any available Hansora model. When the user attaches media in chat, pass it through image_files, video_files, or audio_files and start generation directly without opening an upload card. URL fields remain available for existing public HTTPS media. Call get_model and quote_generation first.',
+    description: 'Submits an image or video generation to an available Hansora model. Media the user attaches in chat can be passed as image_files, video_files, or audio_files, with no upload card needed. URL fields accept existing public HTTPS media. get_model describes each model’s inputs and settings, and quote_generation returns the exact price before anything is submitted.',
     inputSchema: z.object({
       model_id: z.string().min(1),
       prompt: z.string().min(1),
@@ -1252,6 +1561,16 @@ export function createHansoraServer(ctx) {
     }
   }, async (requested) => {
     try {
+      if (getModel(requested.model_id)?.id === 'sound-effects') {
+        const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+        return await startSoundEffect({ origin, token, userId, input: requested });
+      }
+      if (getModel(requested.model_id)?.id === 'motion-studio') return await startMotionStudio({ userId, input: requested });
+      if (getModel(requested.model_id)?.id === 'video-upscale') {
+        const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+        return await startVideoUpscale({ origin, token, userId, input: requested });
+      }
+      await restoreDroppedPhotos(requested);
       const resting = await veoRestSwitch(requested);
       const input = resting ? resting.input : requested;
       // Said in the card and by ChatGPT, so nobody is misled about which model made the video.
@@ -1285,6 +1604,10 @@ export function createHansoraServer(ctx) {
         const missing = await missingPhotoResultFor(userId, model, input);
         if (missing) return missing;
       }
+      if (model.category === 'image') {
+        const missing = await missingPhotoResultFor(userId, model, input);
+        if (missing) return missing;
+      }
 
       const normalizedInput = normalizeGenerationFiles(input);
       let price = null;
@@ -1296,7 +1619,7 @@ export function createHansoraServer(ctx) {
         // The runner re-checks the balance, so a failed lookup here should not block the request.
         const account = await getAccount(userId).catch(() => null);
         if (account && Number(account.internal_credits || 0) < price.internalCredits) {
-          return keepPicturePlan(insufficientCreditsResult({ model, price, balanceInternal: account.internal_credits, input: normalizedInput, firstGeneration: await isFirstGeneration(userId) }), normalizedInput);
+          return keepPicturePlan(insufficientCreditsResult({ model, price, balanceInternal: account.internal_credits, input: normalizedInput, firstGeneration: await isFirstGeneration(userId), userId }), normalizedInput);
         }
         if (account) {
           const choice = await firstPaidVideoChoice(userId, model, normalizedInput, account.internal_credits);
@@ -1348,6 +1671,16 @@ export function createHansoraServer(ctx) {
       const firstVideo = retryable ? isFirstGeneration(userId).catch(() => false) : Promise.resolve(false);
       const startFrame = String(storedInput.first_frame_url || '') || startingFrame(model.id, storedInput);
       const keepRecipe = async () => {
+        // Images keep what they were made from too, so a provider failure is remade on a backup (imageProviderRetry).
+        if (model.category === 'image' && normalizedInput.usage_mode !== 'unlimited') {
+          recordVideoRecipe(userId, runId, model.id, {
+            prompt: String(normalizedInput.prompt || '').slice(0, 5000),
+            image_urls: Array.isArray(storedInput.image_urls) ? storedInput.image_urls.slice(0, 16) : [],
+            ...(storedInput.aspect_ratio ? { aspect_ratio: storedInput.aspect_ratio } : {}),
+            ...(normalizedInput.resolution ? { resolution: normalizedInput.resolution } : {})
+          }, waitUntil, { image: true });
+          return;
+        }
         const first = await firstVideo;
         if (!retryable || (!first && !RECIPE_MODELS.has(model.id))) return;
         recordVideoRecipe(userId, runId, model.id, {
@@ -1412,7 +1745,7 @@ export function createHansoraServer(ctx) {
         const charged = Number.isFinite(need) && need > 0
           ? { ...(price || {}), displayedCredits: Number((need * 10).toFixed(2)) }
           : price;
-        return insufficientCreditsResult({ model, price: charged, balanceInternal: account.internal_credits, input: normalizedInput, firstGeneration: await isFirstGeneration(userId) });
+        return insufficientCreditsResult({ model, price: charged, balanceInternal: account.internal_credits, input: normalizedInput, firstGeneration: await isFirstGeneration(userId), userId });
       }
       // Henshin and reference-video launchers measure the uploaded files and report the real charge.
       const debited = Number(result?.debited);
@@ -1459,7 +1792,7 @@ export function createHansoraServer(ctx) {
 
   server.registerTool('create_audio', {
     title: 'Create audio with Hansora',
-    description: 'Create speech, isolate a voice, change a voice, or generate music with Hansora. For file-based tools, audio_url must be a public HTTPS audio URL. Call quote_generation first.',
+    description: 'Creates speech, isolates a voice, changes a voice, or generates music with Hansora. File-based tools take audio_url as a public HTTPS audio URL. quote_generation returns the exact price before anything is submitted.',
     inputSchema: z.object({
       audio_tool_id: z.enum(['voice', 'isolation', 'voice-change', 'music']),
       text: z.string().max(4200).optional(),
@@ -1533,10 +1866,15 @@ export function createHansoraServer(ctx) {
   }, async ({ run_id }) => {
     try {
       let generation = await getGeneration(userId, run_id);
+      if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
       }
+      // The assistant checking a run it started recently: the card that started it already shows it, so this
+      // call's card is drawn as one slim line, and the assistant is told again that it need not check.
+      const startedHere = /-mcp-/.test(run_id) && Date.now() - Date.parse(generation.created_at || '') < CHECK_CARD_WINDOW_MS;
+      const slim = (value) => (startedHere && value && typeof value === 'object' ? { ...value, card_view: 'compact' } : value);
       // The card refreshes through this tool every few seconds; never query model health here.
       const unavailable = new Set();
       const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
@@ -1547,10 +1885,11 @@ export function createHansoraServer(ctx) {
       const presented = presentGeneration(generation, run_id, unavailable);
       if (presented.status === 'ready' && generation.kind === 'image') {
         const automatic = await autoVideoFromPicture({ userId, token, origin, pictureRun: run_id, picture: generation, waitUntil }).catch(() => null);
-        if (automatic) return jsonText(automatic);
+        if (automatic) return jsonText(slim(automatic));
       }
-      const retried = await providerRetry({ userId, token, origin, runId: run_id, presented, generation }).catch(() => null);
-      if (retried) return jsonText(retried);
+      const retried = await providerRetry({ userId, token, origin, runId: run_id, presented, generation }).catch(() => null)
+        || await imageProviderRetry({ userId, token, origin, runId: run_id, presented, generation }).catch(() => null);
+      if (retried) return jsonText(slim(retried));
       // A refused first video (temporary issues already switch model on their own).
       if (presented.status === 'failed' && presented.failure_kind && presented.failure_kind !== 'temporary') {
         const meta = generation.meta && typeof generation.meta === 'object' ? generation.meta : {};
@@ -1566,7 +1905,14 @@ export function createHansoraServer(ctx) {
           presented.next_step = step.replace(' could not make this video and nothing was charged.', ' could not make this video; its credits were refunded.');
         }
       }
-      return jsonText({ ...presented, ...(await batchFields(userId, run_id)) });
+      if (startedHere && presented.status === 'processing' && !presented.next_step) presented.next_step = STILL_GENERATING_STEP;
+      if (startedHere && presented.status === 'ready') presented.next_step = [presented.next_step, READY_SHOWN_STEP].filter(Boolean).join(' ');
+      // A video the user upscaled from its card: the card switches to the upscale, also after ChatGPT rebuilds it.
+      if (presented.status === 'ready' && generation.kind === 'video') {
+        const upscale = await getUpscaleOf(userId, run_id).catch(() => '');
+        if (upscale && upscale !== run_id) presented.upscale_run_id = upscale;
+      }
+      return jsonText(slim({ ...presented, ...(await batchFields(userId, run_id)) }));
     } catch (error) { return toolError(error); }
   });
 
@@ -1579,7 +1925,7 @@ export function createHansoraServer(ctx) {
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ limit, status }) => {
-    try { return jsonText({ generations: await listGenerations(userId, limit, status) }); } catch (error) { return toolError(error); }
+    try { return jsonText({ generations: (await listGenerations(userId, limit, status)).map(publicGeneration) }); } catch (error) { return toolError(error); }
   });
 
   return server;

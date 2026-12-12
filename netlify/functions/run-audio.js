@@ -24,6 +24,7 @@ const VOICE_ALIASES = {
 };
 Object.values(VOICE_ALIASES).forEach((id)=>SUPPORTED_DIALOGUE_VOICES.add(id));
 
+const sfxPricing = require('../../public/sfx-pricing.js');
 const SUPABASE_URL  = (process.env.SUPABASE_URL || "").replace(/\/+$/,"");
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const WORKER_SECRET = process.env.AUDIO_WORKER_SECRET || SERVICE_KEY;
@@ -115,6 +116,24 @@ exports.handler = async (event) => {
       const workerBody = { dialogue, stability, language_code:languageCode, prompt:body.prompt || "", model_id:ELEVENLABS_TTS_MODEL };
       await invokeElevenBackground({ uid, run_id, kind, cost, body:workerBody }, elevenBackgroundUrl);
       await patchTaskMeta(uid, run_id, { status:"processing", task_id:run_id, kind, provider:providerTitle(kind), cost, background:true, request:stripLargeFields(workerBody) });
+      return ok({ submitted:true, run_id, taskId:run_id, status:202, data:{ provider:"elevenlabs", kind, background:true } });
+    } else if (kind === "sfx") {
+      // Sound Effects: ElevenLabs text to sound (v3). Length auto or 0.5-30 s, optional seamless loop.
+      if (!ELEVENLABS_API_KEY) return ok({ submitted:false, error:"missing_elevenlabs_key", run_id });
+      const text = sfxText(body);
+      if (!text) return ok({ submitted:false, error:"empty_prompt", run_id });
+      const duration = sfxPricing.normalizeDuration(body.duration_seconds ?? body.durationSeconds);
+      const loop = body.loop === true || body.loop === "true";
+      const influence = clampNumber(body.prompt_influence ?? body.promptInfluence, 0, 1, 0.3);
+      if (!charged) {
+        const debited = await debitCredits(uid, cost);
+        if (!debited) return ok({ submitted:false, error:"debit_failed", run_id });
+        await markCharged(uid, run_id, cost, run_id);
+        failureContext.charged = true;
+      }
+      const workerBody = { text, duration_seconds:duration, loop, prompt_influence:influence, model_id:"eleven_text_to_sound_v3" };
+      await invokeElevenBackground({ uid, run_id, kind, cost, body:workerBody }, elevenBackgroundUrl);
+      await patchTaskMeta(uid, run_id, { status:"processing", task_id:run_id, kind, provider:providerTitle(kind), cost, background:true, request:workerBody });
       return ok({ submitted:true, run_id, taskId:run_id, status:202, data:{ provider:"elevenlabs", kind, background:true } });
     } else if (kind === "isolation") {
       if (!ELEVENLABS_API_KEY) return ok({ submitted:false, error:"missing_elevenlabs_key", run_id });
@@ -222,10 +241,11 @@ function resolveSiteBase(headers){
 function sb(){ return { "apikey":SERVICE_KEY, "Authorization":`Bearer ${SERVICE_KEY}` }; }
 function normalizeKind(k){
   const s=String(k||"").toLowerCase().replace(/_/g,"-");
+  if (["sfx","sound-effects","sound-effect"].includes(s)) return "sfx";
   if (["voice","isolation","music","voice-change","voice-changer","voice-preview","voice-list"].includes(s)) return s === "voice-changer" ? "voice-change" : s;
   return "voice";
 }
-function providerTitle(kind){ return kind === "music" ? "Suno Music" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
+function providerTitle(kind){ return kind === "sfx" ? "Sound Effects" : kind === "music" ? "Suno Music" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
 function normalizeLanguageCode(value){
   const raw = String(value || "").trim().toLowerCase();
   const allowed = new Set(["en","ja","zh","de","hi","fr","ko","pt","it","es","id","nl","tr","fil","pl","sv","bg","ro","ar","cs","el","fi","hr","ms","sk","da","ta","uk","ru","hu","no","vi","hy"]);
@@ -250,6 +270,7 @@ function normalizeVoiceId(value){
 
 function calculateCost(kind, body){
   if (kind === "music") return 1.5;
+  if (kind === "sfx") return sfxPricing.quote({ duration: body.duration_seconds ?? body.durationSeconds }).internalCredits;
   if (kind === "isolation" || kind === "voice-change") {
     const seconds = clampNumber(body.durationSeconds || body.duration || body.audioDurationSeconds, 0, 86400, 0);
     if (!seconds) return 1;
@@ -300,7 +321,9 @@ function normalizeSunoModel(model){
   const raw = String(model || "V5_5").toUpperCase().replace(/[\s-]/g,"_");
   return allowed.has(raw) ? raw : "V5_5";
 }
+function sfxText(body){ return String(body.text || body.prompt || "").replace(/\s+/g, " ").trim().slice(0, 1000); }
 function buildPromptForRow(kind, body){
+  if (kind === "sfx") return sfxText(body).slice(0,500);
   if (kind === "voice") return normalizeDialogue(body.dialogue).map((x)=>x.text).join("\n").slice(0,500);
   if (kind === "isolation") return `Voice isolation${body.fileName ? `: ${body.fileName}` : ""}`;
   if (kind === "voice-change") return `Voice changer${body.fileName ? `: ${body.fileName}` : ""}`;

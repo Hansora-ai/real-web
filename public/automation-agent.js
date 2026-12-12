@@ -29,6 +29,32 @@
   workspace.hidden = false;
   render(result.data);
   showInstagramIdentity(result.data);
+  showCommentsOnlyBanner();
+
+  // Comments-only accounts: invite the owner to create the AI employee when they want it to answer messages and calls.
+  async function showCommentsOnlyBanner() {
+    const mode = await api.db.from('automation_businesses').select('setup_mode').eq('id', id).maybeSingle();
+    if (mode.error || mode.data?.setup_mode !== 'comments') return;
+    const banner = document.createElement('div');
+    banner.className = 'ui-card';
+    banner.style.cssText = 'display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 20px;margin:0 0 18px;border-color:rgba(59,130,246,.45)';
+    banner.innerHTML = '<div style="flex:1;min-width:220px"><strong style="display:block">You’re using comment automations only</strong><span class="ui-hint">The AI doesn’t answer messages on its own. Want it to answer Instagram, WhatsApp and Telegram messages and phone calls too?</span></div>';
+    const link = document.createElement('a');
+    link.className = 'ui-btn primary'; link.textContent = 'Create my AI employee';
+    link.href = `automation-setup.html?id=${encodeURIComponent(id)}`;
+    banner.append(link);
+    workspace.prepend(banner);
+    // The call and chat tests need the business information a comments-only account has not given yet.
+    const talk = document.querySelector('#voice-talk'), chat = document.querySelector('#live-test');
+    if (talk) {
+      const card = document.createElement('section');
+      card.className = 'ui-card';
+      card.style.cssText = 'padding:22px;text-align:center';
+      card.innerHTML = `<strong style="display:block;font-size:16px">Test calls and chats</strong><p class="ui-hint" style="margin:8px 0 14px">Your AI employee needs your business information first, so it can answer like your team.</p><a class="ui-btn primary" href="automation-setup.html?id=${encodeURIComponent(id)}">Create my AI employee</a>`;
+      talk.replaceWith(card);
+    }
+    chat?.remove();
+  }
 
   // The connected Instagram photo and @name replace the letter, so each AI employee is easy to recognise.
   async function showInstagramIdentity(business) {
@@ -214,11 +240,15 @@
       instagram_dm: ['Instagram DMs', 'Answer private messages with your business knowledge', 'instagram', 'instagram'],
       instagram_comments: ['Instagram comments', 'Reply to comments and follow up in DMs', 'comment', 'instagram'],
       whatsapp: ['WhatsApp', 'Handle customer chats on your business number', 'whatsapp', 'whatsapp'],
+      // (TikTok: comment replies work now; direct messages wait for TikTok's approval.)
       phone: ['Phone calls', 'Answer calls with a natural voice', 'phone', 'phone'],
       telegram: ['Telegram', 'Answer chats on your Telegram account (Telegram Business)', 'telegram', 'telegram'],
       messenger: ['Messenger', 'Answer Facebook Messenger chats of your Page', 'messenger', 'messenger'],
-      tiktok: ['TikTok', 'Answer direct messages on your TikTok Business account', 'tiktok', 'tiktok']
+      tiktok: ['TikTok', 'Reply to comments now. Direct messages coming soon', 'tiktok', 'tiktok'],
+      website: ['Website chat', 'A chat bubble on your own website', 'globe', 'website']
     };
+    // Channels that are not open yet are shown as "Coming soon" and cannot be opened.
+    const COMING_SOON = new Set(['messenger']); // WhatsApp opened Nov 13 after Meta approved it.
     const businessQuery = `business=${encodeURIComponent(business.id)}${previewLinks ? '&preview=1' : ''}`;
     const destinations = {
       instagram_dm: `automation-connect.html?channel=instagram&${businessQuery}`,
@@ -227,20 +257,26 @@
       phone: `automation-phone.html?${businessQuery}`,
       telegram: `automation-connect.html?channel=telegram&${businessQuery}`,
       messenger: `automation-connect.html?channel=messenger&${businessQuery}`,
-      tiktok: `automation-connect.html?channel=tiktok&${businessQuery}`
+      tiktok: `automation-tiktok-comments.html?${businessQuery}`,
+      website: `automation-website.html?${businessQuery}`
     };
     const channels = (business.automation_channel_connections || []).sort((a, b) => a.setup_order - b.setup_order);
     $('#channel-stack').innerHTML = channels.map(channel => {
       const [title, description, iconName, tone] = meta[channel.channel_type] || [channel.channel_type, '', 'message', ''];
-      const badge = channel.status === 'connected' ? '<span class="ui-badge dot green live">Live</span>'
+      if (COMING_SOON.has(channel.channel_type)) return `<div class="ui-row" aria-disabled="true" style="opacity:.6;cursor:default"><span class="ui-icon-tile ${tone}">${ui.icon(iconName)}</span><span class="ui-row-main"><span class="ui-row-title">${escapeHtml(title)}</span><span class="ui-row-sub">${escapeHtml(description)}</span></span><span class="ui-badge amber">Coming soon</span></div>`;
+      // TikTok: until the account is linked, the row connects it; once linked, it opens the comment replies.
+      const tiktokLinked = channel.channel_type === 'tiktok' && ['connecting', 'connected'].includes(channel.status);
+      const href = channel.channel_type === 'tiktok' && !tiktokLinked ? `automation-connect.html?channel=tiktok&${businessQuery}` : destinations[channel.channel_type] || '#';
+      const badge = channel.channel_type === 'tiktok' ? (channel.status === 'connected' ? '<span class="ui-badge dot green live">Comments live</span>' : tiktokLinked ? '<span class="ui-badge">Set up comments</span>' : channel.status === 'error' ? '<span class="ui-badge dot red">Needs attention</span>' : '<span class="ui-badge">Connect</span>')
+        : channel.status === 'connected' ? '<span class="ui-badge dot green live">Live</span>'
         : channel.status === 'connecting' ? '<span class="ui-badge dot amber">Finish setup</span>'
         : channel.status === 'error' ? '<span class="ui-badge dot red">Needs attention</span>'
-        : `<span class="ui-badge">${channel.channel_type === 'instagram_comments' ? 'Build flow' : 'Connect'}</span>`;
-      return `<a class="ui-row" href="${destinations[channel.channel_type] || '#'}"><span class="ui-icon-tile ${tone}">${ui.icon(iconName)}</span><span class="ui-row-main"><span class="ui-row-title">${escapeHtml(title)}</span><span class="ui-row-sub">${escapeHtml(description)}</span></span>${badge}<span class="ui-chevron">${ui.icon('chevron')}</span></a>`;
+        : `<span class="ui-badge">${channel.channel_type === 'instagram_comments' ? 'Build flow' : channel.channel_type === 'website' ? (channel.status === 'paused' ? 'Paused' : 'Set up') : 'Connect'}</span>`;
+      return `<a class="ui-row" href="${href}"><span class="ui-icon-tile ${tone}">${ui.icon(iconName)}</span><span class="ui-row-main"><span class="ui-row-title">${escapeHtml(title)}</span><span class="ui-row-sub">${escapeHtml(description)}</span></span>${badge}<span class="ui-chevron">${ui.icon('chevron')}</span></a>`;
     }).join('');
-    const connected = channels.filter(channel => channel.status === 'connected').length;
+    const connected = channels.filter(channel => channel.status === 'connected' && !COMING_SOON.has(channel.channel_type)).length;
     const count = $('#channel-count');
-    count.textContent = `${connected} of ${channels.length || 6} live`;
+    count.textContent = `${connected} of ${channels.filter(channel => !COMING_SOON.has(channel.channel_type)).length || 5} live`;
     count.classList.toggle('green', connected > 0);
   }
 
@@ -249,7 +285,7 @@
       ['calendar', 'Bookings', 'Check free times and book appointments', 'calendar', 'calendar'],
       ['orders', 'Orders', 'Collect every detail and create orders', 'bag', 'orders'],
       ['leads', 'Leads', 'Save interested customers for sales', 'spark', 'leads'],
-      ['notifications', 'Notifications', 'WhatsApp and email alerts to you', 'bell', 'notifications']
+      ['notifications', 'Notifications', 'Email alerts to you', 'bell', 'notifications']
     ];
     $('#actions-list').innerHTML = rows.map(([key, title, description, iconName, tab]) => {
       const value = state ? state[key] : undefined;
@@ -287,6 +323,8 @@
   function initializeLiveTest(business, profile) {
     const newSession = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
     let session = newSession();
+    // The engine picker is a Hansora-only comparison tool: shown with ?engine=1, hidden for owners.
+    if (new URLSearchParams(location.search).get('engine') === '1' && $('.test-engine')) $('.test-engine').style.display = '';
     const engineChoice = () => $('#test-engine')?.value || '';
     const form = $('#test-form');
     const input = $('#test-message');

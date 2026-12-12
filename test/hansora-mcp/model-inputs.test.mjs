@@ -72,12 +72,12 @@ test('every video model uses images by its kind: frames, frames + references, re
 
 test('Wan MCP quotes, explicit source clips and all reference types match the website pricing',()=>{
  assert.equal(getModel('wan-3').provider,'reAPI');assert.equal(getModel('wan-3').input.max_prompt_chars,20000);
- assert.equal(quote('wan-3',{duration:10,resolution:'480p'}).displayedCredits,60);
- assert.equal(quote('wan-3',{duration:10,resolution:'720p',has_video_input:true,source_video_duration:5}).displayedCredits,150);
+ assert.equal(quote('wan-3',{duration:10,resolution:'480p'}).displayedCredits,50);
+ assert.equal(quote('wan-3',{duration:10,resolution:'720p',has_video_input:true,source_video_duration:5}).displayedCredits,137);
  assert.throws(()=>quote('wan-3',{has_video_input:true}),/source_video_duration/);
  const request={prompt:'Follow Video 1 with Image 1 and Audio 1',source_video_url:'https://s.test/a.mp4',video_urls:['https://s.test/a.mp4','https://s.test/b.mp4'],audio_urls:['https://s.test/a.mp3'],image_urls:[img('a')],duration:10,resolution:'720p',source_video_duration:5,generate_audio:false,prompt_extend:false};
  const payload=buildGenerationPayload('wan-3',request,'u','r');
- assert.deepEqual(payload.reference_video_urls,request.video_urls);assert.deepEqual(payload.reference_audio_urls,request.audio_urls);assert.equal(payload.expected_credits,150);assert.equal(payload.audio,false);assert.equal(payload.prompt_extend,false);
+ assert.deepEqual(payload.reference_video_urls,request.video_urls);assert.deepEqual(payload.reference_audio_urls,request.audio_urls);assert.equal(payload.expected_credits,137);assert.equal(payload.audio,false);assert.equal(payload.prompt_extend,false);
  const bare=buildGenerationPayload('wan-3',{prompt:'Text only'},'u','r');assert.equal(bare.resolution,'1080p');assert.equal(bare.expected_credits,quote('wan-3').displayedCredits);
  assert.throws(()=>buildGenerationPayload('wan-3',{...request,first_frame_url:img('first')},'u','r'),/frames_cannot_mix/);
 });
@@ -88,4 +88,72 @@ test('Seedance from ChatGPT has sound unless the user asked for silence', () => 
     assert.equal(buildGenerationPayload(id, { prompt: 'silent clip', generate_audio: false }, 'u', 'r').generate_audio, false, id);
     assert.equal(buildGenerationPayload(id, { prompt: 'silent clip', sound: false }, 'u', 'r').generate_audio, false, id);
   }
+});
+
+test('the video guide keeps sound on unless the user explicitly asked for a silent video', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.match(VIDEO_SELECTION_GUIDE, /Sound stays on\. Make a video silent .* only when the user explicitly asked for no sound\. Never decide it yourself/);
+});
+
+test('the video guide never drops speech in another language to fit a cheaper model', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.match(VIDEO_SELECTION_GUIDE, /Never remove the speech or singing to fit a cheaper model that cannot speak the language/);
+  assert.match(VIDEO_SELECTION_GUIDE, /ask the user first and name what changes \(no voice\) and both prices/);
+});
+
+test('Seedream 5.5, FLUX 3 Klein and Kling 4.0 Flash are available at the website prices, never as a default', async () => {
+  const images = (await import('../../public/new-image-pricing.js')).default;
+  assert.equal(getRunner('seedream-5.5'), '/.netlify/functions/run-seedream-5-5');
+  assert.equal(getRunner('flux 3 klein'), '/.netlify/functions/run-flux-3-klein');
+  assert.equal(getRunner('kling-4.0-flash'), '/.netlify/functions/run-kling-40-flash');
+  assert.equal(quote('seedream-5-5', { resolution: '2K', image_count: 2 }).displayedCredits, images.quote('seedream-5-5', { resolution: '2K', imageCount: 2 }).displayedCredits);
+  assert.deepEqual(['1K', '2K', '4K'].map((resolution) => quote('flux-3-klein', { resolution }).displayedCredits), [1.5, 2, 5]);
+  assert.equal(quote('kling40-flash', { duration: 5 }).displayedCredits, 61);
+  for (const id of ['seedream-5-5', 'flux-3-klein', 'kling40-flash']) assert.match(getModel(id).recommendation, /only when the user asks/);
+  const framed = buildGenerationPayload('kling40-flash', { prompt: 'A cat', first_frame_url: 'https://cdn.test/a.png', image_urls: ['https://cdn.test/b.png'], duration: 25 }, 'u', 'r');
+  assert.equal(framed.first_frame_url, 'https://cdn.test/a.png');
+  assert.deepEqual(framed.image_urls, []);
+  assert.equal(framed.duration, 20);
+  assert.equal(framed.resolution, '720p');
+  const refs = buildGenerationPayload('kling40-flash', { prompt: 'A cat like @image1', image_urls: ['https://cdn.test/b.png'], duration: 8 }, 'u', 'r');
+  assert.equal(refs.prompt, 'A cat like @image_1');
+  assert.deepEqual(refs.image_urls, ['https://cdn.test/b.png']);
+});
+
+test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the website price', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.equal(getRunner('happy wan'), '/.netlify/functions/run-happywan');
+  assert.equal(getRunner('HappyWan'), '/.netlify/functions/run-happywan');
+  // 30% margin: 480p / 720p / 1080p for 5, 10 and 45 seconds.
+  assert.deepEqual(['480p', '720p', '1080p'].map((resolution) => [5, 10, 45].map((duration) => quote('happywan', { duration, resolution }).displayedCredits)),
+    [[31, 61, 274], [61, 122, 547], [122, 243, 1093]]);
+  // Without a resolution: 720p. A reference video adds its seconds (assumed as long as the output until measured).
+  assert.equal(quote('happywan', { duration: 10 }).displayedCredits, 122);
+  // With a video it is a video edit: the video's seconds in plus the same length out (10 s at 720p: 20 s billed).
+  assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 10 }).displayedCredits, 243);
+  assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 4.2, resolution: '480p' }).displayedCredits, 61);
+  assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
+  const order = ['Our best, cinema quality: Seedance 2.5', 'Newest model, great quality, low price: HappyWan', 'High quality, smooth motion: Kling 4.0', 'Sharp 1080p, low price: MAGI-2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
+  const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
+  const refs = buildGenerationPayload('happywan', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png'], video_urls: ['https://cdn.test/v.mp4', 'https://cdn.test/w.mp4'], duration: 10 }, 'u', 'r');
+  assert.equal(refs.resolution, '720p');
+  // One video is edited; extra videos are not sent.
+  assert.deepEqual([refs.reference_image_urls, refs.reference_video_urls], [['https://cdn.test/a.png'], ['https://cdn.test/v.mp4']]);
+  const frame = buildGenerationPayload('happywan', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', duration: 5 }, 'u', 'r');
+  assert.deepEqual([frame.first_frame_url, frame.aspect_ratio, frame.reference_image_urls.length], ['https://cdn.test/a.png', 'adaptive', 0]);
+  assert.throws(() => buildGenerationPayload('happywan', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
+});
+
+test('MAGI-2 is in the complex-video options at the website price, 1080p only', async () => {
+  const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
+  assert.equal(getRunner('magi 2'), '/.netlify/functions/run-magi-2');
+  assert.deepEqual([5, 10, 30].map((duration) => quote('magi-2', { duration }).displayedCredits), [58, 115, 343]);
+  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2, 1080p/);
+  const refs = buildGenerationPayload('magi-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png'], duration: 10, aspect_ratio: 'adaptive', resolution: '720p' }, 'u', 'r');
+  assert.equal(refs.resolution, '1080p');
+  assert.equal(refs.aspect_ratio, '16:9');
+  assert.deepEqual(refs.reference_image_urls, ['https://cdn.test/a.png']);
+  assert.throws(() => buildGenerationPayload('magi-2', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', image_urls: ['https://cdn.test/b.png'], audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
 });

@@ -7,24 +7,29 @@
   const RU_SUCCESS_URL = 'https://hansora.co/russian-payment-success.html';
 
   // Prices per action in ⚡. Must match lib/automation/billing.mjs (automationPrices and AUTOMATION_PLANS).
-  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 8 };
+  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 10 };
   const PAYG_DISCOUNT = 0.3; // shown as the pay-as-you-go sale, like the Hansora Creative pricing page
 
-  // Pay as you go. credits/bonus are stored credits (what the payment adds to profiles.credits). rub must match
+  // Pay as you go: the same packs and products as the Hansora Creative pricing page, because credits are one shared
+  // balance. credits/bonus are stored credits (what the payment adds to profiles.credits). rub must match
   // PACKS in netlify/functions/yoomoney-webhook.mjs. A card pack is buyable once its Dodo product exists.
   const PACKS = [
-    { id: 'starter', name: 'Starter', price: 14.99, rub: 1100, credits: 150, bonus: 0, product: 'https://checkout.dodopayments.com/buy/pdt_0NpePPSth80ohulWU0r3D', note: 'Try it on one channel' },
-    { id: 'growth', name: 'Growth', price: 24.99, rub: 1850, credits: 250, bonus: 15, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQ0zMDMcghYvelVXBm', note: 'For a busy Instagram', popular: true },
-    { id: 'business', name: 'Business', price: 49.99, rub: 3700, credits: 500, bonus: 35, product: 'https://checkout.dodopayments.com/buy/pdt_oVJI6GNjziGZKrXtVczUY', note: 'Several channels and calls' },
-    { id: 'scale', name: 'Scale', price: 99.99, rub: 7400, credits: 1000, bonus: 100, product: 'https://checkout.dodopayments.com/buy/pdt_e8UPGoRi6Sf36NoxV7fAF', note: 'Several AI employees' }
+    { id: 'starter', name: 'Starter', price: 9.99, was: 14.99, rub: 750, credits: 90, bonus: 0, product: 'https://checkout.dodopayments.com/buy/pdt_Gi01FZTv21T44htKut7lG', note: 'Try it on one channel' },
+    { id: 'growth', name: 'Growth', price: 19.99, was: 29.99, rub: 1500, credits: 180, bonus: 20, product: 'https://checkout.dodopayments.com/buy/pdt_YNeJAH4NMLe8gJF7ff0Fe', note: 'For a busy Instagram', popular: true },
+    { id: 'business', name: 'Business', price: 49.99, was: 74.99, rub: 3700, credits: 450, bonus: 60, product: 'https://checkout.dodopayments.com/buy/pdt_oVJI6GNjziGZKrXtVczUY', note: 'Several channels and calls' },
+    { id: 'scale', name: 'Scale', price: 99.99, was: 149.99, rub: 7400, credits: 900, bonus: 150, product: 'https://checkout.dodopayments.com/buy/pdt_e8UPGoRi6Sf36NoxV7fAF', note: 'Several AI employees' }
   ];
 
   // Monthly plans (Dodo subscriptions). credits = ⚡ added every paid month. product = the Dodo subscription link.
   const PLANS = [
-    { id: 'automation_starter_monthly', name: 'Starter', price: 49, credits: 4900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQYSDnUbMHvi9Gt6yy', note: 'One busy shop', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 8 } },
-    { id: 'automation_growth_monthly', name: 'Growth', price: 99, credits: 9900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQrUC5gB5c3Jk8zZE9', note: 'Lots of Instagram comments', popular: true, rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 7 } },
-    { id: 'automation_business_monthly', name: 'Business', price: 149, credits: 14900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeR55QAhlX4ViGBTCF4', note: 'Every channel and phone calls', rates: { aiReply: 0.9, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 7 } },
-    { id: 'automation_scale_monthly', name: 'Scale', price: 199, credits: 19900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeRJQYrPCPCIK9zbEb1', note: 'Agencies and high volume', rates: { aiReply: 0.8, mediaReply: 2, voiceReply: 1, commentRun: 0.3, voiceMinute: 6 } }
+    { id: 'automation_lite_monthly', name: 'Lite', price: 25, credits: 2500, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeRJQYrPCPCIK9zbEb1', note: 'Try it with your business', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 10 } },
+    { id: 'automation_starter_monthly', name: 'Starter', price: 49, credits: 4900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQYSDnUbMHvi9Gt6yy', note: 'One busy shop', rates: { aiReply: 1, mediaReply: 2, voiceReply: 1, commentRun: 0.8, voiceMinute: 9 } },
+    { id: 'automation_growth_monthly', name: 'Growth', price: 99, credits: 9900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeQrUC5gB5c3Jk8zZE9', note: 'Lots of Instagram comments', popular: true, rates: { aiReply: 0.9, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 9 } },
+    { id: 'automation_business_monthly', name: 'Business', price: 149, credits: 14900, product: 'https://checkout.dodopayments.com/buy/pdt_0NpeR55QAhlX4ViGBTCF4', note: 'Every channel and phone calls', rates: { aiReply: 0.8, mediaReply: 2, voiceReply: 1, commentRun: 0.5, voiceMinute: 8 } }
+  ];
+  // No longer sold: shown only to owners who already have it ("You are on …").
+  const LEGACY_PLANS = [
+    { id: 'automation_scale_monthly', name: 'Scale', price: 199, credits: 19900, product: '', note: 'Agencies and high volume', rates: { aiReply: 0.8, mediaReply: 2, voiceReply: 1, commentRun: 0.3, voiceMinute: 7 } }
   ];
 
   const fmt = new Intl.NumberFormat('en-US');
@@ -33,6 +38,11 @@
   const packsGrid = document.querySelector('#pricing-packs');
   const plansGrid = document.querySelector('#pricing-plans');
   let mode = 'payg'; let payment = 'international'; let subscription = null;
+  // The soft light on the Monthly option (automation-ui.css .ui-cue) shows until the visitor opens Monthly once.
+  const MONTHLY_CUE_KEY = 'hansora.automation.monthlyCueSeen';
+  let monthlyCueSeenCache = null;
+  function monthlyCueSeen() { if (monthlyCueSeenCache === null) { try { monthlyCueSeenCache = localStorage.getItem(MONTHLY_CUE_KEY) === '1'; } catch (_) { monthlyCueSeenCache = false; } } return monthlyCueSeenCache; }
+  function markMonthlyCueSeen() { monthlyCueSeenCache = true; try { localStorage.setItem(MONTHLY_CUE_KEY, '1'); } catch (_) {} }
 
   const icon = name => ui?.icon(name) || '';
   const li = (name, html) => `<li>${icon(name)}<span>${html}</span></li>`;
@@ -47,7 +57,8 @@
       <li>${icon('phone')}<b>${count(rates.voiceMinute)}</b><span>call minutes</span></li>
       <li>${icon('eye')}<b>${count(rates.mediaReply)}</b><span>photo / video replies</span></li>
       <li>${icon('play')}<b>${count(rates.voiceReply)}</b><span>voice replies</span></li>
-    </ul><small>Mix them as you like – one balance.</small></div>`;
+    </ul><small>Mix them as you like – one balance.</small></div>
+    <p class="ui-pack-perk" data-i18n-html>✨ <b>Also works in Hansora Creative</b>: the same credits make images, videos and audio.</p>`;
   }
 
   function renderPacks() {
@@ -55,15 +66,23 @@
     packsGrid.innerHTML = PACKS.map(pack => {
       const total = (pack.credits + pack.bonus) * DISPLAY;
       const price = ru ? `${fmt.format(pack.rub)} ₽` : `$${pack.price.toFixed(2)}`;
-      const was = ru ? `${fmt.format(Math.round(pack.rub / (1 - PAYG_DISCOUNT) / 10) * 10)} ₽` : usd(pack.price / (1 - PAYG_DISCOUNT));
+      const was = ru ? `${fmt.format(Math.round(pack.rub / (1 - PAYG_DISCOUNT) / 10) * 10)} ₽` : `$${pack.was.toFixed(2)}`;
+      const saving = ru ? `${Math.round(PAYG_DISCOUNT * 100)}%` : `$${Math.round(pack.was - pack.price)}`;
       const soon = !ru && !pack.product;
+      // The free credits, shown like on the Hansora Creative pricing page. The pack without any points to the next one.
+      const next = PACKS.find(item => item.bonus);
+      const gift = pack.bonus
+        ? `<p class="ui-pack-more">🎁 You get ${Math.round(pack.bonus / pack.credits * 100)}% more credits, free</p>`
+        : `<p class="ui-pack-upsell">🎁 Get <b>${zap(next.bonus * DISPLAY)} free</b> with the ${ru ? `${fmt.format(next.rub)} ₽` : `$${next.price.toFixed(2)}`} pack</p>`;
       return `<article class="ui-card ui-pack${pack.popular ? ' popular' : ''}">
         ${pack.popular ? '<span class="ui-pack-flag">Most popular</span>' : ''}
         <div class="ui-pack-head"><h2>${pack.name}</h2><p>${pack.note}</p></div>
-        <div class="ui-pack-pricing"><div class="ui-pack-was"><s>${was}</s><span class="ui-badge green">Save ${Math.round(PAYG_DISCOUNT * 100)}%</span></div>
+        ${pack.bonus ? `<span class="ui-pack-gift">🎁 +${zap(pack.bonus * DISPLAY)} FREE</span>` : ''}
+        <div class="ui-pack-pricing"><div class="ui-pack-was"><s>${was}</s><span class="ui-badge green">Save ${saving}</span></div>
           <div class="ui-pack-price"><strong>${price}</strong><span class="ui-pack-once">one-time</span></div></div>
+        ${gift}
         <button class="ui-btn ui-pack-buy" type="button" data-pack="${pack.id}"${soon ? ' data-soon' : ''}>${soon ? 'Available soon' : 'Buy'}</button>
-        <div class="ui-pack-credits"><b>${zap(total)}</b>${pack.bonus ? `<small>${zap(pack.credits * DISPLAY)} + <em>${zap(pack.bonus * DISPLAY)} bonus</em> · never expire</small>` : '<small>credits that never expire</small>'}</div>
+        <div class="ui-pack-credits"><b>${zap(total)}</b>${pack.bonus ? `<small>${zap(pack.credits * DISPLAY)} + <em>${zap(pack.bonus * DISPLAY)} free</em> · never expire</small>` : '<small>credits that never expire</small>'}</div>
         ${capacity(total, PAYG_RATES)}
         <ul class="ui-pack-list">${li('check', 'Unlimited AI employees, every channel')}</ul>
       </article>`;
@@ -84,15 +103,15 @@
         <div class="ui-pack-head"><h2>${plan.name}</h2><p>${plan.note}</p></div>
         <div class="ui-pack-pricing"><div class="ui-pack-was">${worth > plan.price ? `<s>${usd(Math.round(worth))}</s>` : ''}${off > 0 ? `<span class="ui-badge green">Save ${off}%</span>` : ''}</div>
           <div class="ui-pack-price"><strong>$${plan.price}</strong><span class="ui-pack-once">/ month</span></div></div>
+        <div class="ui-plan-rates"><p>Your lower prices</p><ul class="ui-pack-list">
+          ${li('message', `AI reply <b>${zap(plan.rates.aiReply)}</b>${save > 0 ? ` <span class="ui-plan-save">−${save}%</span>` : ''}`)}
+          ${li('comment', `Comments <b>${zap(plan.rates.commentRun)}</b>${plan.rates.commentRun < PAYG_RATES.commentRun ? ` <span class="ui-plan-save">−${Math.round((1 - plan.rates.commentRun / PAYG_RATES.commentRun) * 100)}%</span>` : ''}`)}
+          ${li('phone', `Phone call <b>${zap(plan.rates.voiceMinute)}</b> / min${plan.rates.voiceMinute < PAYG_RATES.voiceMinute ? ` <span class="ui-plan-save">−${Math.round((1 - plan.rates.voiceMinute / PAYG_RATES.voiceMinute) * 100)}%</span>` : ''}`)}
+        </ul></div>
         <button class="ui-btn ui-pack-buy" type="button" data-plan="${plan.id}"${soon && !isCurrent ? ' data-soon' : ''}${isCurrent ? ' disabled' : ''}>${isCurrent ? 'Current plan' : soon ? 'Available soon' : 'Buy'}</button>
         <div class="ui-pack-credits"><b>${zap(plan.credits)}</b><small>every month · cancel any time</small></div>
         ${capacity(plan.credits, plan.rates)}
-        <ul class="ui-pack-list">
-          ${li('message', `AI reply <b>${zap(plan.rates.aiReply)}</b>${save > 0 ? ` <span class="ui-plan-save">−${save}%</span>` : ''}`)}
-          ${li('comment', `Comment automation <b>${zap(plan.rates.commentRun)}</b>${plan.rates.commentRun < PAYG_RATES.commentRun ? ` <span class="ui-plan-save">−${Math.round((1 - plan.rates.commentRun / PAYG_RATES.commentRun) * 100)}%</span>` : ''}`)}
-          ${li('phone', `Phone call <b>${zap(plan.rates.voiceMinute)}</b> / min${plan.rates.voiceMinute < PAYG_RATES.voiceMinute ? ` <span class="ui-plan-save">−${Math.round((1 - plan.rates.voiceMinute / PAYG_RATES.voiceMinute) * 100)}%</span>` : ''}`)}
-          ${li('check', 'Unlimited AI employees, every channel')}
-        </ul>
+        <ul class="ui-pack-list">${li('check', 'Unlimited AI employees, every channel')}</ul>
       </article>`;
     }).join('');
   }
@@ -114,7 +133,7 @@
 
   function renderCurrent() {
     const box = document.querySelector('#current-plan');
-    const current = activePlan(); const plan = PLANS.find(item => item.id === current?.plan_id);
+    const current = activePlan(); const plan = [...PLANS, ...LEGACY_PLANS].find(item => item.id === current?.plan_id);
     box.hidden = !plan; if (!plan) return;
     const end = current.current_period_end ? new Date(current.current_period_end).toLocaleDateString([], { day: 'numeric', month: 'long' }) : '';
     box.innerHTML = `<div><b>You are on ${plan.name}</b><p>${current.cancel_at_period_end ? `Cancelled · active until ${end}` : `${zap(plan.credits)} every month${end ? ` · renews ${end}` : ''}`}</p></div>${current.cancel_at_period_end ? '' : '<button class="ui-btn ghost sm" type="button" id="cancel-plan">Cancel plan</button>'}`;
@@ -128,11 +147,11 @@
     document.querySelector('#pricing-badge').textContent = mode === 'payg' ? 'Pay as you go · no subscription' : 'Monthly · cancel any time';
     document.querySelector('#pricing-lead').textContent = mode === 'payg'
       ? 'No monthly fees. Buy credits that never expire and use them whenever you want, on every channel.'
-      : 'Busy every month? Save on every AI reply, comment automation and phone call – up to 33% on replies and 70% on comments.';
+      : 'Busy every month? Save on every AI reply, comment automation and phone call – up to 33% on replies and 50% on comments.';
     const ruButton = document.querySelector('button[data-payment="ru"]');
     ruButton.disabled = mode === 'monthly'; ruButton.title = mode === 'monthly' ? 'Monthly plans are paid with an international card' : '';
     document.querySelector('#pricing-shared').textContent = payment === 'ru' ? 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in Russian rubles.' : 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in USD.';
-    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); button.classList.toggle('ui-cue', button.dataset.mode === 'monthly' && !on && !monthlyCueSeen()); });
     document.querySelectorAll('button[data-payment]').forEach(button => { const on = button.dataset.payment === payment; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
     renderPacks(); renderPlans(); renderCurrent();
   }
@@ -146,7 +165,7 @@
   document.querySelector('.ui-pricing-switches').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode],button[data-payment]'); if (!button) return;
     if (button.disabled) return;
-    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') payment = 'international'; } else payment = button.dataset.payment;
+    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') { payment = 'international'; markMonthlyCueSeen(); } } else payment = button.dataset.payment;
     try { localStorage.setItem('hansora.automation.pricing.v1', JSON.stringify({ mode, payment })); } catch (_) {}
     render();
   });
@@ -299,8 +318,8 @@
   if (!sw) return;
   const set = (sel, text, html) => { const el = document.querySelector(sel); if (el) el[html ? 'innerHTML' : 'textContent'] = text; };
   const views = {
-    chats: { lead: 'What you pay to let AI answer <b>1,000 customer messages</b>.', us: 'covers 1,250 replies', cf: 'Business plan', mc: 'Pro plan, needed for AI', year: 'A full year (12,000 replies)', yearUs: 'Hansora $149.98', save: '$318' },
-    comments: { lead: 'What you pay when <b>1,000 people comment</b> on your posts in a month.', us: 'covers 1,500 comment runs', cf: 'Business plan, comment replies included', mc: 'Pro plan, cheapest for 1,000 people', year: 'A full year (12,000 comment runs)', yearUs: 'Hansora $114.98', save: '$353' }
+    chats: { lead: 'What you pay to let AI answer <b>1,000 customer messages</b>.', us: 'covers 1,666 replies', cf: 'Business plan', mc: 'Pro plan, needed for AI', year: 'A full year (12,000 replies)', yearUs: 'Hansora $149.98', save: '$318' },
+    comments: { lead: 'What you pay when <b>1,000 people comment</b> on your posts in a month.', us: 'covers 2,000 comment runs', cf: 'Business plan, comment replies included', mc: 'Pro plan, cheapest for 1,000 people', year: 'A full year (12,000 comment runs)', yearUs: 'Hansora $119.98', save: '$348' }
   };
   sw.addEventListener('click', e => {
     const btn = e.target.closest('button[data-vs]');
