@@ -17,6 +17,21 @@
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
   var HANSORA_BUILD = '2026.12.12-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
+  // Free generations (rewarded ads): OFF. While off, the banner and the page's entry point stay hidden for everyone.
+  // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
+  // Later the server decides (with an emergency off switch); this flag stays as a second lock in the app.
+  var FREE_GEN_ON = false;
+  try {
+    var freePreview = new URLSearchParams(location.search).get('preview');
+    if (/^\/app\/free\.html$/.test(location.pathname) && freePreview === '1') localStorage.setItem('hansora.freeGen.preview', '1');
+    if (/^\/app\/free\.html$/.test(location.pathname) && freePreview === '0') localStorage.removeItem('hansora.freeGen.preview');
+  } catch (_) {}
+  window.HansoraFreeGen = {
+    visible: function () {
+      if (FREE_GEN_ON) return true;
+      try { return localStorage.getItem('hansora.freeGen.preview') === '1'; } catch (_) { return false; }
+    }
+  };
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
 

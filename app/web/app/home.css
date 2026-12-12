@@ -170,3 +170,13 @@ body.ah { margin: 0; background: #07070a; color: #f5f5f7; font-family: Inter, -a
 @keyframes ahfSweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
 .ahf-cta b { transition: transform .2s; } .ahf-cta:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .ahf-aurora, .ahf-stars i, .ahf-cta::after, .ahf-title span, .ahf-track { animation: none; } }
+
+/* Free generations banner (rewarded ads; hidden while the feature is off). */
+.ah-free { display: flex; align-items: center; gap: 12px; margin: 0 16px 12px; padding: 10px 12px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #2fd3fb 0%, #6366f1 50%, #a855f7 100%); box-shadow: 0 10px 26px -14px rgba(99,102,241,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.ah-free:active { transform: scale(.98); }
+.ah-free-ic { flex: 0 0 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.2); font-size: 16px; }
+.ah-free-txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ah-free-txt b { font-size: 15px; font-weight: 800; }
+.ah-free-txt small { font-size: 12.5px; color: rgba(255,255,255,.85); }
+.ah-free-go { font-size: 24px; line-height: 1; opacity: .9; }

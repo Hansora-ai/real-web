@@ -32,6 +32,9 @@
   $('ahCreate').addEventListener('submit', function (e) { e.preventDefault(); location.href = target(); });
   $('ahAttach').addEventListener('click', function (e) { e.preventDefault(); location.href = target(); });
 
+  // ---- Free generations banner (rewarded ads): hidden unless the switch in app-shim.js allows it.
+  if ($('ahFree') && window.HansoraFreeGen && window.HansoraFreeGen.visible()) $('ahFree').hidden = false;
+
   // ---- What's new: dots follow the swipe; only the visible video plays.
   var news = $('ahNews'), dots = [].slice.call(document.querySelectorAll('#ahDots i'));
   function play(v, on) {
