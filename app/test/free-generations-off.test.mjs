@@ -26,3 +26,9 @@ test('step 1 grants nothing: no network calls and no ad plugin on the page yet',
   const js = read('app/free.js').replace(/^\s*\/\/.*$/gm, ''); // code only, not comments
   assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|AdMob|Plugins|functions\/v1/);
 });
+
+test('the free create screen has the same lock and does nothing on the network yet', () => {
+  const js = read('app/free-create.js');
+  assert.match(js, /if \(!window\.HansoraFreeGen \|\| !window\.HansoraFreeGen\.visible\(\)\) \{ location\.replace\('\/index\.html'\); return; \}/);
+  assert.doesNotMatch(js.replace(/^\s*\/\/.*$/gm, ''), /fetch\(|XMLHttpRequest|AdMob|Plugins|functions\/v1/);
+});
