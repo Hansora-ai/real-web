@@ -612,6 +612,29 @@
       });
     }
   }
+  // Free generations (rewarded ads): always reachable from both Creative menus, even after the home banner is
+  // closed. Only while the switch at the top of this file (or the design preview) allows it.
+  var FREE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-3.5-6.5-3.5-6.5-1S9 8 12 8zm0 0c2-3.5 6.5-3.5 6.5-1S15 8 12 8z"/></svg>';
+  function addFreeGenLinks() {
+    if (isAutomation || !window.HansoraFreeGen.visible()) return;
+    var links = document.querySelector('#hs-overlay .links');
+    if (links && !links.querySelector('.app-free-link')) {
+      var a = document.createElement('a');
+      a.className = 'app-free-link'; a.href = '/app/free.html';
+      a.innerHTML = FREE_ICON + '<span>Free generations</span><b>FREE</b>';
+      var door = links.querySelector('.app-door');
+      links.insertBefore(a, door ? door.nextSibling : links.firstChild);
+    }
+    var menu = document.getElementById('navMenu');
+    if (menu && !menu.querySelector('.app-menu-free')) {
+      var m = document.createElement('a');
+      m.className = 'app-menu-free'; m.href = '/app/free.html';
+      m.innerHTML = '<span>Free generations</span><i aria-hidden="true">✦</i>';
+      menu.insertBefore(m, menu.querySelector('.app-menu-automation') || document.getElementById('btnLogout') || null);
+    }
+  }
+  onReady(addFreeGenLinks);
+  new MutationObserver(addFreeGenLinks).observe(root, { childList: true, subtree: true });
   // Automation: the same kind of door, back to Creative, at the top of its Menu.
   function addCreativeDoor() {
     var nav = document.getElementById('automation-nav');

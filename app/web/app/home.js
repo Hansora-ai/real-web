@@ -33,7 +33,14 @@
   $('ahAttach').addEventListener('click', function (e) { e.preventDefault(); location.href = target(); });
 
   // ---- Free generations banner (rewarded ads): hidden unless the switch in app-shim.js allows it.
-  if ($('ahFree') && window.HansoraFreeGen && window.HansoraFreeGen.visible()) $('ahFree').hidden = false;
+  // Its X hides it for good on this phone; Free generations stays in the Menu and in the profile menu.
+  var FREE_HIDDEN = 'hansora.freeGen.bannerClosed';
+  var bannerClosed = function () { try { return localStorage.getItem(FREE_HIDDEN) === '1'; } catch (_) { return false; } };
+  if ($('ahFree') && window.HansoraFreeGen && window.HansoraFreeGen.visible() && !bannerClosed()) $('ahFree').hidden = false;
+  if ($('ahFreeX')) $('ahFreeX').addEventListener('click', function (e) {
+    try { localStorage.setItem(FREE_HIDDEN, '1'); } catch (_) {}
+    $('ahFree').hidden = true;
+  });
 
   // ---- What's new: dots follow the swipe; only the visible video plays.
   var news = $('ahNews'), dots = [].slice.call(document.querySelectorAll('#ahDots i'));

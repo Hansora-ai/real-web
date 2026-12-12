@@ -26,11 +26,16 @@
 
     var steps = $('videoSteps');
     steps.innerHTML = '';
+    // One circle per ad (a tick once watched), then the video at the end.
     for (var i = 0; i < offer.adsPerVideo; i++) {
       var dot = document.createElement('i');
-      if (i < state.videoProgress) dot.className = 'on';
+      if (i < state.videoProgress) { dot.className = 'on'; dot.textContent = '✓'; } else dot.textContent = String(i + 1);
       steps.appendChild(dot);
     }
+    var prize = document.createElement('i');
+    prize.className = 'prize';
+    prize.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg>';
+    steps.appendChild(prize);
     $('videoLabel').textContent = state.videoProgress + ' of ' + offer.adsPerVideo + ' ads watched';
 
     var left = state.adsToday >= offer.dailyAds;

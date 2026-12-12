@@ -382,3 +382,12 @@ html.hansora-app #autoTopupCard, html.hansora-app [data-auto-topup-slot], html.h
 html.hansora-app a[href*="dodopayments.com"]:not([data-app-product]), html.hansora-app a[href*="yoomoney.ru"]:not([data-app-product]),
 html.hansora-app a[href*="website-home.html"] { display: none !important; }
 html.hansora-app a[href*="creem.io"]:not([data-app-product]) { display: none !important; }
+
+/* Free generations (rewarded ads; only while the feature is on): an item in both Creative menus. */
+#hs-overlay .links a.app-free-link { display: flex !important; align-items: center; gap: 12px; margin: 0 0 12px; padding: 0 18px !important; box-sizing: border-box; min-height: 62px; border-radius: 14px; text-decoration: none !important;
+  color: #fff !important; background: rgba(99,102,241,.14) !important; border: 1px solid rgba(139,135,230,.35) !important; font-weight: 700; }
+#hs-overlay .links a.app-free-link svg { flex: 0 0 22px; width: 22px; height: 22px; color: #a5b4fc; }
+#hs-overlay .links a.app-free-link span { flex: 1; }
+#hs-overlay .links a.app-free-link b { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 99px; color: #fff; background: linear-gradient(135deg, #2fd3fb, #6366f1 55%, #a855f7); }
+html.hansora-app .site-header .user-menu > a.app-menu-free { color: #93c5fd !important; font-weight: 600 !important; }
+html.hansora-app .app-menu-free i { font-style: normal; opacity: .85; }

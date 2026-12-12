@@ -10,8 +10,12 @@ test('the app switch for free generations is off', () => {
 });
 
 test('the home banner starts hidden and only home.js can show it, through the switch', () => {
-  assert.match(read('index.html'), /<a class="ah-free" id="ahFree" href="\/app\/free\.html" hidden>/);
-  assert.match(read('app/home.js'), /window\.HansoraFreeGen\.visible\(\)\) \$\('ahFree'\)\.hidden = false/);
+  assert.match(read('index.html'), /<div class="ah-free" id="ahFree" hidden><a class="ah-free-link" href="\/app\/free\.html">/);
+  assert.match(read('app/home.js'), /window\.HansoraFreeGen\.visible\(\) && !bannerClosed\(\)\) \$\('ahFree'\)\.hidden = false/);
+});
+
+test('the menu items appear only through the same switch', () => {
+  assert.match(read('app/app-shim.js'), /function addFreeGenLinks\(\) \{\n    if \(isAutomation \|\| !window\.HansoraFreeGen\.visible\(\)\) return;/);
 });
 
 test('the free generations page leaves at once while the feature is off', () => {

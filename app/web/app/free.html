@@ -70,6 +70,58 @@
 
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translate(-50%, 20px); opacity: 0; max-width: calc(100% - 36px); padding: 12px 16px; border-radius: 14px; background: #24252b; color: #fff; font-size: 14.5px; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: .25s ease; pointer-events: none; z-index: 20; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---- Polish ---- */
+  .hero { text-align: center; padding-top: 6px; }
+  .hero p { max-width: 380px; margin-left: auto; margin-right: auto; }
+  .orb { position: relative; width: 132px; height: 132px; margin: 4px auto 18px; display: grid; place-items: center; }
+  .orb::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(129,140,248,.55), rgba(168,85,247,.18) 55%, transparent 72%); filter: blur(14px); animation: breathe 3.6s ease-in-out infinite; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; padding: 1.5px; background: conic-gradient(from 0deg, transparent 0 20%, rgba(47,211,251,.9), rgba(168,85,247,.9), transparent 80%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: spin 6s linear infinite; }
+  .gift { position: relative; width: 78px; height: 78px; border-radius: 24px; display: grid; place-items: center; color: #fff;
+    background: linear-gradient(145deg, #2fd3fb 0%, #6366f1 50%, #a855f7 100%); box-shadow: 0 18px 40px -12px rgba(99,102,241,.9), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -10px 20px rgba(76,29,149,.35); animation: float 4s ease-in-out infinite; }
+  .gift svg { width: 38px; height: 38px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+  .spark { position: absolute; color: #c7d2fe; font-size: 14px; opacity: .9; animation: twinkle 2.4s ease-in-out infinite; }
+  .spark.s1 { top: 10px; right: 14px; } .spark.s2 { bottom: 18px; left: 6px; font-size: 11px; animation-delay: .8s; } .spark.s3 { top: 30px; left: 12px; font-size: 9px; animation-delay: 1.5s; }
+  .kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(52,211,153,.2); }
+  h1 { font-size: 36px; }
+
+  .today { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .meter i { box-shadow: 0 0 12px rgba(99,102,241,.8); min-width: 0; }
+
+  .offer { padding: 20px; border: 0; isolation: isolate; }
+  .offer::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: 2; pointer-events: none;
+    background: linear-gradient(140deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 40%, rgba(255,255,255,.08) 60%, rgba(255,255,255,.35));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .offer.video { background: radial-gradient(120% 90% at 100% 0%, rgba(168,85,247,.55), transparent 60%), linear-gradient(150deg, #1e2370 0%, #34237a 55%, #4a1f6e 100%); }
+  .offer.image { background: radial-gradient(120% 90% at 100% 0%, rgba(47,211,251,.45), transparent 60%), linear-gradient(150deg, #0c2f47 0%, #133f6e 55%, #24317e 100%); }
+  .tile { position: absolute; top: 18px; right: 18px; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: #fff; z-index: 1;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 10px 24px -10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.3); transform: rotate(8deg); }
+  .tile svg { width: 28px; height: 28px; }
+  .badge { position: absolute; top: 10px; right: 64px; z-index: 3; font-size: 10.5px; font-weight: 850; letter-spacing: .08em; padding: 4px 8px; border-radius: 99px; color: #08131f; background: linear-gradient(135deg, #a7f3d0, #34d399); box-shadow: 0 6px 16px -6px rgba(52,211,153,.8); }
+  .offer h2 { font-size: 26px; margin-top: 12px; padding-right: 70px; }
+  .offer .what { padding-right: 56px; }
+  .deal { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+  .steps { position: relative; display: flex; justify-content: space-between; align-items: center; margin: 2px 4px 18px; }
+  .steps::before { content: ''; position: absolute; left: 16px; right: 16px; top: 50%; height: 2px; background: rgba(255,255,255,.2); transform: translateY(-50%); }
+  .steps i { position: relative; flex: 0 0 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13.5px; font-weight: 800;
+    background: #2a2463; border: 1.5px solid rgba(255,255,255,.3); color: rgba(255,255,255,.85); }
+  .steps i.on { background: #fff; color: #3b2a88; border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.18); }
+  .steps i.prize { flex-basis: 40px; height: 40px; background: linear-gradient(145deg, #2fd3fb, #a855f7); border: 0; color: #fff; box-shadow: 0 8px 20px -6px rgba(168,85,247,.9); }
+  .steps i.prize svg { width: 20px; height: 20px; }
+  .steps-label { text-align: center; margin: -6px 0 16px; }
+
+  .watch { position: relative; overflow: hidden; box-shadow: 0 12px 26px -12px rgba(255,255,255,.55); }
+  .watch::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(99,102,241,.22), transparent); animation: shine 3.2s ease-in-out infinite; }
+  .watch svg { width: 18px; height: 18px; padding: 6px; box-sizing: content-box; border-radius: 50%; background: #0b0b12; color: #fff; }
+
+  .how li, .rules { background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+  @keyframes breathe { 0%, 100% { opacity: .75; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
+  @keyframes twinkle { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+  @keyframes shine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -80,7 +132,8 @@
   <div class="bar"><button class="back" id="back" type="button" aria-label="Back">‹</button><b>Free generations</b></div>
 
   <header class="hero">
-    <span class="kicker">✦ Free with ads</span>
+    <div class="orb" aria-hidden="true"><span class="ring"></span><span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span><div class="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M12 8v13M3 12.5h18M12 8c-2-3.6-6.6-3.6-6.6-1.1S9 8 12 8zm0 0c2-3.6 6.6-3.6 6.6-1.1S15 8 12 8z"/></svg></div></div>
+    <span class="kicker"><i></i>Free with ads</span>
     <h1>Create for free.<br><span>Watch a short ad.</span></h1>
     <p>No credits needed. You choose when to watch, and your free generations are added right after the ad ends.</p>
   </header>
@@ -92,16 +145,18 @@
   </section>
 
   <section class="offer video" aria-labelledby="videoTitle">
+    <span class="badge">FREE</span><div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></div>
     <span class="tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>Recommended by Hansora</span>
     <h2 id="videoTitle">Free video</h2>
     <p class="what">A 10-second video in 720p, with sound. From your text or a photo.</p>
     <div class="deal"><em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></em><span>Watch <b data-n="adsPerVideo">3</b> ads = <b>1 video</b></span></div>
-    <div class="steps" id="videoSteps" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="steps" id="videoSteps" aria-hidden="true"></div>
     <p class="steps-label" id="videoLabel">0 of 3 ads watched</p>
     <button class="watch" type="button" data-offer="video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span>Watch ad</span></button>
   </section>
 
   <section class="offer image" aria-labelledby="imageTitle">
+    <span class="badge">FREE</span><div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></div>
     <span class="tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>Recommended by Hansora</span>
     <h2 id="imageTitle">Free images</h2>
     <p class="what">High-quality images from your text, or edit your own photos.</p>
