@@ -11,7 +11,9 @@
 
   // Placeholder numbers, shown only in the preview. The server will send the real ones.
   var offer = { adsPerVideo: 3, imagesPerAd: 2, dailyAds: 4 };
-  var state = { adsToday: 0, videoProgress: 0 };
+  var state = { adsToday: 0, videoProgress: 0, images: 0, videos: 0 };
+  // Design check only: ?preview=1&demo=1 shows a user who already earned free generations.
+  if (/[?&]demo=1\b/.test(location.search)) state = { adsToday: 4, videoProgress: 0, images: 8, videos: 1 };
 
   function render() {
     document.querySelectorAll('[data-n]').forEach(function (el) {
@@ -34,6 +36,16 @@
       steps.appendChild(dot);
     }
     $('videoLabel').textContent = state.videoProgress + ' of ' + offer.adsPerVideo + ' ads watched';
+
+    // Earned and not used yet: a Create button above "Watch ad" (which then becomes the second choice).
+    var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
+    $('haveVideo').hidden = state.videos < 1;
+    $('haveVideoLeft').textContent = plural(state.videos, 'video', 'videos') + ' ready';
+    $('haveVideo').querySelector('b').textContent = state.videos === 1 ? 'Create your free video' : 'Create your free videos';
+    $('haveImage').hidden = state.images < 1;
+    $('haveImageLeft').textContent = plural(state.images, 'image', 'images') + ' ready';
+    document.querySelector('.watch[data-offer=video]').classList.toggle('ghost', state.videos > 0);
+    document.querySelector('.watch[data-offer=image]').classList.toggle('ghost', state.images > 0);
 
     var left = state.adsToday >= offer.dailyAds;
     document.querySelectorAll('.watch').forEach(function (b) {

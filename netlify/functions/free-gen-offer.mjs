@@ -1,0 +1,24 @@
+// Free generations (rewarded ads): a one-time ticket for ONE ad, asked for right before the ad is shown.
+// The app passes the ticket to AdMob as server-side verification "custom data" (and the person's id as "user id").
+// Nothing is granted here: only Google's signed callback (free-gen-ssv) adds a reward.
+import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
+import { json, rpc, countryOf } from '../../lib/free-gen/server.mjs';
+
+export async function handler(event, deps = {}) {
+  if (event.httpMethod === 'OPTIONS') return json(204, {});
+  if (event.httpMethod !== 'POST') return json(405, { error: 'method_not_allowed' });
+  try {
+    const user = await (deps.authenticate || authenticateRequest)(event);
+    if (!user) return json(401, { error: 'authentication_required' });
+    let body; try { body = JSON.parse(event.body || '{}'); } catch (_) { return json(400, { error: 'invalid_json' }); }
+    const kind = String(body.kind || '');
+    if (kind !== 'image' && kind !== 'video') return json(400, { error: 'invalid_kind' });
+    const platform = body.platform === 'ios' || body.platform === 'android' ? body.platform : null;
+    const result = await rpc('free_gen_issue_offer', { p_user: user.id, p_kind: kind, p_country: countryOf(event), p_platform: platform }, deps.request);
+    if (!result || !result.ok) return json(409, { error: (result && result.reason) || 'not_available' });
+    return json(200, { ok: true, offer: result.offer, user_id: user.id });
+  } catch (error) {
+    console.error('free gen offer failed', { message: error?.message });
+    return json(500, { error: 'free_gen_offer_failed' });
+  }
+}
