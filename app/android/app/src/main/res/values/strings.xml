@@ -4,4 +4,7 @@
     <string name="title_activity_main">Hansora</string>
     <string name="package_name">co.hansora.app</string>
     <string name="custom_url_scheme">co.hansora.app</string>
+    <!-- AdMob app ID. For now Google's official SAMPLE ID, which only serves test ads. Replace it with Hansora's own
+         AdMob app ID (ca-app-pub-…~…) before ads go live; test/free-generations-ads.test.mjs reminds us. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

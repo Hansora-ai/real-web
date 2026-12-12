@@ -22,9 +22,11 @@ test('the free generations page leaves at once while the feature is off', () => 
   assert.match(read('app/free.js'), /if \(!window\.HansoraFreeGen \|\| !window\.HansoraFreeGen\.visible\(\)\) \{ location\.replace\('\/index\.html'\); return; \}/);
 });
 
-test('step 1 grants nothing: no network calls and no ad plugin on the page yet', () => {
-  const js = read('app/free.js').replace(/^\s*\/\/.*$/gm, ''); // code only, not comments
-  assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|AdMob|Plugins|functions\/v1/);
+test('the page never grants a reward itself: it only reads status and asks for a ticket', () => {
+  const js = read('app/free.js').replace(/^\s*\/\/.*$/gm, '');
+  const calls = [...js.matchAll(/call\('([a-z-]+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(calls)], ['free-gen-offer', 'free-gen-status']);
+  assert.doesNotMatch(js, /free-gen-ssv|free_gen_grant|rest\/v1/);
 });
 
 test('the free create screen has the same lock and does nothing on the network yet', () => {
