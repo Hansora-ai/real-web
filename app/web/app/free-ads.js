@@ -6,7 +6,7 @@
 //    requested only when it says canRequestAds. "Privacy choices" is offered when Google says it is required.
 //  - The app never grants a reward. It asks the server for a one-time ticket, gives it to AdMob as server-side
 //    verification data, and the server adds the reward only after Google's signed callback (free-gen-ssv).
-//  - Ad content is capped at G, general audiences (the app is rated 3+); more categories are blocked in AdMob.
+//  - Ad content is capped at PG (most audiences, no adult topics like gambling, alcohol or dating); more categories are blocked in AdMob.
 //  - Hansora's own rewarded ad unit is used, so Google's signed callback reaches hansora.co. Phones of the team
 //    must be added in AdMob (Settings > Test devices) so they get "Test Ad" ads; never tap a real ad on them.
 //    TEST = true switches back to Google's sample unit, which never sends the callback (no reward is added).
@@ -40,7 +40,7 @@
     }
     var can = !!(consent && consent.canRequestAds);
     if (can && !started) {
-      started = AdMob.initialize({ maxAdContentRating: 'General', initializeForTesting: TEST }).catch(function (error) { started = null; throw error; });
+      started = AdMob.initialize({ maxAdContentRating: 'ParentalGuidance', initializeForTesting: TEST }).catch(function (error) { started = null; throw error; });
     }
     if (can) await started;
     return { canRequestAds: can, privacyOptions: !!(consent && consent.privacyOptionsRequirementStatus === 'REQUIRED') };
