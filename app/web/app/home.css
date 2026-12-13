@@ -172,14 +172,19 @@ body.ah { margin: 0; background: #07070a; color: #f5f5f7; font-family: Inter, -a
 @media (prefers-reduced-motion: reduce) { .ahf-aurora, .ahf-stars i, .ahf-cta::after, .ahf-title span, .ahf-track { animation: none; } }
 
 /* Free generations banner (rewarded ads; hidden while the feature is off). */
-.ah-free { display: flex; align-items: center; gap: 12px; margin: 0 16px 12px; padding: 10px 12px; border-radius: 16px; color: #fff;
-  background: linear-gradient(135deg, #2fd3fb 0%, #6366f1 50%, #a855f7 100%); box-shadow: 0 10px 26px -14px rgba(99,102,241,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.ah-free { position: relative; overflow: hidden; display: flex; align-items: center; margin: 0 16px 12px; padding: 12px 8px 12px 12px; border-radius: 20px; color: #fff; border: 1px solid transparent;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(99,102,241,.22), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(168,85,247,.16), transparent 60%), linear-gradient(#12121b, #12121b) padding-box,
+    linear-gradient(135deg, rgba(47,211,251,.7), rgba(99,102,241,.25) 45%, rgba(168,85,247,.7)) border-box;
+  box-shadow: 0 14px 32px -20px rgba(99,102,241,.8); }
 .ah-free-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: #fff; }
 .ah-free-link:active { transform: scale(.98); }
-.ah-free-ic { flex: 0 0 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.2); font-size: 16px; }
-.ah-free-txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.ah-free-txt b { font-size: 15px; font-weight: 800; }
-.ah-free-txt small { font-size: 12.5px; color: rgba(255,255,255,.85); }
-.ah-free-go { font-size: 24px; line-height: 1; opacity: .9; }
-.ah-free-x { flex: 0 0 28px; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 14px; padding: 0; display: grid; place-items: center; background: rgba(0,0,0,.18); color: #fff; cursor: pointer; }
+.ah-free-ic { position: relative; flex: 0 0 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, #2fd3fb, #6366f1 55%, #a855f7); box-shadow: 0 8px 20px -8px rgba(99,102,241,.9), inset 0 1px 0 rgba(255,255,255,.35); }
+.ah-free-ic svg { width: 22px; height: 22px; }
+.ah-free-txt { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ah-free-txt b { font-size: 15.5px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-free-txt small { font-size: 12.5px; color: #a1a1b5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-free-go { flex: 0 0 auto; font-size: 13px; font-weight: 700; line-height: 1; padding: 9px 16px; border-radius: 99px; color: #fff;
+  background: linear-gradient(135deg, #6366f1, #a855f7); box-shadow: 0 6px 16px -6px rgba(168,85,247,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.ah-free-x { flex: 0 0 28px; width: 28px; height: 28px; margin-left: 2px; border: 0; border-radius: 14px; padding: 0; display: grid; place-items: center; background: transparent; color: #6b7280; cursor: pointer; }
 .ah-free-x svg { width: 14px; height: 14px; }
