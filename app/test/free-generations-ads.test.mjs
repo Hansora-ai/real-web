@@ -29,9 +29,9 @@ test('test mode uses only Google\'s official test ad units; live mode never does
 });
 
 test('mature ads are excluded, and an ad only plays after Google\'s consent check allows it', () => {
-  // The app is rated 3+ (IARC): ads are limited to G, general audiences only.
-  assert.match(ads, /maxAdContentRating: 'General'/);
-  assert.doesNotMatch(ads, /ParentalGuidance|Teen|MatureAudience/);
+  // Ads are capped at PG: no T or MA ads (gambling, alcohol, dating, sexual content).
+  assert.match(ads, /maxAdContentRating: 'ParentalGuidance'/);
+  assert.doesNotMatch(ads, /'Teen'|'MatureAudience'|maxAdContentRating: 'General'/);
   assert.match(ads, /if \(!consent \|\| !consent\.canRequestAds\) throw new Error\('consent_required'\)/);
   assert.match(ads, /ssv: \{ userId: userId, customData: offer \}/);
 });
