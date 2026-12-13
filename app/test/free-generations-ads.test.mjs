@@ -38,3 +38,10 @@ test('the iPhone app does not get the ad plugin yet', () => {
   assert.ok(!list.includes('admob'));
   assert.ok(!read('ios/App/CapApp-SPM/Package.swift').includes('admob'));
 });
+
+test('the app uses Hansora\'s own AdMob app ID, from the same account as hansora.co/app-ads.txt', () => {
+  assert.notEqual(androidAppId, SAMPLE_APP_ID);
+  const publisher = (readFileSync(new URL('../../public/app-ads.txt', import.meta.url), 'utf8').match(/^google\.com, pub-(\d{16}), DIRECT, f08c47fec0942fa0$/m) || [])[1];
+  assert.ok(publisher, 'app-ads.txt must have the AdMob line');
+  assert.equal(androidAppId.slice('ca-app-pub-'.length, 'ca-app-pub-'.length + 16), publisher);
+});
