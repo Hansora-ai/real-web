@@ -39,7 +39,7 @@
     }
     var can = !!(consent && consent.canRequestAds);
     if (can && !started) {
-      started = AdMob.initialize({ maxAdContentRating: 'ParentalGuidance', initializeForTesting: TEST }).catch(function (error) { started = null; throw error; });
+      started = AdMob.initialize({ maxAdContentRating: 'General', initializeForTesting: TEST }).catch(function (error) { started = null; throw error; });
     }
     if (can) await started;
     return { canRequestAds: can, privacyOptions: !!(consent && consent.privacyOptionsRequirementStatus === 'REQUIRED') };
