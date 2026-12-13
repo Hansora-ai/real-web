@@ -6,8 +6,10 @@
 //    requested only when it says canRequestAds. "Privacy choices" is offered when Google says it is required.
 //  - The app never grants a reward. It asks the server for a one-time ticket, gives it to AdMob as server-side
 //    verification data, and the server adds the reward only after Google's signed callback (free-gen-ssv).
-//  - Ad content is capped at Parental Guidance (no mature ads); more categories are blocked in the AdMob account.
-//  - While TEST is true only Google's official test ads are used (safe; they never pay or count as real traffic).
+//  - Ad content is capped at G, general audiences (the app is rated 3+); more categories are blocked in AdMob.
+//  - Hansora's own rewarded ad unit is used, so Google's signed callback reaches hansora.co. Phones of the team
+//    must be added in AdMob (Settings > Test devices) so they get "Test Ad" ads; never tap a real ad on them.
+//    TEST = true switches back to Google's sample unit, which never sends the callback (no reward is added).
 (function () {
   'use strict';
   var Cap = window.Capacitor;
@@ -15,12 +17,11 @@
   var platform = native ? Cap.getPlatform() : 'web';
   var AdMob = native && Cap.Plugins ? Cap.Plugins.AdMob : null;
 
-  // Google's official TEST rewarded ad units (https://developers.google.com/admob/android/test-ads).
-  // Replace with Hansora's own rewarded ad units and set TEST to false only when going live.
-  var TEST = true;
+  // Hansora's own rewarded ad unit "Free generations" (AdMob). iPhone has no ad unit yet (ads are Android only).
+  var TEST = false;
   var AD_UNITS = {
-    android: 'ca-app-pub-3940256099942544/5224354917',
-    ios: 'ca-app-pub-3940256099942544/1712485313'
+    android: 'ca-app-pub-1384495018475694/1212271513',
+    ios: ''
   };
 
   var consent = null, started = null;

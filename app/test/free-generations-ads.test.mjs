@@ -22,6 +22,9 @@ test('test mode uses only Google\'s official test ad units; live mode never does
   } else {
     assert.ok(!ads.includes('ca-app-pub-3940256099942544'), 'live mode must use Hansora\'s own ad units');
     assert.notEqual(androidAppId, SAMPLE_APP_ID, 'live mode needs Hansora\'s own AdMob app ID');
+    const unit = (ads.match(/android: '([^']*)'/) || [])[1] || '';
+    assert.match(unit, /^ca-app-pub-\d{16}\/\d{10}$/, 'Android needs a rewarded ad unit ID');
+    assert.equal(unit.split('/')[0], androidAppId.split('~')[0], 'the ad unit must belong to the same AdMob account as the app');
   }
 });
 

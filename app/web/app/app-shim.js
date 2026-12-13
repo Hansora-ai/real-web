@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.12-3';
+  var HANSORA_BUILD = '2026.12.13-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): OFF. While off, the banner and the page's entry point stay hidden for everyone.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
