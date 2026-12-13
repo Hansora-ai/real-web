@@ -2,7 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { verifyCallback, splitSignedQuery, resetKeyCache, KEYS_URL } from '../../lib/free-gen/ssv.mjs';
+import { verifyCallback, splitSignedQuery, resetKeyCache, KEYS_URL, diagnoseSignature } from '../../lib/free-gen/ssv.mjs';
 import { handler as ssvHandler, rawQueryOf } from '../../netlify/functions/free-gen-ssv.mjs';
 import { handler as offerHandler } from '../../netlify/functions/free-gen-offer.mjs';
 import { handler as statusHandler } from '../../netlify/functions/free-gen-status.mjs';
@@ -39,7 +39,10 @@ test('a query signed with the published key is valid; params decoded after verif
 
 test('any change to the signed part fails', async () => {
   const q = signedQuery().replace('reward_amount=1', 'reward_amount=9');
-  assert.deepEqual(await verifyCallback(q, { fetchImpl: fetchKeys }), { ok: false, reason: 'bad_signature' });
+  const r = await verifyCallback(q, { fetchImpl: fetchKeys });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'bad_signature');
+  assert.equal(r.params, undefined);
   const q2 = signedQuery().replace(`user_id=${USER}`, 'user_id=00000000-0000-4000-8000-000000000000');
   assert.equal((await verifyCallback(q2, { fetchImpl: fetchKeys })).ok, false);
 });
@@ -127,4 +130,16 @@ test('country from Netlify headers', () => {
   assert.equal(countryOf({ headers: { 'x-country': 'am' } }), 'AM');
   assert.equal(countryOf({ headers: { 'x-nf-geo': Buffer.from(JSON.stringify({ country: { code: 'in' } })).toString('base64') } }), 'IN');
   assert.equal(countryOf({ headers: {} }), null);
+});
+
+test('diagnosis tells how a query was changed on the way, but the callback is still refused', async () => {
+  // Google signed the decoded text; the server received it percent-encoded (ad_unit has a "/").
+  const decoded = `ad_network=1&ad_unit=ca-app-pub-1234/5678&reward_amount=1&reward_item=Reward&timestamp=1&transaction_id=abc`;
+  const signature = webSafe(sign('sha256', Buffer.from(decoded), { key: privateKey, dsaEncoding: 'der' }));
+  const received = decoded.replace('ca-app-pub-1234/5678', 'ca-app-pub-1234%2F5678') + `&signature=${signature}&key_id=${KEY_ID}`;
+  const r = await verifyCallback(received, { fetchImpl: fetchKeys });
+  assert.equal(r.ok, false);
+  assert.deepEqual(diagnoseSignature(r.parts, r.key).matches.includes('decoded'), true);
+  const res = await ssvHandler({ httpMethod: 'GET', rawQuery: received }, { fetchImpl: fetchKeys, request: async () => { throw new Error('must not reach the database'); } });
+  assert.equal(res.statusCode, 403);
 });
