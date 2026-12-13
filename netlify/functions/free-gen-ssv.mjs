@@ -5,7 +5,7 @@
 // belongs to this person (user_id), is unused, the ad unit is ours, and the daily limit allows it.
 // Answers 200 for every callback Google signed (even when nothing is added), so Google does not retry it;
 // 403 for an invalid signature; 500 only when our server failed, so Google retries (up to 5 times).
-import { verifyCallback } from '../../lib/free-gen/ssv.mjs';
+import { verifyCallback, diagnoseSignature } from '../../lib/free-gen/ssv.mjs';
 import { UUID, rpc } from '../../lib/free-gen/server.mjs';
 
 const text = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, body });
@@ -23,7 +23,13 @@ export async function handler(event, deps = {}) {
   let checked;
   try { checked = await verifyCallback(raw, deps); }
   catch (error) { console.error('free gen ssv: keys unavailable', { message: error?.message }); return text(500, 'keys unavailable'); }
-  if (!checked.ok) { console.warn('free gen ssv rejected', { reason: checked.reason }); return text(403, 'invalid'); }
+  if (!checked.ok) {
+    // The exact text received is logged only for rejected calls, to find what changed it (Google-signed values only:
+    // ids, ad unit, reward, timestamp; never anything secret).
+    const diagnosis = checked.reason === 'bad_signature' ? diagnoseSignature(checked.parts, checked.key) : null;
+    console.warn('free gen ssv rejected', { reason: checked.reason, raw: raw.slice(0, 1500), raw_url_query: String(event.rawUrl || '').split('?').slice(1).join('?').slice(0, 1500), diagnosis });
+    return text(403, 'invalid');
+  }
 
   const p = checked.params;
   const offer = p.get('custom_data') || '';
