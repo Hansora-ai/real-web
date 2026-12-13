@@ -24,7 +24,8 @@ function signedQuery({ customData = OFFER, userId = USER, keyId = KEY_ID, transa
   parts.push('reward_amount=1', 'reward_item=Reward', 'timestamp=1765550000000', `transaction_id=${transaction}`);
   if (userId != null) parts.push(`user_id=${userId}`);
   const message = parts.join('&');
-  const signature = webSafe(sign('sha256', Buffer.from(message), { key: privateKey, dsaEncoding: 'der' }));
+  // Like Google: the signature covers the URL-decoded text; the query is sent encoded.
+  const signature = webSafe(sign('sha256', Buffer.from(decodeURIComponent(message.replace(/\+/g, ' '))), { key: privateKey, dsaEncoding: 'der' }));
   return `${message}&signature=${signature}&key_id=${keyId}`;
 }
 
@@ -132,14 +133,40 @@ test('country from Netlify headers', () => {
   assert.equal(countryOf({ headers: {} }), null);
 });
 
-test('diagnosis tells how a query was changed on the way, but the callback is still refused', async () => {
-  // Google signed the decoded text; the server received it percent-encoded (ad_unit has a "/").
-  const decoded = `ad_network=1&ad_unit=ca-app-pub-1234/5678&reward_amount=1&reward_item=Reward&timestamp=1&transaction_id=abc`;
-  const signature = webSafe(sign('sha256', Buffer.from(decoded), { key: privateKey, dsaEncoding: 'der' }));
-  const received = decoded.replace('ca-app-pub-1234/5678', 'ca-app-pub-1234%2F5678') + `&signature=${signature}&key_id=${KEY_ID}`;
+test('a callback shaped exactly like AdMob\'s real one ("free+generation" signed as "free generation") is valid', async () => {
+  const signedText = `ad_network=5450213213286189855&ad_unit=1234567890&reward_amount=1&reward_item=free generation&timestamp=1797156777576&transaction_id=123456789&user_id=${USER}&custom_data=${OFFER}`;
+  const signature = webSafe(sign('sha256', Buffer.from(signedText), { key: privateKey, dsaEncoding: 'der' }));
+  const received = signedText.replace('free generation', 'free+generation') + `&signature=${signature}&key_id=${KEY_ID}`;
   const r = await verifyCallback(received, { fetchImpl: fetchKeys });
+  assert.equal(r.ok, true);
+  assert.equal(r.params.get('reward_item'), 'free generation');
+  assert.equal(r.params.get('custom_data'), OFFER);
+  assert.equal(r.params.get('user_id'), USER);
+});
+
+test('a signature over the still-encoded text is refused, and the diagnosis says so', async () => {
+  const encoded = `ad_network=1&ad_unit=1234567890&reward_amount=1&reward_item=free+generation&timestamp=1&transaction_id=abc`;
+  const signature = webSafe(sign('sha256', Buffer.from(encoded), { key: privateKey, dsaEncoding: 'der' }));
+  const r = await verifyCallback(`${encoded}&signature=${signature}&key_id=${KEY_ID}`, { fetchImpl: fetchKeys });
   assert.equal(r.ok, false);
-  assert.deepEqual(diagnoseSignature(r.parts, r.key).matches.includes('decoded'), true);
-  const res = await ssvHandler({ httpMethod: 'GET', rawQuery: received }, { fetchImpl: fetchKeys, request: async () => { throw new Error('must not reach the database'); } });
+  assert.equal(r.reason, 'bad_signature');
+  const d = diagnoseSignature(r.parts, r.key).matches;
+  assert.ok(d.includes('raw'));
+  assert.ok(!d.includes('decoded'));
+  const res = await ssvHandler({ httpMethod: 'GET', rawQuery: `${encoded}&signature=${signature}&key_id=${KEY_ID}` }, { fetchImpl: fetchKeys, request: async () => { throw new Error('must not reach the database'); } });
   assert.equal(res.statusCode, 403);
+});
+
+test('re-encoding a genuine callback cannot hide or change what Google signed', async () => {
+  // "%26" decodes to "&": the signed text is the same, but a raw-string parser would see different parameters.
+  const signedText = `ad_network=1&ad_unit=1234567890&custom_data=${OFFER}&reward_amount=1&reward_item=x&timestamp=1&transaction_id=t1&user_id=${USER}`;
+  const signature = webSafe(sign('sha256', Buffer.from(signedText), { key: privateKey, dsaEncoding: 'der' }));
+  const tampered = signedText.replace('&user_id=', '%26user_id=') + `&signature=${signature}&key_id=${KEY_ID}`;
+  const r = await verifyCallback(tampered, { fetchImpl: fetchKeys });
+  assert.equal(r.ok, true);
+  assert.equal(r.params.get('user_id'), USER); // read from the signed text, not the raw string
+  // A repeated name is never accepted.
+  const dupText = `ad_unit=1&user_id=${USER}&user_id=00000000-0000-4000-8000-000000000000&transaction_id=t`;
+  const dupSig = webSafe(sign('sha256', Buffer.from(dupText), { key: privateKey, dsaEncoding: 'der' }));
+  assert.equal((await verifyCallback(`${dupText}&signature=${dupSig}&key_id=${KEY_ID}`, { fetchImpl: fetchKeys })).ok, false);
 });
