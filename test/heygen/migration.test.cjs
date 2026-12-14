@@ -69,7 +69,7 @@ function fixture(options = {}) {
   const load = name => {
     const exports = {};
     const context = { exports, Buffer, URL, Response, AbortSignal, console,
-      process: { env: { LIPSYNC_AVATAR: options.lipsyncOff ? '' : 'on', HEYGEN_API_KEY: 'test-provider', SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service' } },
+      process: { env: { HEYGEN_API_KEY: 'test-provider', SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service' } },
       fetch, require: name => name === './run-heygen-avatar.js' ? launcher : require(name) };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../netlify/functions', name), 'utf8'), context, { filename: name });
     return exports;
@@ -77,7 +77,7 @@ function fixture(options = {}) {
   const launcher = load('run-heygen-avatar.js'), checker = load('heygen-check.js');
   return { state, calls, get row() { return row; }, get balance() { return balance; }, get debits() { return debits; }, get refunds() { return refunds; },
     async submit(model = 'avatar_iii', extra = {}) {
-      const response = await launcher.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token' }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
+      const response = await launcher.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token', ...(options.website ? { origin: 'https://hansora.co' } : {}) }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
         imageUrl: 'https://uploads.test/portrait.png', audioUrl: 'https://uploads.test/audio.mp3', duration_seconds: 5.2, ...extra }) });
       return JSON.parse(response.body);
     },
@@ -257,8 +257,10 @@ test('Avatar IV: a run with no video id after 30 minutes is closed as failed and
   assert.equal(f.debits, 0); assert.equal(f.refunds, 0);
 });
 
-test('Lipsync Avatar is off unless LIPSYNC_AVATAR is on: nothing is charged or sent to HeyGen', async () => {
-  const f = fixture({ lipsyncOff: true }), result = await f.submit('avatar_v');
+test('Lipsync Avatar is refused on the website (nothing charged or sent to HeyGen); the phone app keeps it', async () => {
+  const app = fixture(), ok = await app.submit('avatar_v');
+  assert.equal(ok.submitted, true);
+  const f = fixture({ website: true }), result = await f.submit('avatar_v');
   assert.equal(result.submitted, false);
   assert.equal(f.debits, 0);
   assert.equal(f.calls.length, 0);

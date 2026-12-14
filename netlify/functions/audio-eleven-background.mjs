@@ -30,7 +30,6 @@ export default async (req) => {
     cost = Number(payload.cost || 0);
     body = payload.body && typeof payload.body === "object" ? payload.body : {};
     if (!uid || !run_id || !kind) throw new Error("missing_worker_ids");
-    if (kind === "voice-change") throw new Error("voice_changer_removed"); // removed tool (Creem does not allow voice imitation)
 
     await patchTaskMeta(uid, run_id, { status:"processing", worker_started_at:new Date().toISOString() });
     let resultUrl = "";

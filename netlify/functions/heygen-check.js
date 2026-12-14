@@ -60,13 +60,6 @@ exports.handler = async (event) => {
       // resume a paid submission; the submitter reuses persisted inputs and
       // serializes repeated polls. Webhooks never initiate new generations.
       const authorization = Object.entries(event.headers || {}).find(([key]) => key.toLowerCase() === "authorization")?.[1];
-      // Lipsync Avatar was removed: a job that has not started rendering (nothing charged) is closed, not resumed.
-      const charged = row.meta?.charged === true || row.meta?.charged === "true";
-      if (!charged && String(process.env.LIPSYNC_AVATAR || "").toLowerCase() !== "on") {
-        const error = "Lipsync Avatar is no longer available. Nothing was charged.";
-        await patchGeneration(row.id, { meta: { ...row.meta, status: "failed", failed: true, error, error_summary: "tool_removed", failed_at: new Date().toISOString() } });
-        return json(200, { ok: false, failed: true, status: "failed", error, refunded: false, charged: false });
-      }
       if (event.httpMethod === "GET" && authorization) {
         const { handler: submit } = require("./run-heygen-avatar.js");
         const resumed = await submit({ httpMethod: "POST", headers: { authorization }, body: JSON.stringify({ uid: row.user_id, run_id: row.meta.run_id }) });

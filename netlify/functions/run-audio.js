@@ -44,8 +44,9 @@ exports.handler = async (event) => {
     const headers = lowerKeys(event.headers || {});
     const body = safeJson(event.body);
     const kind = normalizeKind(body.kind || "voice");
-    // The Voice Changer is removed: Creem (merchant of record) does not allow voice imitation. Refused before any charge.
-    if (kind === "voice-change") return err(410, "The voice changer is no longer available.");
+    // The Voice Changer is removed from the website (sold through Creem, which does not allow voice imitation); the
+    // phone app (Apple / Google Play payments) keeps it. Refused before any charge.
+    if (kind === "voice-change" && /^https:\/\/(www\.)?hansora\.co$/i.test(String(headers.origin || ""))) return err(410, "The voice changer is no longer available.");
     const siteBase = resolveSiteBase(headers);
     const callbackBase = `${siteBase}/.netlify/functions/audio-kie-callback`;
     const elevenBackgroundUrl = `${siteBase}/.netlify/functions/audio-eleven-background`;
