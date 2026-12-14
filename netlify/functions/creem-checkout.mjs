@@ -55,7 +55,7 @@ export default async function handler(request) {
       productId,
       customerId: account.customer_id,
       successUrl: returnUrl(body.return_url),
-      metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : "hansora_web", ...adMetadata(request) },
+      metadata: { user_id: user.id, credits: String(body.credits), source: starter ? "hansora_welcome_starter" : body.source === "automation" ? "automation" : "hansora_web", ...adMetadata(request) },
       requestId: `hansora_${user.id}_${Date.now()}`,
     });
     return json(200, { url: checkout.checkout_url });
