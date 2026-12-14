@@ -1704,6 +1704,10 @@ Pay once, use credits across image, video, product card, audio, and creative too
       const base = (btn.getAttribute('data-product') || '').trim();
       const planId = (btn.getAttribute('data-plan-id') || '').trim();
       if (!base || !planId) { endCheckoutOpening(btn); return; }
+      // Creem first; Dodo only when Creem does not sell this plan for this account.
+      const creemUrl = await openCreemCheckout({ plan_id: planId });
+      if (creemUrl === 'already_subscribed') { endCheckoutOpening(btn); alert('You already have an active monthly plan. Manage it from your profile.'); return; }
+      if (creemUrl) { recordSalesCheckout(user, planId); window.hansoraPricingNavigate(creemUrl); return; }
       const url = await addCommonDodoParams(new URL(base, location.href), user);
       url.searchParams.set('metadata_plan_id', planId);
       url.searchParams.set('metadata_monthly_credits', btn.getAttribute('data-monthly-credits') || '0');
@@ -1721,7 +1725,8 @@ Pay once, use credits across image, video, product card, audio, and creative too
     if (!api || typeof api.sync !== 'function') return Promise.resolve();
     return Promise.race([Promise.resolve(api.sync()).catch(function(){ return null; }), new Promise(function(resolve){ setTimeout(function(){ resolve(null); }, 2500); })]);
   }
-  // Asks the server for a Creem checkout. Returns its URL, or "" when Creem is unavailable for this account or pack.
+  // Asks the server for a Creem checkout for a credit pack (a number) or a monthly plan ({ plan_id }). Returns its URL,
+  // "already_subscribed" when the account already has a plan of that kind, or "" when Creem is unavailable for it.
   async function openCreemCheckout(credits){
     try {
       const sb = getSupabase();
@@ -1730,9 +1735,10 @@ Pay once, use credits across image, video, product card, audio, and creative too
       const res = await fetch('/.netlify/functions/creem-checkout', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credits: credits, return_url: location.pathname })
+        body: JSON.stringify(Object.assign(typeof credits === 'object' ? credits : { credits: credits }, { return_url: location.pathname }))
       });
       const data = await res.json().catch(function(){ return {}; });
+      if (res.status === 409 && data.error === 'already_subscribed') return 'already_subscribed';
       return res.ok && typeof data.url === 'string' && data.url.indexOf('https://') === 0 ? data.url : '';
     } catch (_) { return ''; }
   }
@@ -2138,6 +2144,5 @@ Pay once, use credits across image, video, product card, audio, and creative too
 </script>
 <script defer src="/header.js"></script>
 
-<script defer src="/auto-topup-widget.js"></script>
 <script defer src="/creem-checkout.js"></script>
 </body></html>

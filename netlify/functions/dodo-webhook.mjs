@@ -13,6 +13,7 @@ import { notifySale } from "../../lib/business/sale-alert.mjs";
 import { sendOpenAiOrder } from "../../lib/ads/openai-conversions.mjs";
 
 import { AUTOMATION_PLANS } from "../../lib/automation/billing.mjs";
+import { SUBSCRIPTION_PLANS } from "../../lib/payments/plans.mjs";
 import { isAutoTopupEvent, handleAutoTopupWebhook } from "../../lib/business/auto-topup.mjs";
 import { config as chatgptOfferConfig, creditsForPayment, STARTER as CHATGPT_STARTER } from "../../lib/business/chatgpt-offer.mjs";
 
@@ -73,45 +74,6 @@ export function productFromPayload(data = {}) {
   return { productId, quantity };
 }
 
-const SUBSCRIPTION_PLANS = {
-  premium_monthly: {
-    monthlyCredits: 250,
-    unlimitedModels: [
-      "Nano Banana 2 Lite",
-      "Nano Banana 2 1K",
-      "Z Image",
-      "GPT Image 2 1K",
-      "Seedream 5.0 Lite",
-      "Grok Video 6s"
-    ]
-  },
-  pro_monthly: {
-    monthlyCredits: 450,
-    unlimitedModels: [
-      "Nano Banana 2 Lite",
-      "Nano Banana 2 1K",
-      "Z Image",
-      "GPT Image 2 1K",
-      "Seedream 5.0 Lite",
-      "Grok Video 6s",
-      "Veo 3.1 Lite 720p 8s"
-    ]
-  },
-  pro_max_monthly: {
-    monthlyCredits: 1000,
-    unlimitedModels: [
-      "Nano Banana 2 Lite",
-      "Nano Banana 2 1K-2K",
-      "Z Image",
-      "GPT Image 2 1K-2K",
-      "Seedream 5.0 Lite",
-      "Wan 2.7 Image",
-      "Grok Video 6s",
-      "Veo 3.1 Lite 1080p 8s",
-      "Kling 2.5 Turbo 1080p 5s"
-    ]
-  }
-};
 
 export async function handler(event) {
   try {
