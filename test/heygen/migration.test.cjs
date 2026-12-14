@@ -69,7 +69,7 @@ function fixture(options = {}) {
   const load = name => {
     const exports = {};
     const context = { exports, Buffer, URL, Response, AbortSignal, console,
-      process: { env: { HEYGEN_API_KEY: 'test-provider', SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service' } },
+      process: { env: { LIPSYNC_AVATAR: options.lipsyncOff ? '' : 'on', HEYGEN_API_KEY: 'test-provider', SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service' } },
       fetch, require: name => name === './run-heygen-avatar.js' ? launcher : require(name) };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../netlify/functions', name), 'utf8'), context, { filename: name });
     return exports;
@@ -206,11 +206,11 @@ test('missing provider IDs cannot be mistaken for group/resource IDs or trigger 
   assert.equal((await video.submit('avatar_v')).error, 'missing_video_id'); assert.equal(video.debits, 0);
 });
 
-test('all localized pages send owner authorization when polling async photo creation', () => {
+test('the Lipsync pages (all languages) are notices that the tool was removed and start nothing', () => {
   for (const file of ['lipsync.html', 'lipsync_arm.html', 'lipsync_ru.html']) {
     const source = fs.readFileSync(path.join(__dirname, '../../public', file), 'utf8');
-    assert.match(source, /Authorization: `Bearer \$\{accessToken\}`/);
-    assert.match(source, /startPollResult\(runId, data.taskId \|\| data.video_id \|\| ''/);
+    assert.doesNotMatch(source, /run-heygen-avatar|<script/);
+    assert.match(source, /Lipsync Avatar/);
   }
 });
 
@@ -255,4 +255,11 @@ test('Avatar IV: a run with no video id after 30 minutes is closed as failed and
   assert.equal(result.status, 'failed'); assert.equal(result.charged, false);
   assert.match(result.error, /Nothing was charged/);
   assert.equal(f.debits, 0); assert.equal(f.refunds, 0);
+});
+
+test('Lipsync Avatar is off unless LIPSYNC_AVATAR is on: nothing is charged or sent to HeyGen', async () => {
+  const f = fixture({ lipsyncOff: true }), result = await f.submit('avatar_v');
+  assert.equal(result.submitted, false);
+  assert.equal(f.debits, 0);
+  assert.equal(f.calls.length, 0);
 });

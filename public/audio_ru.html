@@ -401,7 +401,6 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       { id:'sfx', title:'Sound Effects', subtitle:"Любой звук по описанию", icon:'💥', badge:'ElevenLabs v3', baseCostLabel:'5⚡', isNew:true, description:"Опишите любой звук, например дождь, шаги, свист или взрыв, и получите студийное аудио за секунды." },
       { id:'music', title:'Suno Music', subtitle:'Песни, тексты и инструменталы', icon:'🎵', badge:'Suno', baseCostLabel:'15⚡', description:'Создавайте музыку, настраивая текст, название, стиль, тип вокала и инструментальный режим.' },
       { id:'isolation', title:'Voice Isolation', subtitle:'Очистка аудио от шума', icon:'🎙️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Загрузите аудиофайл, чтобы отделить голос от фонового шума.' },
-      { id:'voice-change', title:'Voice Changer', subtitle:'Изменение голоса в записи', icon:'🎚️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Загрузите речь, выберите целевой голос и сохраните исходную манеру исполнения с новым голосом.' }
     ];
     let VOICES = [
       {"label":"Adam - Dominant, Firm","value":"pNInz6obpgDQGcFmaJgB","preview_url":"https://storage.googleapis.com/eleven-public-prod/premade/voices/pNInz6obpgDQGcFmaJgB/d6905d7a-dd26-4187-bfff-1bd3a5ea7cac.mp3"},
@@ -1345,16 +1344,19 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       syncSfxControls();
     }
     // ?tool= from the header menu opens that tool.
+    let voiceChangerRetired = false; // old ?tool=voice-changer links: the tool was removed
     function toolFromUrl(){
       try {
         const tool = String(new URLSearchParams(window.location.search).get('tool') || '').toLowerCase();
-        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice-change', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
+        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
         if (map[tool]) currentModelId = map[tool];
+        if (tool === 'voice-changer' || tool === 'voice-change') voiceChangerRetired = true;
       } catch(_) {}
     }
 
     async function init(){
       toolFromUrl(); wireSfx(); renderModels(); wireChips(); wireUpload(); wireLanguagePicker(); addDialogueLine('', 0); syncPanels(); updateCostUI();
+      if (voiceChangerRetired) { const box = $('errorBox'); if (box) { box.textContent = 'Voice Changer больше недоступен. Здесь по-прежнему можно создавать речь, музыку, звуковые эффекты и очищать голос в записях.'; box.classList.remove('hidden'); } }
       $('audioForm').addEventListener('submit', submitTask);
       $('refreshResultsBtn').addEventListener('click', async()=>{ await checkPendingAudioRows(); await loadRecentHistory(); startPolling(); });
       $('refreshCreditsBtn').addEventListener('click', refreshCredits);

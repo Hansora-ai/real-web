@@ -21,6 +21,9 @@ const { createHash, randomUUID } = require("node:crypto");
 exports.handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return ok({});
   if (event.httpMethod !== "POST") return err(405, "Use POST");
+  // Lipsync Avatar is removed: Creem (merchant of record) does not allow face-animation tools. Nothing is generated
+  // or charged unless LIPSYNC_AVATAR is "on".
+  if (String(process.env.LIPSYNC_AVATAR || "").toLowerCase() !== "on") return err(410, "This tool is no longer available.");
 
   try {
     const headers = lowerKeys(event.headers || {});
