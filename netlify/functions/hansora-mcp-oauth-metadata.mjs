@@ -1,21 +1,27 @@
 const SUPABASE_AUTH_ISSUER = 'https://qmaealblegvcwodlmeht.supabase.co/auth/v1';
 const RESOURCE = 'https://hansora.co/mcp';
+// Hansora's other ChatGPT apps on the same login (lib/hansora-mcp/apps.mjs): each address has its own resource.
+const APP_RESOURCES = {
+  '/.well-known/oauth-protected-resource/music/app/mcp': { resource: 'https://hansora.co/music/app/mcp', name: 'Hansora Music & Sounds MCP' },
+  '/.well-known/oauth-protected-resource/music/mcp': { resource: 'https://hansora.co/music/mcp', name: 'Hansora Music & Sounds MCP' }
+};
 
 export default async function oauthMetadata(request) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' } });
   }
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
+  const app = APP_RESOURCES[new URL(request.url).pathname.replace(/\/+$/, '')];
   return Response.json({
-    resource: RESOURCE,
+    resource: app ? app.resource : RESOURCE,
     authorization_servers: [SUPABASE_AUTH_ISSUER],
     scopes_supported: ['email', 'profile'],
     bearer_methods_supported: ['header'],
-    resource_name: 'Hansora AI MCP',
+    resource_name: app ? app.name : 'Hansora AI MCP',
     resource_documentation: 'https://hansora.co/mcp-setup.html'
   }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600' } });
 }
 
 export const config = {
-  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource']
+  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/music/app/mcp', '/.well-known/oauth-protected-resource/music/mcp']
 };

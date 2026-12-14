@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { APPS, appForUrl, refusedModel } from '../../lib/hansora-mcp/apps.mjs';
+import { APPS, APP_PATHS, appForUrl, refusedModel } from '../../lib/hansora-mcp/apps.mjs';
+import oauthMetadata from '../../netlify/functions/hansora-mcp-oauth-metadata.mjs';
 import hansoraMcp, { config } from '../../netlify/functions/hansora-mcp.mjs';
 import { appSurface, openApp } from './app-surface.mjs';
 
@@ -22,10 +23,9 @@ test('an address that belongs to no app is served as Hansora AI', async () => {
 });
 
 test('every app has its own address, and the function is served at all of them', () => {
-  const paths = Object.values(APPS).map((app) => app.path);
-  assert.equal(new Set(paths).size, paths.length);
-  const served = [].concat(config.path);
-  for (const path of paths) assert.ok(served.includes(path), `${path} is not in config.path`);
+  assert.equal(new Set(APP_PATHS).size, APP_PATHS.length);
+  assert.deepEqual([].concat(config.path).sort(), [...APP_PATHS].sort());
+  for (const app of Object.values(APPS)) assert.equal(appForUrl(`https://hansora.co${app.path}`), app);
 });
 
 test('a login request is sent to the login details of the address it came to', async () => {
@@ -70,4 +70,115 @@ test('a focused app refuses another app\'s model before anything is started or c
   assert.equal(refusedModel(SONGS, { audio_tool_id: 'music' }), '');
   assert.equal(refusedModel(SONGS, { model_id: 'seedance25' }), 'seedance25');
   assert.equal(refusedModel(APPS.main, { model_id: 'anything' }), '');
+});
+
+// ---- Hansora Music & Sounds (/music/app/mcp, tested in developer mode at /music/mcp) ----
+
+const MUSIC_URL = 'https://hansora.co/music/app/mcp';
+
+test('Music & Sounds shows only its music and sound effect tools, with no buying', async () => {
+  for (const url of [MUSIC_URL, 'https://hansora.co/music/mcp']) {
+    const surface = await appSurface(url);
+    assert.equal(surface.serverInfo.name, 'Hansora Music & Sounds');
+    assert.deepEqual(surface.tools.map((tool) => tool.name).sort(), [...APPS.music.tools].sort());
+    assert.equal(APPS.music.tools.length, 8);
+    assert.match(surface.instructions, /cannot purchase credits or take payments/);
+    assert.match(surface.instructions, /never link to a pricing, top-up or checkout page/);
+    // The tools and the card never point to buying (the instructions above only forbid it).
+    assert.doesNotMatch(JSON.stringify({ tools: surface.tools, resources: surface.resources }), /pricing|checkout|top.?up|buy|(?<!cannot )purchase|upgrade/i);
+    const tool = (name) => surface.tools.find((item) => item.name === name);
+    assert.deepEqual(tool('create_audio').inputSchema.properties.audio_tool_id.enum, ['music']);
+    assert.deepEqual(Object.keys(tool('create_generation').inputSchema.properties).sort(), ['duration', 'model_id', 'prompt']);
+    assert.deepEqual(tool('create_generation').inputSchema.properties.model_id.enum, ['sound-effects']);
+    assert.equal(tool('create_generation')._meta['openai/fileParams'], undefined);
+    assert.match(tool('get_account').description, /cannot purchase credits/);
+    // OpenAI checks the hints: reading is read-only, creating reaches the outside world and is not destructive.
+    for (const name of ['list_models', 'get_model', 'quote_generation', 'get_account']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
+    for (const name of ['create_audio', 'create_generation']) {
+      assert.deepEqual(tool(name).annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, name);
+    }
+    // The card is the same as Hansora AI's.
+    assert.deepEqual(surface.resources, BEFORE.resources);
+    assert.deepEqual(tool('create_audio')._meta, BEFORE.tools.find((item) => item.name === 'create_audio')._meta);
+  }
+});
+
+async function withSafeRun(reply, run) {
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, options = {}) => {
+    sent.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null });
+    return new Response(JSON.stringify(reply), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try { return await run(sent); } finally { globalThis.fetch = realFetch; }
+}
+
+test('Music & Sounds makes a song through the same checked runner as Hansora AI', async () => {
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp(MUSIC_URL);
+    try {
+      const result = await opened.call('create_audio', { audio_tool_id: 'music', prompt: 'A song about summer', style: 'upbeat pop' });
+      assert.notEqual(result.isError, true, JSON.stringify(result));
+      const call = sent.find((item) => item.url.endsWith('/.netlify/functions/safe-run'));
+      assert.equal(call.body.target_endpoint, '/.netlify/functions/run-audio');
+      assert.equal(call.body.model_id, 'music');
+      assert.equal(call.body.payload.style, 'upbeat pop');
+      assert.equal(call.body.payload.instrumental, false);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Music & Sounds makes a sound effect, and the picker charges nothing', async () => {
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp(MUSIC_URL);
+    try {
+      const made = await opened.call('create_generation', { model_id: 'sound-effects', prompt: 'a door creak', duration: 3 });
+      assert.notEqual(made.isError, true, JSON.stringify(made));
+      const call = sent.find((item) => item.url.endsWith('/.netlify/functions/safe-run'));
+      assert.equal(call.body.model_id, 'sound-effects');
+      assert.equal(call.body.payload.kind, 'sfx');
+      assert.equal(call.body.payload.duration_seconds, 3);
+      sent.length = 0;
+      const picker = await opened.call('create_generation', { model_id: 'sound-effects', prompt: 'picker' });
+      assert.equal(JSON.parse(picker.content[0].text).credits_used, 0);
+      assert.equal(sent.length, 0);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Music & Sounds refuses voices, images and videos before anything starts', async () => {
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp(MUSIC_URL);
+    try {
+      for (const [name, args] of [
+        ['get_model', { model_id: 'seedance25' }],
+        ['quote_generation', { model_id: 'nano-banana-3' }],
+        ['create_generation', { model_id: 'seedance25', prompt: 'a cat' }],
+        ['create_audio', { audio_tool_id: 'voice', prompt: 'x', style: 'y' }]
+      ]) {
+        const result = await opened.call(name, args);
+        assert.equal(result.isError, true, name);
+      }
+      assert.equal(sent.length, 0);
+      const quote = await opened.call('quote_generation', { model_id: 'music' });
+      assert.notEqual(quote.isError, true, JSON.stringify(quote));
+    } finally { await opened.close(); }
+  });
+});
+
+test('the Music & Sounds login details name its own address; Hansora AI\'s stay as they were', async () => {
+  const read = async (path) => (await oauthMetadata(new Request(`https://hansora.co${path}`))).json();
+  const main = await read('/.well-known/oauth-protected-resource/mcp');
+  assert.equal(main.resource, 'https://hansora.co/mcp');
+  assert.equal(main.resource_name, 'Hansora AI MCP');
+  assert.deepEqual(await read('/.well-known/oauth-protected-resource'), main);
+  for (const path of ['/music/app/mcp', '/music/mcp']) {
+    const music = await read(`/.well-known/oauth-protected-resource${path}`);
+    assert.equal(music.resource, `https://hansora.co${path}`);
+    assert.equal(music.resource_name, 'Hansora Music & Sounds MCP');
+    assert.deepEqual(music.authorization_servers, main.authorization_servers);
+  }
+  const response = await hansoraMcp(new Request(MUSIC_URL, { method: 'POST', body: '{}' }), {});
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/music\/app\/mcp"/);
 });
