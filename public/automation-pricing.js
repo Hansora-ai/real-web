@@ -214,6 +214,10 @@
     if (activePlan()) return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info');
     busy(button);
     try {
+      // Creem first; Dodo only when Creem does not sell this plan for this account.
+      const creemUrl = await creemCheckoutUrl({ plan_id: plan.id });
+      if (creemUrl === 'already_subscribed') { resetButton(button); return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info'); }
+      if (creemUrl) return location.assign(creemUrl);
       const url = await dodoUrl(plan.product, user);
       url.searchParams.set('metadata_plan_id', plan.id);
       location.assign(url.toString());
@@ -223,7 +227,8 @@
     }
   }
 
-  // Asks the server for a Creem checkout of this pack. Returns its URL, or "" when Creem is unavailable.
+  // Asks the server for a Creem checkout of a pack (stored credits) or a plan ({ plan_id }). Returns its URL,
+  // "already_subscribed" when an Automation plan is already active, or "" when Creem is unavailable.
   async function creemCheckoutUrl(credits) {
     try {
       const sb = window.__HANSORA_SB__; // created by automation-client.js
@@ -232,9 +237,10 @@
       const res = await fetch('/.netlify/functions/creem-checkout', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credits, source: 'automation', return_url: '/automation-profile.html' })
+        body: JSON.stringify({ ...(typeof credits === 'object' ? credits : { credits }), source: 'automation', return_url: '/automation-profile.html' })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.error === 'already_subscribed') return 'already_subscribed';
       return res.ok && typeof data.url === 'string' && data.url.startsWith('https://') ? data.url : '';
     } catch (_) { return ''; }
   }
