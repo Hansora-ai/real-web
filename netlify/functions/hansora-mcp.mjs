@@ -17,12 +17,12 @@ import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
 import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } from '../../lib/hansora-mcp/failures.mjs';
 import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
+import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
 import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
-const MCP_URL = new URL('/mcp', PUBLIC_ORIGIN);
 // Models that add a reference video's length to the price (on every platform that offers them).
 const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
@@ -79,6 +79,12 @@ const CHECK_CARD_WINDOW_MS = 6 * 60 * 60 * 1000;
 const STILL_GENERATING_STEP = 'Still generating. The card that started it shows the progress and the result by itself, so do not call get_generation again on your own: each call adds another card. Call it again only when the user asks about the status or the result.';
 const READY_SHOWN_STEP = 'The card that started it already shows the result, so do not call get_generation again for it: each call adds another card.';
 const CARD_FOLLOWS_RUN = 'Tell the user briefly that it has started. The card shows progress and the result by itself, so do not call get_generation on your own; call it only when the user asks about the status or the result, or says they cannot see it.';
+
+// A model from another Hansora app: nothing is started or charged.
+function modelOutsideApp(app, modelId) {
+  const value = { ok: false, error: 'model_not_in_this_app', message: `${modelId} is not part of ${app.name}.`, credits_used: 0 };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
 
 function toolError(error, kind = 'read') {
   const message = error instanceof Error ? error.message : String(error || 'unknown_error');
@@ -1036,13 +1042,13 @@ function bearerToken(request) {
   return (String(request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i) || [])[1] || '';
 }
 
-function authenticationRequired() {
+function authenticationRequired(app = MAIN_APP) {
   return new Response(JSON.stringify({ error: 'invalid_token', error_description: 'Connect your Hansora account to continue.' }), {
     status: 401,
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
-      'WWW-Authenticate': `Bearer resource_metadata="${getOAuthProtectedResourceMetadataUrl(MCP_URL)}"`
+      'WWW-Authenticate': `Bearer resource_metadata="${getOAuthProtectedResourceMetadataUrl(new URL(app.path, PUBLIC_ORIGIN))}"`
     }
   });
 }
@@ -1084,21 +1090,25 @@ async function signUploadForApp(ctx, token, { filename, mime, size }) {
   });
 }
 
-export function createHansoraServer(ctx) {
+// app: which Hansora ChatGPT app this is (lib/hansora-mcp/apps.mjs), from the address the request came to.
+export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url)) {
   const userId = String(ctx.authInfo?.extra?.userId || '');
   const token = String(ctx.authInfo?.token || '');
-  const server = new McpServer({ name: 'Hansora AI', version: '1.0.0' }, { capabilities: { tools: {} } });
+  const server = new McpServer({ name: app.name, version: '1.0.0' }, { capabilities: { tools: {} } });
   // Record each tool call (tool, model, outcome, price) without changing any tool definition.
   const waitUntil = ctx.authInfo?.extra?.waitUntil;
   const keepPicturePlan = keepPicturePlanFor(userId, waitUntil);
   const registerTool = server.registerTool.bind(server);
-  server.registerTool = (name, config, callback) => registerTool(name, config, async (input, extra) => {
+  // An app shows only its own tools (and its own wording for them) and refuses models that are not in it.
+  server.registerTool = (name, config, callback) => (toolAllowed(app, name) ? registerTool(name, toolConfigFor(app, name, config), async (input, extra) => {
+    const outside = refusedModel(app, input);
+    if (outside) return modelOutsideApp(app, outside);
     const result = await callback(input, extra);
     if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
     keepPhotosOfSentBack(name, input, result);
     recordToolEvent(userId, name, input, result, waitUntil);
     return result;
-  });
+  }) : undefined);
   // A request Hansora sends back to ChatGPT with another model or a question keeps its photos for a few minutes, so
   // they can be put back if ChatGPT's next request leaves them out (restoreDroppedPhotos).
   const keepPhotosOfSentBack = (name, input, result) => {
@@ -1148,7 +1158,7 @@ export function createHansoraServer(ctx) {
         new Promise((resolve) => setTimeout(() => resolve(null), 2500))
       ]) : null
     ]);
-    const models = listModels({ category, includeUnavailable: include_unavailable }).map((model) => withHealth(model, unavailable));
+    const models = listModels({ category, includeUnavailable: include_unavailable }).filter((model) => modelAllowed(app, model.id)).map((model) => withHealth(model, unavailable));
     const listed = models.map(({ video_selection_guide: _guide, ...model }) => model);
     const hasVideo = listed.some((model) => model.category === 'video');
     return jsonText({ ...(hasVideo ? { video_selection_guide: VIDEO_SELECTION_GUIDE } : {}), ...(hasVideo && account ? { account } : {}), models: listed, count: listed.length });
@@ -1986,7 +1996,7 @@ export default async function hansoraMcp(request, context) {
       const expiresAt = Number(tokenClaims(token).exp) * 1000;
       recordConnectionEvent(token, Number.isFinite(expiresAt) && expiresAt < Date.now() ? 'token_expired' : 'login_rejected', waitUntil);
     }
-    return withCors(authenticationRequired());
+    return withCors(authenticationRequired(appForUrl(request.url)));
   }
   const authInfo = { token, clientId: user.clientId, scopes: user.scopes, extra: { userId: user.id, email: user.email, waitUntil } };
   let response;
