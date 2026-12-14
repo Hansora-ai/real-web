@@ -1,5 +1,5 @@
 import { automationPricesFor, canAfford, chargeCredits } from '../../lib/automation/billing.mjs';
-import { byPriority, matchesCommentText, pickReplyVariation } from '../../lib/automation/comment-flow.mjs';
+import { automationsForPost, byPriority, matchesCommentText, pickReplyVariation } from '../../lib/automation/comment-flow.mjs';
 import { first, rows, serviceInsert, serviceUpdate, serviceUpsert, supabaseRequest } from '../../lib/automation/db.mjs';
 import { generateAutomationReply } from '../../lib/automation/provider.mjs';
 import { ensureAgentUpToDate } from '../../lib/automation/agent-sync.mjs';
@@ -35,8 +35,11 @@ export async function handler(event) {
     // The webhook is not signed: the comment is read back from TikTok, so only real comments are answered.
     const comment = await getTikTokComment({ businessId: account.provider_resource_id, videoId: target.videoId, commentId: target.commentId, token });
     if (!comment || comment.owner || !comment.text.trim()) { await markProcessed(webhook.id, businessId); return json(200, { ok: true, ignored: true }); }
+    // A video with its own automation never gets the all-videos one. A failed video lookup must not stop the others.
+    const isNextVideo = workflow => matchesVideo({ workflow, comment, account, token, tiktok: { getTikTokVideo }, db: { serviceUpdate } }).catch(error => { console.warn('next video check failed', { workflowId: workflow.id, message: error?.message }); return false; });
+    const candidates = await automationsForPost(workflows, comment.videoId, isNextVideo);
     let handled = 0;
-    for (const workflow of workflows) if (await runWorkflow({ workflow, comment, account, token })) { handled += 1; break; }
+    for (const workflow of candidates) if (await runWorkflow({ workflow, comment, account, token })) { handled += 1; break; }
     await markProcessed(webhook.id, businessId);
     return json(200, { ok: true, handled });
   } catch (error) {
@@ -110,6 +113,7 @@ async function matchesVideo({ workflow, comment, account, token, tiktok, db }) {
   const publishedAt = Date.parse(video?.timestamp || ''), activatedAt = Date.parse(workflow.activated_at || workflow.updated_at || '');
   if (!Number.isFinite(publishedAt) || !Number.isFinite(activatedAt) || publishedAt <= activatedAt) return false;
   await db.serviceUpdate('automation_comment_workflows', `id=eq.${workflow.id}&selected_post_ids=eq.%7B%7D`, { selected_post_ids: [String(comment.videoId)] });
+  workflow.selected_post_ids = [String(comment.videoId)];
   return true;
 }
 

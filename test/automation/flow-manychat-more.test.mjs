@@ -116,6 +116,27 @@ test('a specific-post automation wins over an all-posts one, a keyword over any 
   assert.equal(firstMatch('hello'), 'post-any');
 });
 
+test('a post with its own automation never gets the all-posts one', async () => {
+  const { automationsForPost } = await import('../../lib/automation/comment-flow.mjs');
+  const all = { id: 'all-sora', post_scope: 'all', match_type: 'contains', keywords: ['sora'] };
+  const own = { id: 'post-any', post_scope: 'selected', selected_post_ids: ['p1'], match_type: 'any' };
+  const next = { id: 'next', post_scope: 'next', selected_post_ids: [], match_type: 'any' };
+  const ids = async (flows, post, isNext = async () => false) => (await automationsForPost(flows, post, isNext)).map(flow => flow.id);
+  assert.deepEqual(await ids([own, all], 'p1'), ['post-any']); // also when post-any then skips a repeat commenter
+  assert.deepEqual(await ids([own, all], 'p2'), ['all-sora']);
+  assert.deepEqual(await ids([{ ...own, match_type: 'exact', keywords: ['guide'] }, all], 'p1'), ['post-any']);
+  assert.deepEqual(await ids([next, all], 'p3', async () => true), ['next']);
+  assert.deepEqual(await ids([next, all], 'p3'), ['all-sora']);
+  assert.deepEqual(await ids([{ ...next, selected_post_ids: ['p3'] }, all], 'p3'), ['next']);
+});
+
+test('a comment on a boosted post counts for the original post', async () => {
+  const { extractInstagramComments } = await import('../../lib/automation/meta.mjs');
+  const read = media => extractInstagramComments({ object: 'instagram', entry: [{ id: 'ig1', changes: [{ field: 'comments', value: { id: 'c1', text: 'sora', from: { id: 'u1' }, media } }] }] })[0].mediaId;
+  assert.equal(read({ id: 'ad-media', ad_id: 'a1', original_media_id: 'p1' }), 'p1');
+  assert.equal(read({ id: 'p1' }), 'p1');
+});
+
 test('the AI employee card reads the connected Instagram name and photo', async () => {
   for (const name of ['META_INSTAGRAM_APP_ID','META_INSTAGRAM_APP_SECRET','META_INSTAGRAM_REDIRECT_URI','META_WEBHOOK_VERIFY_TOKEN','HANSORA_AUTOMATION_OAUTH_SECRET']) process.env[name] ||= 'test';
   const { getInstagramAccountCard } = await import('../../lib/automation/meta.mjs');

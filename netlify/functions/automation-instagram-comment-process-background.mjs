@@ -1,7 +1,7 @@
 import { isKeptAvatar, keepAvatar } from '../../lib/automation/avatars.mjs';
 import { usableInstagramToken } from '../../lib/automation/instagram-token.mjs';
 import { automationPricesFor, canAfford, chargeCredits } from '../../lib/automation/billing.mjs';
-import { byPriority, entryIndex, matchesCommentText, pickReplyVariation, preparePrivateReply } from '../../lib/automation/comment-flow.mjs';
+import { automationsForPost, byPriority, entryIndex, matchesCommentText, pickReplyVariation, preparePrivateReply } from '../../lib/automation/comment-flow.mjs';
 import { executeFlowAdvance } from '../../lib/automation/flow-executor.mjs';
 import { makeFlowStarter } from '../../lib/automation/dm-triggers.mjs';
 import { withTrackedLinks } from '../../lib/automation/flow-stats.mjs';
@@ -34,8 +34,11 @@ export async function handler(event){
     // Like ManyChat, the most specific automation wins: chosen posts before "next post" before all posts, and a
     // keyword before "any comment". Same level: the most recently edited one.
     const workflows=rows(await supabaseRequest(`/rest/v1/automation_comment_workflows?business_id=eq.${account.business_id}&status=eq.active&select=*&order=updated_at.desc`)).filter(workflow=>String(workflow.safety_config?.trigger_type||'comment')===wanted).sort(byPriority);
+    // A failed post lookup must not stop the other automations.
+    const isNextPost=workflow=>matchesPost(workflow,comment,accessToken).catch(error=>{console.warn('next post check failed',{workflowId:workflow.id,message:error?.message});return false;});
+    const candidates=comment.live?workflows:await automationsForPost(workflows,comment.mediaId,isNextPost);
     let handled=0;
-    for(const workflow of workflows){
+    for(const workflow of candidates){
       const outcome=await runWorkflow({workflow,comment,account,connection,accessToken});
       if(outcome){handled+=1;break;}
     }
@@ -124,6 +127,7 @@ async function matchesPost(workflow,comment,accessToken){
   const activatedAt=Date.parse(workflow.activated_at||workflow.updated_at||'');
   if(!Number.isFinite(publishedAt)||!Number.isFinite(activatedAt)||publishedAt<=activatedAt)return false;
   await serviceUpdate('automation_comment_workflows',`id=eq.${workflow.id}&selected_post_ids=eq.%7B%7D`,{selected_post_ids:[comment.mediaId]});
+  workflow.selected_post_ids=[comment.mediaId];
   return true;
 }
 
