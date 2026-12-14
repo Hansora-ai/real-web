@@ -265,6 +265,13 @@ exports.handler = async (event) => {
       ? body.image_urls.filter(Boolean).map(String).slice(0, 4)
       : [];
     if (!referenceImageUrls.length) return json(400, { ok: false, error: 'missing_child_photo' });
+    // Parent or guardian consent: the website asks for it before any photo of a child is processed (and records it).
+    // The phone app's current release has no consent box, so only website requests are refused without it.
+    const guardianConsent = body.guardian_consent === true;
+    const origin = String((event.headers || {}).origin || (event.headers || {}).Origin || '');
+    if (!guardianConsent && /^https:\/\/(www\.)?hansora\.co$/i.test(origin)) {
+      return json(400, { ok: false, error: 'guardian_consent_required' });
+    }
 
     const prompt = buildCartoonPrompt(body);
     const runId = String(body.run_id || `${uid}-${Date.now()}`);
@@ -285,6 +292,8 @@ exports.handler = async (event) => {
       status: 'pending',
       refund_amount: cost,
       reference_image_urls: referenceImageUrls,
+      guardian_consent: guardianConsent,
+      ...(guardianConsent ? { guardian_consent_at: new Date().toISOString() } : {}),
     };
     const rowId = existing?.id || await insertGeneration(uid, runId, prompt, metaBase);
 

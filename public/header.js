@@ -533,14 +533,12 @@
     { label: 'Kling Motion Control', id: 'kling-motion-control', icon: 'KM', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Motion transfer' },
     { label: 'Aleph', id: 'aleph', icon: 'A', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/16.png', note: 'Video transformation' },
     { label: 'Video upscale', href: '/upscale.html?mode=video', icon: 'VU', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/25.png', note: 'Increase video quality' },
-    { label: 'Lips sync / Avatar', href: '/lipsync.html', icon: 'LS', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/26.png', note: 'Talking avatar video' },
     { label: 'Kid Cartoon', href: '/kid-cartoon.html', icon: 'KC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/27.png', note: 'Add your kid in cartoon' },
   ];
 
   const AUDIO_MENU_ITEMS = [
     { label: 'Text to speech', href: '/audio.html?tool=text-to-speech', icon: 'T2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Generate voice from text' },
     { label: 'Voice isolater', href: '/audio.html?tool=voice-isolater', icon: 'VI', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/19.png', note: 'Separate clean vocals' },
-    { label: 'Voice changer', href: '/audio.html?tool=voice-changer', icon: 'VC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/28.png', note: 'Transform a voice' },
     { label: 'Song Creation', href: '/audio.html?tool=song-creation', icon: 'SC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/20.png', note: 'Create music tracks' },
     { label: 'Sound effects', href: '/audio.html?tool=sound-effects', icon: 'SE', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Any sound from text' },
   ];
@@ -576,7 +574,6 @@
     { label: 'Video Edit', href: '/henshin.html?mode=edit', icon: 'VE', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/22.png', note: 'Edit uploaded video' },
     { label: 'Background Change', href: '/background-change.html', icon: 'BG', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/23.png', note: 'Change video background' },
     { label: 'Video Relight', href: '/video-relight.html', icon: 'VR', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/24.png', note: 'Change video lighting' },
-    { label: 'Lipsync Avatar', href: '/lipsync.html', icon: 'LA', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/26.png', note: 'Talking avatar video' },
     { label: 'Text to speech', href: '/audio.html?tool=text-to-speech', icon: 'T2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Generate voice from text' },
     { label: 'Voice isolater', href: '/audio.html?tool=voice-isolater', icon: 'VI', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/19.png', note: 'Separate clean vocals' },
     { label: 'Song Creation', href: '/audio.html?tool=song-creation', icon: 'SC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/20.png', note: 'Create music tracks' },

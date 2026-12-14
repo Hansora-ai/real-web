@@ -21,6 +21,9 @@ const { createHash, randomUUID } = require("node:crypto");
 exports.handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return ok({});
   if (event.httpMethod !== "POST") return err(405, "Use POST");
+  // Lipsync Avatar is removed from the website (hansora.co is sold through Creem, which does not allow face-animation
+  // tools). The phone app (Apple / Google Play payments) keeps it. LIPSYNC_AVATAR=on allows it on the website again.
+  if (fromWebsite(event) && String(process.env.LIPSYNC_AVATAR || "").toLowerCase() !== "on") return err(410, "This tool is no longer available.");
 
   try {
     const headers = lowerKeys(event.headers || {});
@@ -537,4 +540,11 @@ function extractVideoId(data) {
 function extractAvatarId(data) {
   const id = data?.data?.avatar_item?.id || data?.avatar_item?.id;
   return typeof id === "string" && id.trim() ? id.trim() : "";
+}
+
+// A request made by the hansora.co website (browsers send its Origin). The phone app's requests do not come from it.
+function fromWebsite(event) {
+  const headers = event.headers || {};
+  const origin = String(headers.origin || headers.Origin || "");
+  return /^https:\/\/(www\.)?hansora\.co$/i.test(origin);
 }
