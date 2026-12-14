@@ -6,9 +6,12 @@ import oauthMetadata, { config } from '../../netlify/functions/hansora-mcp-oauth
 test('OAuth discovery supports the root fallback and the MCP-specific URL', async () => {
   assert.deepEqual(config.path, [
     '/.well-known/oauth-protected-resource/mcp',
-    '/.well-known/oauth-protected-resource'
+    '/.well-known/oauth-protected-resource',
+    // Hansora Music & Sounds (test/hansora-mcp/apps.test.mjs checks its answers).
+    '/.well-known/oauth-protected-resource/music/app/mcp',
+    '/.well-known/oauth-protected-resource/music/mcp'
   ]);
-  for (const path of config.path) {
+  for (const path of config.path.slice(0, 2)) {
     const response = await oauthMetadata(new Request(`https://hansora.co${path}`));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('access-control-allow-origin'), '*');

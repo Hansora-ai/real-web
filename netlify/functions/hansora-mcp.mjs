@@ -1094,7 +1094,7 @@ async function signUploadForApp(ctx, token, { filename, mime, size }) {
 export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url)) {
   const userId = String(ctx.authInfo?.extra?.userId || '');
   const token = String(ctx.authInfo?.token || '');
-  const server = new McpServer({ name: app.name, version: '1.0.0' }, { capabilities: { tools: {} } });
+  const server = new McpServer({ name: app.name, version: '1.0.0' }, { capabilities: { tools: {} }, ...(app.instructions ? { instructions: app.instructions } : {}) });
   // Record each tool call (tool, model, outcome, price) without changing any tool definition.
   const waitUntil = ctx.authInfo?.extra?.waitUntil;
   const keepPicturePlan = keepPicturePlanFor(userId, waitUntil);
@@ -2019,4 +2019,6 @@ export default async function hansoraMcp(request, context) {
   return response;
 }
 
-export const config = { path: '/mcp' };
+// Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
+// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds (/music/mcp: its developer-mode test connector).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp'] };
