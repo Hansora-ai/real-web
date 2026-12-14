@@ -124,3 +124,12 @@ test('cancelling a Creem plan schedules it for the end of the paid month', async
   assert.equal(calls[0].url, 'https://api.creem.io/v1/subscriptions/sub_1/cancel');
   assert.deepEqual(calls[0].body, { mode: 'scheduled', onExecute: 'cancel' });
 });
+
+test('payment dates in ISO text, milliseconds or garbage never break the grant', async () => {
+  for (const created_at of ['2026-12-14T10:00:00.000Z', 1797244675000, 'not a date']) {
+    const { rest, calls } = fakeRest();
+    const r = await handleSubscriptionEvent(paid(PRO, { last_transaction: { id: 't', order: 'o', status: 'paid', created_at } }), { rest });
+    assert.equal(r.credited, 450);
+    assert.ok(!Number.isNaN(Date.parse(calls.find((c) => c.path.startsWith('payments?on_conflict')).body[0].paid_at)));
+  }
+});
