@@ -35,7 +35,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Hansora Audio",
-        "shortDescription": "Text to speech & transcripts",
+        "shortDescription": "AI audio, speech transcripts",
         "longDescription": "Work with voice and speech, right in ChatGPT.\n\n• Text to speech: turn any text into natural speech. Choose from many voices, or write a dialogue with several speakers.\n• Speech to text: attach a recording (an interview, a meeting, a voice note, a podcast) and get the transcript, with speakers labelled. ChatGPT can then summarise or translate it for you.\n• Voice cleaning: remove background noise and music from a recording and keep a clear voice.\n\nResults appear right in the chat: audio plays in the card and transcripts are shown as text, ready to download.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
         "category": "Productivity",
