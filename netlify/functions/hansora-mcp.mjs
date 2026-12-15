@@ -78,6 +78,7 @@ const BUSY_STEPS = {
 const CHECK_CARD_WINDOW_MS = 6 * 60 * 60 * 1000;
 const STILL_GENERATING_STEP = 'Still generating. The card that started it shows the progress and the result by itself, so do not call get_generation again on your own: each call adds another card. Call it again only when the user asks about the status or the result.';
 const READY_SHOWN_STEP = 'The card that started it already shows the result, so do not call get_generation again for it: each call adds another card.';
+const TRANSCRIPT_FOLLOWS_RUN = 'The card shows the transcript by itself. If the user only wanted the transcript, tell them briefly that it has started and stop. If they asked something about the recording (what was decided, a summary, a translation), call get_generation with this run_id in the same turn to read the transcript, which is usually ready within 20 seconds; if it is still processing, call it again. Then answer from the transcript.';
 const CARD_FOLLOWS_RUN = 'Tell the user briefly that it has started. The card shows progress and the result by itself, so do not call get_generation on your own; call it only when the user asks about the status or the result, or says they cannot see it.';
 
 // A model from another Hansora app: nothing is started or charged.
@@ -1871,7 +1872,8 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         media_type: model.id === 'transcription' ? 'text' : 'audio',
         status: 'queued',
         prompt: payload.prompt || input.text || input.title || '',
-        next_step: CARD_FOLLOWS_RUN,
+        // Speech to text: when the user asked something about the recording, ChatGPT needs the transcript itself.
+        next_step: model.id === 'transcription' ? TRANSCRIPT_FOLLOWS_RUN : CARD_FOLLOWS_RUN,
         provider: result
       });
     } catch (error) { return toolError(error, 'create'); }
@@ -1895,7 +1897,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       // call's card is drawn as one slim line, and the assistant is told again that it need not check.
       // Hansora Audio always draws the full card: ChatGPT there often checks right after starting, and the card of
       // the check is then the only one shown.
-      const startedHere = app.id !== 'audio' && /-mcp-/.test(run_id) && Date.now() - Date.parse(generation.created_at || '') < CHECK_CARD_WINDOW_MS;
+      // Hansora Audio draws the full card while a run is still processing (the check may be the only card shown);
+      // a finished result is already shown live by the card that started it.
+      const startedHere = (app.id !== 'audio' || Boolean(generation.result_url)) && /-mcp-/.test(run_id) && Date.now() - Date.parse(generation.created_at || '') < CHECK_CARD_WINDOW_MS;
       const slim = (value) => (startedHere && value && typeof value === 'object' ? { ...value, card_view: 'compact' } : value);
       // The card refreshes through this tool every few seconds; never query model health here.
       const unavailable = new Set();
