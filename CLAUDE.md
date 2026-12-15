@@ -25,6 +25,14 @@ That check must stay fail closed (no key or no answer means nothing is generated
 uploaded photo before anything is spent, and finished images still go through `result-check.cjs`. Free generations
 never charge or refund website credits and never record a Creem spend. Do not name them `run-*`.
 
+### Exception: app-only tools paid with credits bought in the app
+
+Lipsync Avatar (`netlify/functions/app-lipsync.mjs`) is not sold on the website. By the owner's decision it runs only
+in the phone app and may only spend credits bought in the app (Apple / Google Play, `payments.transaction_id` starting
+with `app:`). A user with no app purchase is refused; a user who also bought on the website may use at most what they
+bought in the app. It uses the same OpenAI check as free generations (fail closed) instead of Creem, records no Creem
+spend, and is not named `run-*`. The public `run-heygen-avatar` entry stays refused. Voice Changer is removed everywhere.
+
 ## Creem Customer Credits
 
 Paid image/video generations must also be spent from the user's Creem credit wallet with the moderation ID

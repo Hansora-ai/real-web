@@ -945,7 +945,7 @@
         showStatus(`Submitting ${currentModel === 'avatar_v' ? 'Avatar IV' : 'Avatar III'}…`);
         const { data: sessionData } = await supabaseClient.auth.getSession();
         const token = sessionData && sessionData.session ? sessionData.session.access_token : '';
-        const resp = await fetch('/.netlify/functions/run-heygen-avatar', {
+        const resp = await fetch('/.netlify/functions/app-lipsync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({
@@ -957,7 +957,21 @@
             duration_seconds: audioDuration          })
         });
         const data = await resp.json().catch(() => ({}));
-        if (!data.submitted) throw new Error(data.error || 'submit_failed');
+        if (!data.submitted) {
+          // Lipsync can only use credits bought in the app (see netlify/functions/app-lipsync.mjs).
+          const appOnly = data.error === 'app_purchase_required'
+            ? 'Lipsync Avatar uses credits bought in the app. Buy any credit pack or plan in the app to use it. Nothing was charged.'
+            : data.error === 'app_credits_limit'
+              ? `Lipsync Avatar can only use credits bought in the app. You have ${Math.round(Number(data.available || 0) * 10 * 100) / 100}⚡ of them left. Buy more in the app to continue. Nothing was charged.`
+              : data.code === 'CONTENT_POLICY_BLOCKED' || data.code === 'MODERATION_UNAVAILABLE' ? String(data.error || '') : '';
+          if (appOnly) {
+            if (placeholder && typeof placeholder.apply === 'function') placeholder.apply({ status: 'failed' });
+            showStatus(appOnly, 'error');
+            if (data.error === 'app_purchase_required' || data.error === 'app_credits_limit') setTimeout(openPricingOfferPopup, 80);
+            return;
+          }
+          throw new Error(data.error || 'submit_failed');
+        }
         showStatus(`Submitted ${currentModel === 'avatar_v' ? 'Avatar IV' : 'Avatar III'}. Waiting for result…`, 'good');
         await refreshCredits();
         watchCreditsLive();

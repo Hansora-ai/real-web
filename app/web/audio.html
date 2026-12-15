@@ -396,7 +396,6 @@
       { id:'sfx', title:'Sound Effects', subtitle:"Any sound from text", icon:'💥', badge:'ElevenLabs v3', baseCostLabel:'5⚡', isNew:true, description:"Describe any sound, like rain, footsteps, a whoosh or an explosion, and get studio-quality audio in seconds." },
       { id:'music', title:'Suno Music', subtitle:'Songs, lyrics, and instrumentals', icon:'🎵', badge:'Suno', baseCostLabel:'15⚡', description:'Create music with custom mode, lyrics, title, style, gender control, and instrumental control.' },
       { id:'isolation', title:'Voice Isolation', subtitle:'Clean noisy audio', icon:'🎙️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Upload an audio file and isolate the voice from background noise.' },
-      { id:'voice-change', title:'Voice Changer', subtitle:'Transform uploaded speech', icon:'🎚️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Upload speech audio, choose a target voice, and keep the original performance with a new voice.' }
     ];
     let VOICES = [
       {"label":"Adam - Dominant, Firm","value":"pNInz6obpgDQGcFmaJgB","preview_url":"https://storage.googleapis.com/eleven-public-prod/premade/voices/pNInz6obpgDQGcFmaJgB/d6905d7a-dd26-4187-bfff-1bd3a5ea7cac.mp3"},
@@ -1340,16 +1339,19 @@
       syncSfxControls();
     }
     // ?tool= from the header menu opens that tool.
+    let voiceChangerRetired = false; // old ?tool=voice-changer links: the tool was removed
     function toolFromUrl(){
       try {
         const tool = String(new URLSearchParams(window.location.search).get('tool') || '').toLowerCase();
-        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice-change', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
+        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
         if (map[tool]) currentModelId = map[tool];
+        if (tool === 'voice-changer' || tool === 'voice-change') voiceChangerRetired = true;
       } catch(_) {}
     }
 
     async function init(){
       toolFromUrl(); wireSfx(); renderModels(); wireChips(); wireUpload(); wireLanguagePicker(); addDialogueLine('', 0); syncPanels(); updateCostUI();
+      if (voiceChangerRetired) { const box = $('errorBox'); if (box) { box.textContent = 'Voice Changer is no longer available. You can still create speech, music, sound effects and clean voice recordings here.'; box.classList.remove('hidden'); } }
       $('audioForm').addEventListener('submit', submitTask);
       $('refreshResultsBtn').addEventListener('click', async()=>{ await checkPendingAudioRows(); await loadRecentHistory(); startPolling(); });
       $('refreshCreditsBtn').addEventListener('click', refreshCredits);

@@ -18,13 +18,32 @@ const SITE_BASE = (process.env.SITE_BASE || "https://hansora.co").replace(/\/+$/
 const CALLBACK_BASE = `${SITE_BASE}/.netlify/functions/heygen-check`;
 const { createHash, randomUUID } = require("node:crypto");
 
+// Lipsync Avatar is removed from the website (hansora.co is sold through Creem, which does not allow face-animation
+// tools). The phone app keeps it, but only through app-lipsync.js: it checks that the credits were bought in the app
+// (Apple / Google Play) and uses OpenAI moderation, so it never reaches Creem. This public entry is refused for
+// everyone; LIPSYNC_AVATAR=on opens it again on the website (it is then moderated by Creem like every run-* function).
 exports.handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return ok({});
   if (event.httpMethod !== "POST") return err(405, "Use POST");
-  // Lipsync Avatar is removed from the website (hansora.co is sold through Creem, which does not allow face-animation
-  // tools). The phone app (Apple / Google Play payments) keeps it. LIPSYNC_AVATAR=on allows it on the website again.
-  if (fromWebsite(event) && String(process.env.LIPSYNC_AVATAR || "").toLowerCase() !== "on") return err(410, "This tool is no longer available.");
+  if (String(process.env.LIPSYNC_AVATAR || "").toLowerCase() !== "on") return err(410, "This tool is no longer available.");
+  return submitAvatar(event);
+};
 
+// The submitter itself (sign-in, placeholder row, charge, HeyGen). Used by app-lipsync.js after its checks, and by
+// heygen-check.js to resume a run it already accepted.
+exports.submit = submitAvatar;
+exports.quoteCost = quoteCost;
+
+// Credits for one video, as charged below: whole seconds of audio x the model's rate.
+function quoteCost(body) {
+  const model = normalizeModel(body.model || body.engine || "avatar_v");
+  const billableSeconds = Math.ceil(normalizeDuration(body.duration_seconds || body.duration || 0));
+  return roundCredits(billableSeconds * (model === "avatar_v" ? 0.7 : 0.3));
+}
+
+async function submitAvatar(event) {
+  if (event.httpMethod === "OPTIONS") return ok({});
+  if (event.httpMethod !== "POST") return err(405, "Use POST");
   try {
     const headers = lowerKeys(event.headers || {});
     const body = safeJson(event.body);
@@ -182,7 +201,7 @@ exports.handler = async (event) => {
   } catch (error) {
     return ok({ submitted: false, error: messageOf(error) });
   }
-};
+}
 
 // API contract: https://developers.heygen.com/reference/create-video
 async function submitHeyGen({ model, imageUrl, audioUrl, aspectRatio, billableSeconds, run_id, callbackUrl, uid, avatarId }) {
@@ -540,11 +559,4 @@ function extractVideoId(data) {
 function extractAvatarId(data) {
   const id = data?.data?.avatar_item?.id || data?.avatar_item?.id;
   return typeof id === "string" && id.trim() ? id.trim() : "";
-}
-
-// A request made by the hansora.co website (browsers send its Origin). The phone app's requests do not come from it.
-function fromWebsite(event) {
-  const headers = event.headers || {};
-  const origin = String(headers.origin || headers.Origin || "");
-  return /^https:\/\/(www\.)?hansora\.co$/i.test(origin);
 }

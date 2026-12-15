@@ -61,7 +61,7 @@ exports.handler = async (event) => {
       // serializes repeated polls. Webhooks never initiate new generations.
       const authorization = Object.entries(event.headers || {}).find(([key]) => key.toLowerCase() === "authorization")?.[1];
       if (event.httpMethod === "GET" && authorization) {
-        const { handler: submit } = require("./run-heygen-avatar.js");
+        const { submit } = require("./run-heygen-avatar.js");
         const resumed = await submit({ httpMethod: "POST", headers: { authorization }, body: JSON.stringify({ uid: row.user_id, run_id: row.meta.run_id }) });
         const result = safeJson(resumed.body);
         if (!result.submitted) {

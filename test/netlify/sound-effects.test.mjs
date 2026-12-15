@@ -77,3 +77,17 @@ test('the ElevenLabs worker calls sound-generation with v3 and saves the sound a
   assert.equal(row.meta.status, 'ready');
   assert.equal(row.meta.provider, 'Sound Effects');
 });
+
+test('Voice Changer is refused everywhere (website and phone app) before anything is charged', async () => {
+  const { handler } = require('../../netlify/functions/run-audio.js');
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => { calls.push(String(url)); return Response.json({}); };
+  try {
+    for (const headers of [{ authorization: 'Bearer token', origin: 'https://hansora.co' }, { authorization: 'Bearer token' }]) {
+      const reply = await handler({ httpMethod: 'POST', headers, body: JSON.stringify({ uid: 'user-1', run_id: 'user-1-vc', kind: 'voice-changer', audio_url: 'https://x.test/a.mp3' }) });
+      assert.equal(reply.statusCode, 410);
+    }
+    assert.deepEqual(calls, []);
+  } finally { globalThis.fetch = originalFetch; }
+});

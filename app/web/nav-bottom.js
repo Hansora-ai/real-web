@@ -90,7 +90,6 @@
         <a href="/lipsync.html">Lipsync Avatar</a>
         <a href="/audio.html?tool=text-to-speech">Text to speech</a>
         <a href="/audio.html?tool=voice-isolater">Voice isolater</a>
-        <a href="/audio.html?tool=voice-changer">Voice changer</a>
         <a href="/audio.html?tool=song-creation">Song Creation</a>
         <a href="/analyse.html">Hook analyse</a>
       </div>
