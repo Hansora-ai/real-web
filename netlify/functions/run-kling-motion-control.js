@@ -24,6 +24,7 @@ exports.handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return ok({});
   if (event.httpMethod !== "POST") return err(405, "Use POST");
 
+  let placeholderId = null, placeholderMeta = null, submittedTaskId = null;
   try {
     if (!SUPABASE_URL || !SERVICE_KEY) return ok({ submitted:false, error:"server_misconfigured" });
 
@@ -98,6 +99,7 @@ exports.handler = async (event) => {
       refund_amount: COST
     };
     ugId = await upsertPlaceholder(uid, prompt || "Kling Motion Control", baseMeta, ugId);
+    placeholderId = ugId; placeholderMeta = baseMeta;
 
     // Build KIE payload (KIE Jobs API)
     const kiePayload = {
@@ -137,9 +139,14 @@ const resp = await fetch(KIE_URL, {
     const data = await resp.json().catch(()=>({}));
 
     const taskId = extractTaskId(data);
+    submittedTaskId = taskId || null;
 
-    if (!resp.ok)    return ok({ submitted:false, error:`kie_${resp.status}`, data });
-    if (!taskId)     return ok({ submitted:false, error:"missing_taskId", data });
+    // KIE did not start it: close the row (nothing was charged) so it never hangs on "processing", and keep KIE's reason.
+    if (!resp.ok || !taskId) {
+      const error = !resp.ok ? `kie_${resp.status}` : "missing_taskId";
+      await markNotStarted(ugId, baseMeta, error, data);
+      return ok({ submitted:false, error, data });
+    }
 
     // Persist taskId
     try {
@@ -166,9 +173,22 @@ const resp = await fetch(KIE_URL, {
 
     return ok({ ok:true, submitted:true, run_id, task_id: taskId });
   } catch (e) {
+    if (placeholderId && !submittedTaskId) await markNotStarted(placeholderId, placeholderMeta, String(e && e.message || e), null);
     return ok({ submitted:false, error:String(e) });
   }
 };
+
+// The video never started (KIE refused it or the request failed before a task existed): nothing was charged.
+async function markNotStarted(id, meta, error, details){
+  if (!id) return;
+  try {
+    await patchUG(id, { meta: { ...(meta || {}), status: "failed", failed: true, charged: false,
+      error: "This video could not start. Nothing was charged. Please try again.",
+      error_summary: String(error || "not_started").slice(0, 200),
+      provider_response: details ? JSON.stringify(details).slice(0, 1000) : null,
+      failed_at: new Date().toISOString() } });
+  } catch {}
+}
 
 // ---------- helpers ----------
 function ok(obj){ return { statusCode: 200, headers: cors(), body: JSON.stringify(obj) }; }

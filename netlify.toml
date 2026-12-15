@@ -49,6 +49,11 @@
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 
+# Kling Motion Control: Creem moderation + KIE submission can take longer than the 10 s default; when cut off,
+# the run hung on "processing" without starting.
+[functions."run-kling-motion-control"]
+  timeout = 60
+
 [functions."kling4-check"]
   timeout = 60
 
