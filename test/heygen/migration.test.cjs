@@ -77,7 +77,9 @@ function fixture(options = {}) {
   const launcher = load('run-heygen-avatar.js'), checker = load('heygen-check.js');
   return { state, calls, get row() { return row; }, get balance() { return balance; }, get debits() { return debits; }, get refunds() { return refunds; },
     async submit(model = 'avatar_iii', extra = {}) {
-      const response = await launcher.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token' }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
+      // The submitter (used by app-lipsync.mjs and heygen-check.js); options.public calls the public run-heygen-avatar entry.
+      const entry = options.public ? launcher.handler : launcher.submit;
+      const response = await entry({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token', ...(options.website ? { origin: 'https://hansora.co' } : {}) }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
         imageUrl: 'https://uploads.test/portrait.png', audioUrl: 'https://uploads.test/audio.mp3', duration_seconds: 5.2, ...extra }) });
       return JSON.parse(response.body);
     },
@@ -206,11 +208,11 @@ test('missing provider IDs cannot be mistaken for group/resource IDs or trigger 
   assert.equal((await video.submit('avatar_v')).error, 'missing_video_id'); assert.equal(video.debits, 0);
 });
 
-test('all localized pages send owner authorization when polling async photo creation', () => {
+test('the Lipsync pages (all languages) are notices that the tool was removed and start nothing', () => {
   for (const file of ['lipsync.html', 'lipsync_arm.html', 'lipsync_ru.html']) {
     const source = fs.readFileSync(path.join(__dirname, '../../public', file), 'utf8');
-    assert.match(source, /Authorization: `Bearer \$\{accessToken\}`/);
-    assert.match(source, /startPollResult\(runId, data.taskId \|\| data.video_id \|\| ''/);
+    assert.doesNotMatch(source, /run-heygen-avatar|<script/);
+    assert.match(source, /Lipsync Avatar/);
   }
 });
 
@@ -255,4 +257,16 @@ test('Avatar IV: a run with no video id after 30 minutes is closed as failed and
   assert.equal(result.status, 'failed'); assert.equal(result.charged, false);
   assert.match(result.error, /Nothing was charged/);
   assert.equal(f.debits, 0); assert.equal(f.refunds, 0);
+});
+
+test('the public run-heygen-avatar entry is refused for everyone (nothing charged or sent to HeyGen); the app uses app-lipsync', async () => {
+  const app = fixture(), ok = await app.submit('avatar_v');
+  assert.equal(ok.submitted, true);
+  for (const options of [{ public: true, website: true }, { public: true }]) {
+    const f = fixture(options), response = await f.submit('avatar_v');
+    assert.equal(f.debits, 0);
+    assert.equal(f.calls.length, 0);
+    assert.equal(response.submitted, false);
+    assert.match(response.error, /no longer available/);
+  }
 });

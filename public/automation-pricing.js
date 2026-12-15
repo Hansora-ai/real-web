@@ -38,11 +38,7 @@
   const packsGrid = document.querySelector('#pricing-packs');
   const plansGrid = document.querySelector('#pricing-plans');
   let mode = 'payg'; let payment = 'international'; let subscription = null;
-  // The soft light on the Monthly option (automation-ui.css .ui-cue) shows until the visitor opens Monthly once.
-  const MONTHLY_CUE_KEY = 'hansora.automation.monthlyCueSeen';
-  let monthlyCueSeenCache = null;
-  function monthlyCueSeen() { if (monthlyCueSeenCache === null) { try { monthlyCueSeenCache = localStorage.getItem(MONTHLY_CUE_KEY) === '1'; } catch (_) { monthlyCueSeenCache = false; } } return monthlyCueSeenCache; }
-  function markMonthlyCueSeen() { monthlyCueSeenCache = true; try { localStorage.setItem(MONTHLY_CUE_KEY, '1'); } catch (_) {} }
+  // The soft light on the Monthly option (automation-ui.css .ui-cue) shows whenever pay as you go is open.
 
   const icon = name => ui?.icon(name) || '';
   const li = (name, html) => `<li>${icon(name)}<span>${html}</span></li>`;
@@ -151,7 +147,7 @@
     const ruButton = document.querySelector('button[data-payment="ru"]');
     ruButton.disabled = mode === 'monthly'; ruButton.title = mode === 'monthly' ? 'Monthly plans are paid with an international card' : '';
     document.querySelector('#pricing-shared').textContent = payment === 'ru' ? 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in Russian rubles.' : 'Credits are shared with Hansora Creative – one balance for your whole Hansora account. Prices in USD.';
-    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); button.classList.toggle('ui-cue', button.dataset.mode === 'monthly' && !on && !monthlyCueSeen()); });
+    document.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); button.classList.toggle('ui-cue', button.dataset.mode === 'monthly' && !on); });
     document.querySelectorAll('button[data-payment]').forEach(button => { const on = button.dataset.payment === payment; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
     renderPacks(); renderPlans(); renderCurrent();
   }
@@ -165,7 +161,7 @@
   document.querySelector('.ui-pricing-switches').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode],button[data-payment]'); if (!button) return;
     if (button.disabled) return;
-    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') { payment = 'international'; markMonthlyCueSeen(); } } else payment = button.dataset.payment;
+    if (button.dataset.mode) { mode = button.dataset.mode; if (mode === 'monthly') { payment = 'international'; } } else payment = button.dataset.payment;
     try { localStorage.setItem('hansora.automation.pricing.v1', JSON.stringify({ mode, payment })); } catch (_) {}
     render();
   });
@@ -197,6 +193,9 @@
     try {
       const stored = pack.credits + pack.bonus;
       if (payment === 'ru') return location.assign(yooMoneyUrl(pack, stored, user));
+      // Creem first (merchant of record for AI credits); when Creem is not available, Dodo opens as before.
+      const creemUrl = await creemCheckoutUrl(stored);
+      if (creemUrl) return location.assign(creemUrl);
       const url = await dodoUrl(pack.product, user);
       url.searchParams.set('metadata_credits', String(stored));
       location.assign(url.toString());
@@ -215,6 +214,10 @@
     if (activePlan()) return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info');
     busy(button);
     try {
+      // Creem first; Dodo only when Creem does not sell this plan for this account.
+      const creemUrl = await creemCheckoutUrl({ plan_id: plan.id });
+      if (creemUrl === 'already_subscribed') { resetButton(button); return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info'); }
+      if (creemUrl) return location.assign(creemUrl);
       const url = await dodoUrl(plan.product, user);
       url.searchParams.set('metadata_plan_id', plan.id);
       location.assign(url.toString());
@@ -222,6 +225,24 @@
       console.error('Unable to open checkout.', error); resetButton(button);
       ui?.toast('The checkout could not open. Please try again.', 'error');
     }
+  }
+
+  // Asks the server for a Creem checkout of a pack (stored credits) or a plan ({ plan_id }). Returns its URL,
+  // "already_subscribed" when an Automation plan is already active, or "" when Creem is unavailable.
+  async function creemCheckoutUrl(credits) {
+    try {
+      const sb = window.__HANSORA_SB__; // created by automation-client.js
+      const token = sb?.auth ? (await sb.auth.getSession())?.data?.session?.access_token : '';
+      if (!token) return '';
+      const res = await fetch('/.netlify/functions/creem-checkout', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(typeof credits === 'object' ? credits : { credits }), source: 'automation', return_url: '/automation-profile.html' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.error === 'already_subscribed') return 'already_subscribed';
+      return res.ok && typeof data.url === 'string' && data.url.startsWith('https://') ? data.url : '';
+    } catch (_) { return ''; }
   }
 
   async function dodoUrl(product, user) {

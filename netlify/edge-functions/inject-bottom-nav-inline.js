@@ -15,7 +15,7 @@ export default async (request, context) => {
   const requestPath = new URL(request.url).pathname.toLowerCase();
 
   // Authentication, connector documentation and the full-screen video editor use focused standalone layouts.
-  if (requestPath === '/oauth/consent' || requestPath === '/oauth/consent.html' || /^\/caption-studio(?:_(?:ru|arm))?(?:\.html)?\/?$/.test(requestPath) || /^\/automation(?:-[a-z]+)?(?:\.html)?(?:\/|$)/.test(requestPath)) {
+  if (requestPath === '/oauth/consent' || requestPath === '/oauth/consent.html' || /^\/caption-studio(?:_(?:ru|arm))?(?:\.html)?\/?$/.test(requestPath) || /^\/automation(?:[-_][a-z_-]*)?(?:\.html)?(?:\/|$)/.test(requestPath)) {
     return res;
   }
 
@@ -691,10 +691,8 @@ export default async (request, context) => {
         <a href="${localizedPath('/background-change.html')}">Background Change</a>
         <a href="${localizedPath('/video-relight.html')}">Video Relight</a>
         <a href="${localizedPath('/upscale.html?mode=video')}">Video upscale</a>
-        <a href="${localizedPath('/lipsync.html')}">Lipsync Avatar</a>
         <a href="${localizedPath('/audio.html?tool=text-to-speech')}">Text to speech</a>
         <a href="${localizedPath('/audio.html?tool=voice-isolater')}">Voice isolater</a>
-        <a href="${localizedPath('/audio.html?tool=voice-changer')}">Voice changer</a>
         <a href="${localizedPath('/audio.html?tool=song-creation')}">Song Creation</a>
         <a href="${localizedPath('/analyse.html')}">Hook analyse</a>
         <a href="${localizedPath('/models.html')}">${copy.more}</a>

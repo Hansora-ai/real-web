@@ -1,0 +1,123 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-music",
+  "version": "1.0.0",
+  "description": "Make songs, instrumentals and sound effects with AI: lyrics to a full song, background music for videos, and sound effects like footsteps, rain or a door creak.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "ai music",
+    "ai song",
+    "song generator",
+    "music generator",
+    "song maker",
+    "lyrics to song",
+    "instrumental",
+    "background music",
+    "music for videos",
+    "jingle",
+    "theme song",
+    "birthday song",
+    "lo-fi",
+    "beat",
+    "soundtrack",
+    "sound effects",
+    "sfx",
+    "sound effect generator",
+    "ambience",
+    "game sounds",
+    "podcast intro",
+    "ringtone",
+    "audio"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Music & Sounds",
+        "shortDescription": "AI songs, music & sound effects",
+        "longDescription": "Make music and sound effects with AI, right in ChatGPT.\n\n• Songs: describe an idea or paste your lyrics, pick a style (pop, rock, rap, lo-fi, jazz and more) and get a full song with vocals. ChatGPT can write the lyrics for you.\n• Instrumentals: background music for videos, podcasts, ads and games, without singing.\n• Sound effects: footsteps, rain, a door creak, a whoosh, ambience, UI clicks, animal sounds and seamless loops, from 0.5 to 30 seconds. Not sure what you need? Open the sound picker and choose from ideas.\n\nThe result plays right in the chat, and you can download it. The price in credits is shown before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Productivity",
+        "capabilities": [
+          "Full songs with vocals from an idea or your lyrics",
+          "Instrumental and background music for videos, podcasts and games",
+          "Sound effects from a short description, 0.5 to 30 seconds",
+          "Seamless ambience loops",
+          "Sound effect picker with ideas to choose from",
+          "Plays the result in the chat, ready to download",
+          "Shows the price in credits before anything starts"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Make a pop song about summer",
+          "Create calm background music for a video",
+          "Make a door creak sound effect"
+        ],
+        "brandColor": "#E0457B",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Song from an idea",
+              "prompt": "Make an upbeat pop song about summer at the beach.",
+              "tools_triggered": "create_audio",
+              "expected_behavior": "Writes short lyrics, starts a song with audio_tool_id music, a pop style and the lyrics, and shows a card that plays the song when it is ready."
+            },
+            {
+              "description": "Instrumental background music",
+              "prompt": "Create calm lo-fi background music without vocals for a study video.",
+              "tools_triggered": "create_audio",
+              "expected_behavior": "Starts an instrumental (instrumental true) in a calm lo-fi style and shows a card that plays it when it is ready."
+            },
+            {
+              "description": "Sound effect from a description",
+              "prompt": "Make a 3-second sound effect of an old wooden door creaking.",
+              "tools_triggered": "create_generation",
+              "expected_behavior": "Starts a sound effect with model_id sound-effects, the description as prompt and duration 3, and shows a card that plays it when it is ready."
+            },
+            {
+              "description": "Sound effect picker",
+              "prompt": "I need a sound effect for my video but I don't know which one. Show me some ideas.",
+              "tools_triggered": "create_generation",
+              "expected_behavior": "Opens the Sound Effects picker card (prompt \"picker\"). Nothing is started or charged until the user chooses a sound in the card."
+            },
+            {
+              "description": "Credit balance",
+              "prompt": "How many Hansora credits do I have?",
+              "tools_triggered": "get_account",
+              "expected_behavior": "Shows the credit balance of the connected Hansora account as a plain fact, without offering to buy anything."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Out of scope: an image",
+              "prompt": "Draw me a picture of a cat."
+            },
+            {
+              "description": "Buying credits",
+              "prompt": "Buy 1000 credits for me."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        },
+        "demo_recording_url": "REPLACE_WITH_DEMO_VIDEO_LINK"
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: songs, instrumentals and sound effects with the Hansora account."
+      }
+    }
+  }
+}

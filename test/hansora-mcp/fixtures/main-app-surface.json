@@ -1,0 +1,1083 @@
+{
+  "serverInfo": {
+    "name": "Hansora AI",
+    "version": "1.0.0"
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": true
+    },
+    "resources": {
+      "listChanged": true
+    }
+  },
+  "instructions": null,
+  "tools": [
+    {
+      "name": "list_models",
+      "title": "List Hansora models",
+      "description": "List every public Hansora image, video, and audio model or tool, including availability and supported inputs.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "category": {
+            "description": "Optional category filter.",
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ]
+          },
+          "include_unavailable": {
+            "default": true,
+            "description": "Include announced models whose generation runner is not deployed yet.",
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_model",
+      "title": "Get Hansora model",
+      "description": "Get capabilities, media requirements, allowed settings, availability and recommendations for one Hansora model.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "model_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "quote_generation",
+      "title": "Quote a Hansora generation",
+      "description": "Calculate the exact Hansora credit quote before submitting. Displayed credits are 10 times internal billing credits.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "character_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "audio_duration_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 86400
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "has_video_input": {
+            "type": "boolean"
+          },
+          "source_video_duration": {
+            "description": "For Wan 3.0 video input, combined duration in seconds of all reference videos. Verified by the server before charging.",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "model_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/widgetAccessible": true
+      }
+    },
+    {
+      "name": "get_account",
+      "title": "Get Hansora balance",
+      "description": "Read the connected Hansora account credit balance and active subscription.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "open_image_to_video_upload_card",
+      "title": "Open image-to-video upload card",
+      "description": "Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Available Hansora video model that accepts an image input."
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "generate_audio": {
+            "type": "boolean"
+          },
+          "prompt_extend": {
+            "type": "boolean"
+          },
+          "usage_mode": {
+            "default": "credits",
+            "type": "string",
+            "enum": [
+              "credits",
+              "unlimited"
+            ]
+          }
+        },
+        "required": [
+          "model_id",
+          "prompt"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Opening Hansora image upload…",
+        "openai/toolInvocation/invoked": "Hansora image upload ready"
+      }
+    },
+    {
+      "name": "start_video_generation",
+      "title": "Transform an uploaded video",
+      "description": "Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached video directly to create_generation. The card accepts MP4, MOV, or WebM, shows the credit quote, and starts the selected compatible Hansora model after the user confirms.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Available Hansora video model that accepts a source or reference video."
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "generate_audio": {
+            "type": "boolean"
+          },
+          "prompt_extend": {
+            "type": "boolean"
+          },
+          "video_start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "video_end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "motion_model": {
+            "type": "string",
+            "enum": [
+              "kling26",
+              "kling30"
+            ]
+          },
+          "image_url": {
+            "description": "Optional public image URL for a model that also requires an image.",
+            "type": "string",
+            "format": "uri"
+          },
+          "usage_mode": {
+            "default": "credits",
+            "type": "string",
+            "enum": [
+              "credits",
+              "unlimited"
+            ]
+          }
+        },
+        "required": [
+          "model_id",
+          "prompt"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Opening Hansora video upload…",
+        "openai/toolInvocation/invoked": "Hansora video upload ready"
+      }
+    },
+    {
+      "name": "start_multimedia_generation",
+      "title": "Create with uploaded reference media",
+      "description": "Opens one Hansora upload card, for hosts that cannot pass attached reference files directly to create_generation. The card shows the requested input types that the chosen model supports; Hansora checks them against that model.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Available Hansora image or video model."
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required_inputs": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ]
+            },
+            "description": "Local media types needed for this request. Use every required type once; the card supports multiple files per type when the model allows it."
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "generate_audio": {
+            "type": "boolean"
+          },
+          "enable_web_search": {
+            "type": "boolean"
+          },
+          "prompt_extend": {
+            "type": "boolean"
+          },
+          "video_start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "video_end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "motion_model": {
+            "type": "string",
+            "enum": [
+              "kling26",
+              "kling30"
+            ]
+          },
+          "usage_mode": {
+            "default": "credits",
+            "type": "string",
+            "enum": [
+              "credits",
+              "unlimited"
+            ]
+          }
+        },
+        "required": [
+          "model_id",
+          "prompt",
+          "required_inputs"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Opening Hansora media upload…",
+        "openai/toolInvocation/invoked": "Hansora media upload ready"
+      }
+    },
+    {
+      "name": "start_audio_generation",
+      "title": "Process an uploaded audio file",
+      "description": "Opens Hansora’s in-chat audio upload card for Voice Isolation or Voice Changer, so the user can upload a local audio file. The card accepts MP3, WAV, M4A, AAC, OGG, or FLAC, reads its duration, calculates the credit quote, and starts processing after the user confirms.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "audio_tool_id": {
+            "type": "string",
+            "enum": [
+              "isolation",
+              "voice-change"
+            ]
+          },
+          "voice_id": {
+            "description": "Required for Voice Changer. Available voices come from list_audio_voices.",
+            "type": "string"
+          },
+          "remove_background_noise": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "audio_tool_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Opening Hansora audio upload…",
+        "openai/toolInvocation/invoked": "Hansora audio upload ready"
+      }
+    },
+    {
+      "name": "prepare_image_upload",
+      "title": "Prepare Hansora image upload",
+      "description": "Internal app-only tool that creates a short-lived upload URL for the authenticated Hansora user.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mime": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif",
+              "image/avif",
+              "image/heic",
+              "image/heif"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 31457280
+          }
+        },
+        "required": [
+          "filename",
+          "mime",
+          "size"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        },
+        "openai/visibility": "private"
+      }
+    },
+    {
+      "name": "prepare_video_upload",
+      "title": "Prepare Hansora video upload",
+      "description": "Internal app-only tool that creates a short-lived video upload URL for the authenticated Hansora user.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mime": {
+            "type": "string",
+            "enum": [
+              "video/mp4",
+              "video/quicktime",
+              "video/webm"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 209715200
+          }
+        },
+        "required": [
+          "filename",
+          "mime",
+          "size"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        },
+        "openai/visibility": "private"
+      }
+    },
+    {
+      "name": "prepare_audio_upload",
+      "title": "Prepare Hansora audio upload",
+      "description": "Internal app-only tool that creates a short-lived audio upload URL for the authenticated Hansora user.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mime": {
+            "type": "string",
+            "enum": [
+              "audio/mpeg",
+              "audio/wav",
+              "audio/mp4",
+              "audio/aac",
+              "audio/ogg",
+              "audio/flac"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 209715200
+          }
+        },
+        "required": [
+          "filename",
+          "mime",
+          "size"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        },
+        "openai/visibility": "private"
+      }
+    },
+    {
+      "name": "list_audio_voices",
+      "title": "List Hansora audio voices",
+      "description": "List the current voices available for text to speech and voice changing.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "create_generation",
+      "title": "Create with Hansora",
+      "description": "Submits an image or video generation to an available Hansora model. Media the user attaches in chat can be passed as image_files, video_files, or audio_files, with no upload card needed. URL fields accept existing public HTTPS media. get_model describes each model’s inputs and settings, and quote_generation returns the exact price before anything is submitted.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "image_urls": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "video_urls": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "audio_urls": {
+            "default": [],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "image_files": {
+            "description": "Images attached by the user in ChatGPT.",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "download_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "file_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "download_url",
+                "file_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "video_files": {
+            "description": "Videos attached by the user in ChatGPT.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "download_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "file_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "download_url",
+                "file_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "audio_files": {
+            "description": "Audio files attached by the user in ChatGPT.",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "download_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "file_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "download_url",
+                "file_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "first_frame_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "last_frame_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "source_video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "source_video_duration": {
+            "description": "Combined reference video seconds for a Wan 3.0 quote. The server measures the actual files before charging.",
+            "type": "number",
+            "minimum": 0
+          },
+          "sound": {
+            "type": "boolean"
+          },
+          "generate_audio": {
+            "type": "boolean"
+          },
+          "enable_web_search": {
+            "type": "boolean"
+          },
+          "prompt_extend": {
+            "type": "boolean"
+          },
+          "video_start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "video_end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "audio_ids": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "motion_model": {
+            "type": "string",
+            "enum": [
+              "kling26",
+              "kling30"
+            ]
+          },
+          "usage_mode": {
+            "default": "credits",
+            "type": "string",
+            "enum": [
+              "credits",
+              "unlimited"
+            ]
+          }
+        },
+        "required": [
+          "model_id",
+          "prompt"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Starting Hansora generation…",
+        "openai/toolInvocation/invoked": "Hansora generation started",
+        "openai/fileParams": [
+          "image_files",
+          "video_files",
+          "audio_files"
+        ]
+      }
+    },
+    {
+      "name": "create_audio",
+      "title": "Create audio with Hansora",
+      "description": "Creates speech, isolates a voice, changes a voice, or generates music with Hansora. File-based tools take audio_url as a public HTTPS audio URL. quote_generation returns the exact price before anything is submitted.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "audio_tool_id": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "isolation",
+              "voice-change",
+              "music"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4200
+          },
+          "dialogue": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4200
+                },
+                "voice_id": {
+                  "type": "string"
+                },
+                "voice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "voice_id": {
+            "type": "string"
+          },
+          "language_code": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "stability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "audio_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_duration_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 86400
+          },
+          "remove_background_noise": {
+            "default": true,
+            "type": "boolean"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "instrumental": {
+            "default": false,
+            "type": "boolean"
+          },
+          "style": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "vocal_gender": {
+            "type": "string",
+            "enum": [
+              "m",
+              "f"
+            ]
+          },
+          "music_model": {
+            "type": "string",
+            "enum": [
+              "V5_5",
+              "V5",
+              "V4_5PLUS",
+              "V4_5",
+              "V4",
+              "V4_5ALL"
+            ]
+          },
+          "style_weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "weirdness_constraint": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "audio_weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "audio_tool_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Starting Hansora audio…",
+        "openai/toolInvocation/invoked": "Hansora audio started"
+      }
+    },
+    {
+      "name": "get_generation",
+      "title": "Get Hansora generation",
+      "description": "Check one Hansora image, video, or audio generation by the run_id returned from a create tool.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Checking Hansora generation…",
+        "openai/toolInvocation/invoked": "Hansora generation updated"
+      }
+    },
+    {
+      "name": "list_generations",
+      "title": "List Hansora generations",
+      "description": "List recent image, video, and audio generations for the connected Hansora account.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "ui://hansora/generation-v9.html",
+      "name": "hansora-generation-app",
+      "title": "Hansora generation",
+      "description": "Animated progress and inline media result for a Hansora generation.",
+      "mimeType": "text/html;profile=mcp-app"
+    }
+  ]
+}

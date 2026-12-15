@@ -1,5 +1,6 @@
 // netlify/functions/cancel-subscription.mjs
-// Schedules a Dodo subscription cancellation at the end of the paid period.
+// Schedules a plan cancellation at the end of the paid period, with Dodo or Creem (whichever the plan was bought with).
+import { creemClient } from "../../lib/payments/creem.mjs";
 
 const FEEDBACK_BY_REASON = {
   price_too_high: "too_expensive",
@@ -20,7 +21,7 @@ export async function handler(event) {
   const DODO_PAYMENTS_API_KEY = process.env.DODO_PAYMENTS_API_KEY;
   const DODO_API_BASE = process.env.DODO_API_BASE || "https://live.dodopayments.com";
 
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !DODO_PAYMENTS_API_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     return json(500, { error: "missing_env" });
   }
 
@@ -60,6 +61,16 @@ export async function handler(event) {
   const providerSubscriptionId = subscription.provider_subscription_id;
   if (!providerSubscriptionId) return json(409, { error: "missing_provider_subscription_id" });
 
+  let dodoJson;
+  if (subscription.provider === "creem") {
+    if (!process.env.CREEM_API_KEY) return json(500, { error: "missing_env" });
+    try {
+      dodoJson = await creemClient().cancelSubscription(providerSubscriptionId);
+    } catch (error) {
+      return json(502, { error: "creem_cancel_failed", detail: { message: error?.message, status: error?.status } });
+    }
+  } else {
+  if (!DODO_PAYMENTS_API_KEY) return json(500, { error: "missing_env" });
   const dodoPayload = {
     cancel_at_next_billing_date: true,
     cancel_reason: "cancelled_by_customer",
@@ -76,9 +87,10 @@ export async function handler(event) {
     body: JSON.stringify(dodoPayload)
   });
 
-  const dodoJson = await readJson(dodoRes);
+  dodoJson = await readJson(dodoRes);
   if (!dodoRes.ok) {
     return json(502, { error: "dodo_cancel_failed", detail: dodoJson });
+  }
   }
 
   const now = new Date().toISOString();

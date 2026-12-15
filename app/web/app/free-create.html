@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/app/app-shim.js"></script>
+<link rel="stylesheet" href="/app/app.css"><link rel="manifest" href="/app/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Hansora"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<title>Free generation · Hansora</title>
+<link rel="stylesheet" href="/app/fonts/inter.css">
+<link rel="stylesheet" href="/app/free.css">
+<style>
+  /* Create with free generations. Design only for now: nothing is generated yet. */
+  .head { padding: 10px 2px 18px; animation: rise .4s ease both; }
+  .head h1 { margin: 10px 0 6px; font-size: 30px; }
+  .left { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 99px; font-size: 14px; font-weight: 700; color: #d1fae5;
+    background: rgba(16,185,129,.16); border: 1px solid rgba(52,211,153,.35); font-variant-numeric: tabular-nums; }
+  .left i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(52,211,153,.22); }
+  .box { padding: 16px; border-radius: 22px; background: linear-gradient(160deg, #1a1630, #111018 60%); border: 1px solid #2a2540; box-shadow: 0 30px 60px -30px rgba(124,58,237,.6); animation: rise .4s .05s ease both; }
+  .box textarea { width: 100%; min-height: 110px; border: 0; outline: none; resize: none; padding: 0; background: transparent; color: var(--text); font: 400 17px/1.45 Inter, sans-serif; }
+  .box textarea::placeholder { color: #7d7d88; }
+  .label { margin: 22px 2px 10px; font-size: 14px; font-weight: 700; color: var(--text-2); display: flex; justify-content: space-between; }
+  .label small { font-weight: 500; color: var(--text-3); }
+  .photos { display: flex; gap: 10px; flex-wrap: wrap; }
+  .photo, .add { position: relative; width: 76px; height: 76px; border-radius: 16px; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 12px; padding: 0; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+  .photo button svg { width: 12px; height: 12px; }
+  .add { display: grid; place-items: center; border: 1.5px dashed rgba(255,255,255,.25); background: rgba(255,255,255,.04); color: var(--text-2); cursor: pointer; }
+  .add svg { width: 24px; height: 24px; }
+  .add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .ratios { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .ratios::-webkit-scrollbar { display: none; }
+  .ratios button { flex: 0 0 auto; min-width: 64px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: 600 14px Inter, sans-serif; cursor: pointer; }
+  .ratios button.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, #2fd3fb, #6366f1 55%, #a855f7); }
+  .go { width: 100%; min-height: 58px; margin-top: 24px; border: 0; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+    color: #fff; background: linear-gradient(135deg, #2fd3fb 0%, #6366f1 50%, #a855f7 100%); box-shadow: 0 16px 34px -14px rgba(99,102,241,.95), inset 0 1px 0 rgba(255,255,255,.3); }
+  .go b { font: 800 17px Inter, sans-serif; }
+  .go small { font: 500 12.5px Inter, sans-serif; opacity: .85; }
+  .go:disabled { opacity: .45; box-shadow: none; }
+  .go:active:not(:disabled) { transform: scale(.98); }
+  /* Results: the same cards as the general create page's "Recent generations" strip */
+  .recent { margin-top: 24px; }
+  .recent[hidden] { display: none; }
+  .recent-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .recent-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: rgba(255,255,255,.8); }
+  .recent-head a { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.045); border-radius: 999px; padding: 6px 12px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.7); text-decoration: none; }
+  .strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 10px 22% 10px 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(2,6,23,.45); border-radius: 22px; scroll-snap-type: x mandatory; scroll-padding-left: 10px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .rc-card { position: relative; flex: 0 0 78%; aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); background: rgba(15,23,42,.55); scroll-snap-align: start; }
+  .rc-card:only-child { flex-basis: 100%; }
+  .rc-card .rc-pic { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 12px; padding: 18px; text-align: center; background: rgba(2,6,23,.85); }
+  .rc-card .rc-pic img, .rc-card .rc-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .rc-card .rc-msg { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.7); }
+  .rc-card .rc-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(167,139,250,.22); border-top-color: #a78bfa; animation: fgSpin .9s linear infinite; }
+  @keyframes fgSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rc-card .rc-spin { animation-duration: 3s; } }
+  .rc-card .rc-badge { position: absolute; top: 8px; left: 8px; font-size: 11px; padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(2,6,23,.7); color: rgba(255,255,255,.85); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .rc-card .rc-foot { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(2,6,23,.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .rc-card .rc-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rc-card .rc-meta b { font-size: 11px; font-weight: 600; color: rgba(255,255,255,.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rc-card .rc-meta small { font-size: 10px; color: rgba(255,255,255,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rc-card .rc-acts { display: flex; align-items: center; gap: 8px; }
+  .rc-card .rc-acts .rc-state { margin-right: auto; }
+  .rc-card .hs-flag { margin: 0 !important; }
+  .rc-card .rc-state { font-size: 10px; color: rgba(255,255,255,.75); }
+  .rc-card .rc-state.ready { color: rgba(110,231,183,.95); }
+  .rc-card .rc-state.failed { color: rgba(248,113,113,.95); }
+  .rc-card .rc-get { font-size: 11px; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(99,102,241,.22); color: rgba(255,255,255,.92); text-decoration: none; }
+  .more { display: block; margin-top: 16px; text-align: center; color: #a78bfa; font-weight: 600; font-size: 15px; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="bar"><button class="back" id="back" type="button" aria-label="Back">‹</button><b id="barTitle">Free generation</b></div>
+
+  <header class="head">
+    <span class="tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>Recommended by Hansora</span>
+    <h1 id="title">Free image</h1>
+    <span class="left"><i></i><span id="left">0 free images left</span></span>
+  </header>
+
+  <form class="box" id="form" autocomplete="off">
+    <textarea id="prompt" maxlength="2000" aria-label="Describe what you want to create" placeholder="Describe your image…"></textarea>
+  </form>
+
+  <div class="label"><span id="photosLabel">Photos</span><small id="photosHint">Optional</small></div>
+  <div class="photos" id="photos">
+    <label class="add" id="add" aria-label="Add a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input type="file" id="file" accept="image/*"></label>
+  </div>
+
+  <div class="label"><span>Shape</span></div>
+  <div class="ratios" id="ratios" role="radiogroup" aria-label="Shape">
+    <button type="button" data-r="9:16" role="radio">9:16</button>
+    <button type="button" data-r="1:1" role="radio">1:1</button>
+    <button type="button" data-r="16:9" role="radio">16:9</button>
+    <button type="button" data-r="3:4" role="radio">3:4</button>
+    <button type="button" data-r="4:3" role="radio">4:3</button>
+  </div>
+
+  <button class="go" id="go" type="button" disabled><b id="goText">Generate</b><small id="goSub">Uses 1 free image</small></button>
+
+  <section class="recent" id="recent" hidden>
+    <div class="recent-head"><h2 id="recentTitle">Your free images</h2><a href="/usage.html">See all</a></div>
+    <div class="strip empty" id="strip"></div>
+  </section>
+
+  <a class="more" href="/app/free.html">Get more free generations</a>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/app/vendor/supabase-js-2.118.0.js"></script>
+<script src="/app/free-api.js"></script>
+<script src="/app/free-create.js"></script>
+</body>
+</html>

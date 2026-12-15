@@ -25,7 +25,8 @@
     "test:auth": "node --test test/auth/*.test.mjs",
     "test:auto-topup": "node --test test/auto-topup/*.test.mjs",
     "test:chatgpt-offer": "node --test test/chatgpt-offer/*.test.mjs",
-    "build:answers": "node scripts/build-answer-pages.mjs"
+    "build:answers": "node scripts/build-answer-pages.mjs",
+    "test:free-gen": "node --test test/free-gen/*.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/core": "^2.0.0",

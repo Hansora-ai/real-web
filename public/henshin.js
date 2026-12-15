@@ -104,7 +104,7 @@
  async function request(route,body,method='POST'){
   const s=await session();if(!s) throw Error(t('Sign in first.'));
   const r=await fetch('/.netlify/functions/'+route,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.access_token},body:JSON.stringify(body)});
-  const data=await r.json();if(!r.ok||!data.ok){if(route==='run-henshin'&&r.status===409&&Number.isFinite(data.input_seconds)){seconds=data.input_seconds;update();}throw Error(data.error||t('Request failed.'));}return data;
+  let data;try{data=await r.json();}catch{throw Error(t('The server took too long to answer. Check History in a minute. If the video is not there, nothing was charged; please try again.'));}if(!r.ok||!data.ok){if(route==='run-henshin'&&r.status===409&&Number.isFinite(data.input_seconds)){seconds=data.input_seconds;update();}throw Error(data.error||t('Request failed.'));}return data;
  }
  async function upload(file){try{const result=await window.kieUploadBridge.upload(file,{bucket:'video',timeoutMs:300000});if(!result.publicUrl)throw Error(t('Upload returned no file URL.'));return result.publicUrl;}catch(e){throw Error(t('Could not upload “{name}”. {error}',{name:file.name,error:t(/timeout|network|aborted|failed_0/.test(e.message)?t('Check your connection and try again.'):e.message||t('Please try again.'))}));}}
  async function setSource(file){
@@ -259,7 +259,7 @@
   const input=source,refs=images.map(i=>i.file),duration=seconds,quality=resolution,selectedModel=henshinModel,chosenMode=mode,prompt=$('prompt').value,preserve=$('keepAudio').checked;
   const runId=crypto.randomUUID(),timing=submissionTiming(s,runId,selectedModel,input.size,clickedAt);
   try{
-   status(t('Processing request…'));const prepared=await window.HenshinMedia.compress(input,{maxMB:100,passthrough:selectedModel==='lite'});
+   status(t('Processing request…'));const prepared=await window.HenshinMedia.compress(input,{maxMB:selectedModel==='lite'&&duration>15?9.5:100,passthrough:selectedModel==='lite'});
    timing.next('uploading',{prepared_bytes:prepared.size});
    const videoURL=await upload(prepared),imageURLs=[];for(const file of refs) imageURLs.push(await upload(file));
    timing.next('submitting');

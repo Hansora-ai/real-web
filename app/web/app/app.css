@@ -1,0 +1,393 @@
+/* Hansora app additions (the pages' own design is unchanged). */
+
+/* Store rules: no website checkout inside the app. Buying happens on the two pricing pages, through Apple / Google
+   (app/iap.js); the pricing sections on other pages and website-only offers stay hidden. */
+html.hansora-app #hansoraSignupOffer,
+html.hansora-app body:not(:has(#appStoreBox)) section#pricing, html.hansora-app section.lx-price, html.hansora-app a[href*="affilate"],
+html.hansora-app .payment-method-box, html.hansora-app .ui-platform-switch:not(:has([data-mode])), html.hansora-app #ru-monthly-note,
+html.hansora-app [data-app-hidden] { display: none !important; }
+
+/* English first: the language choice comes back when the Russian and Armenian pages are added.
+   AI Course: a paid course can't be sold inside the app without Apple's payment system. */
+html.hansora-app #btnLanguage, html.hansora-app #languageModal,
+html.hansora-app #btnAiCourse, html.hansora-app a[href*="course_"] { display: none !important; }
+
+/* Behave like an app: no text-size jumps, no rubber-band page, 16px inputs (no zoom on focus). */
+html.hansora-app { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+html.hansora-app body { -webkit-touch-callout: none; }
+html.hansora-app input, html.hansora-app textarea, html.hansora-app select { font-size: max(16px, 1em); }
+
+/* Doors between Creative and Automation (top of each menu): colourful gradient cards. */
+#hs-overlay .links a.app-door, #automation-nav a.app-door, .app-door {
+  position: relative; overflow: hidden; display: flex !important; align-items: center; gap: 12px; margin: 0 0 14px; padding: 14px 14px 14px 12px; border-radius: 18px;
+  text-decoration: none !important; color: #fff !important; border: 1px solid rgba(255,255,255,.18) !important; font-family: Inter, -apple-system, sans-serif;
+  background: linear-gradient(135deg, #2fd3fb 0%, #6366f1 48%, #a855f7 100%) !important; box-shadow: 0 12px 30px -12px rgba(99,102,241,.85), inset 0 1px 0 rgba(255,255,255,.25) !important;
+}
+.app-door.creative { background: linear-gradient(135deg, #f472b6 0%, #a855f7 50%, #6366f1 100%) !important; box-shadow: 0 12px 30px -12px rgba(168,85,247,.85), inset 0 1px 0 rgba(255,255,255,.25) !important; }
+.app-door::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.22), transparent 55%); pointer-events: none; }
+.app-door:active { transform: scale(.98); }
+#automation-nav a.app-door { margin: 4px 0 14px !important; width: auto; }
+.app-door em { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.25); }
+.app-door em svg { width: 21px; height: 21px; }
+.app-door span { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; }
+#hs-overlay .links a.app-door b, #automation-nav a.app-door b, .app-door b { font-size: 16px; font-weight: 800; color: #fff !important; }
+#hs-overlay .links a.app-door small, #automation-nav a.app-door small, .app-door small { font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.82) !important; }
+#hs-overlay .links a.app-door i, #automation-nav a.app-door i, .app-door i { margin-left: auto; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.22); color: #fff !important; }
+.app-door i svg { width: 16px; height: 16px; }
+
+/* An app has no page footers; Terms and Privacy are in the menu instead. */
+html.hansora-app footer { display: none !important; }
+
+html.hansora-app { background: #08090c; }
+/* Page changes: no custom animation. The phone keeps the old page on screen until the next one is ready, then
+   switches at once (no black screen, nothing that can stutter). Swipe from the left edge goes back. */
+
+/* Back arrow on inner pages (in the page's own header). */
+.app-back-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-right: 6px; flex: none; border: 0; border-radius: 12px;
+  background: rgba(255,255,255,.08); color: #fff; font: 600 22px/1 -apple-system, Inter, sans-serif !important; padding: 0 !important; cursor: pointer; }
+html[data-theme="light"] .app-back-btn { background: rgba(10,10,20,.06); color: #0b0b0f; }
+
+/* Pull down to refresh. */
+.app-ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 2147483000; width: 38px; height: 38px; margin-left: -19px;
+  border-radius: 50%; display: grid; place-items: center; background: #1b1c21; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  transform: translateY(-70px); transition: transform .2s ease; font: 700 18px -apple-system, sans-serif; pointer-events: none; }
+.app-ptr.ready { color: #4c8dff; }
+.app-ptr.spin { animation: appSpin .8s linear infinite; }
+@keyframes appSpin { to { rotate: 360deg; } }
+html.hansora-app * { -webkit-tap-highlight-color: transparent; }
+
+/* Delete account (profile page). */
+.app-delete { margin: 24px 0 0; padding: 20px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); font-family: Inter, -apple-system, sans-serif; }
+.app-delete h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: #fff; }
+.app-delete p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.7); }
+.app-delete button { display: block; width: 100%; text-align: left; margin: 0 0 10px; padding: 14px 16px; min-height: 48px; border-radius: 14px; cursor: pointer;
+  font: 700 15px Inter, -apple-system, sans-serif; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); }
+.app-delete button small { display: block; margin-top: 4px; font-weight: 500; font-size: 12.5px; line-height: 1.4; color: rgba(255,255,255,.6); }
+.app-delete button.danger { color: #ff6b6b; border-color: rgba(255,107,107,.45); background: rgba(255,107,107,.08); }
+.app-delete button:disabled { opacity: .5; }
+.app-delete .app-delete-status { margin: 4px 0 0; min-height: 18px; }
+
+/* Sign in with Apple (Apple's style: white button, black logo and text, same size as Google). */
+.hansora-auth-form .hansora-apple-btn, #btnAppleLogin {
+  display: flex !important; align-items: center; justify-content: center; gap: 10px; min-height: 48px;
+  background: #fff !important; color: #000 !important; border: 1px solid #fff !important; font-weight: 700;
+}
+#btnAppleLogin svg { width: 20px; height: 20px; flex: 0 0 20px; }
+
+/* ================= App frame (iPhone style), same buttons as the website ================= */
+html.hansora-app { --app-bar-bg: rgba(10, 11, 15, .78); --app-line: rgba(255,255,255,.09); --app-accent: #8b5cf6; }
+
+/* Top bar: slim, see-through with blur, logo icon (no wordmark), section name in the middle. */
+html.hansora-app #siteHeader, html.hansora-app .auto-header {
+  position: sticky !important; top: 0; z-index: 70;
+  background: var(--app-bar-bg) !important; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--app-line) !important; box-shadow: none !important;
+}
+html.hansora-app #siteHeader .shell.nav { min-height: 50px !important; height: 50px; padding-top: 0 !important; padding-bottom: 0 !important; position: relative; }
+html.hansora-app .auto-header { min-height: 50px !important; height: 50px; padding-top: 0 !important; padding-bottom: 0 !important; }
+html.hansora-app .auto-brand span, html.hansora-app .auto-brand i, html.hansora-app .auto-brand small { display: none !important; }
+html.hansora-app #siteHeader .brand img { width: 28px !important; height: 28px !important; }
+html.hansora-app .auto-brand::before { content: ''; display: block; width: 28px; height: 28px; background: url(/hansora-logo.png) center / contain no-repeat; }
+.app-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font: 700 17px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; letter-spacing: -.01em; color: #fff; }
+html.hansora-app .auto-header { position: sticky !important; }
+html.hansora-app .auto-header .app-title { top: 25px; }
+html.hansora-app #siteHeader .btn, html.hansora-app #siteHeader .credits-pill { min-height: 32px !important; height: 32px; padding: 0 12px !important; font-size: 14px !important; border-radius: 16px !important; }
+
+/* Bottom bar (Creative and Automation): a floating glass bar in the website's style — the raised round gradient
+   Create button, a glowing pill behind the current tab, and a small pop when a tab opens. */
+html.hansora-app { --app-tabbar-h: 66px; --app-tabbar-gap: max(8px, calc(env(safe-area-inset-bottom) - 12px)); }
+html.hansora-app body { padding-bottom: calc(var(--app-tabbar-h) + var(--app-tabbar-gap) + 24px) !important; }
+html.hansora-app .hs-bottom-nav, html.hansora-app .auto-bottom-nav {
+  left: 12px !important; right: 12px !important; bottom: var(--app-tabbar-gap) !important; width: auto !important; min-height: 0 !important;
+  padding: 0 6px !important; border-radius: 26px !important; border: 1px solid rgba(255,255,255,.1) !important;
+  background: rgba(16, 17, 24, .82) !important; -webkit-backdrop-filter: blur(24px) saturate(180%) !important; backdrop-filter: blur(24px) saturate(180%) !important;
+  box-shadow: 0 18px 40px -14px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.08) !important; overflow: visible !important;
+}
+html.hansora-app .hs-bottom-nav::before { border-radius: inherit; background: radial-gradient(90% 140% at 50% 0%, rgba(139,92,246,.16), transparent 60%) !important; }
+html.hansora-app .hs-bottom-rail { height: var(--app-tabbar-h) !important; padding: 0 !important; gap: 0 !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 70px minmax(0,1fr) minmax(0,1fr) !important; }
+html.hansora-app .hs-btn, html.hansora-app .auto-bottom-nav .auto-tab {
+  position: relative; height: 54px !important; min-height: 0 !important; gap: 4px !important; border: 0 !important; border-radius: 18px !important; box-shadow: none !important; outline: none !important;
+  background: transparent !important; color: #8e8e99 !important; font: 600 11px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif !important; transition: color .2s, transform .15s; }
+html.hansora-app .hs-btn:active, html.hansora-app .auto-bottom-nav .auto-tab:active { transform: scale(.92); }
+html.hansora-app .hs-btn svg, html.hansora-app .auto-bottom-nav .auto-tab svg { width: 25px !important; height: 25px !important; position: relative; z-index: 1; }
+html.hansora-app .hs-btn > span, html.hansora-app .auto-bottom-nav .auto-tab > span { position: relative; z-index: 1; }
+html.hansora-app .hs-btn.is-active, html.hansora-app .auto-bottom-nav .auto-tab.active { color: #fff !important; }
+html.hansora-app .hs-btn.is-active::after, html.hansora-app .hs-btn.is-active::before { display: none !important; }
+html.hansora-app .hs-btn.is-active::before, html.hansora-app .auto-bottom-nav .auto-tab.active::before {
+  content: '' !important; display: block !important; position: absolute; inset: 4px 6px; border-radius: 16px; z-index: 0;
+  background: linear-gradient(160deg, rgba(139,92,246,.28), rgba(56,189,248,.12)); box-shadow: inset 0 0 0 1px rgba(167,139,250,.28), 0 8px 20px -10px rgba(139,92,246,.8);
+  animation: appTabPop .45s cubic-bezier(.2,1.4,.4,1) both; }
+html.hansora-app .hs-btn.is-active svg, html.hansora-app .auto-bottom-nav .auto-tab.active svg { color: #c4b5fd !important; stroke: #c4b5fd !important; animation: appIconPop .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes appTabPop { from { transform: scale(.6); opacity: 0; } }
+@keyframes appIconPop { 0% { transform: scale(.85); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+/* The website's raised round Create button, with a slow glow. */
+html.hansora-app .hs-fab-wrap { height: var(--app-tabbar-h) !important; justify-content: center; gap: 4px !important; padding: 0 !important; }
+html.hansora-app .hs-fab { width: 56px !important; height: 56px !important; margin: -26px 0 0 !important; border-radius: 50% !important; transform: none !important;
+  background: conic-gradient(from 210deg, #8b5cf6, #6366f1, #38bdf8, #8b5cf6) !important;
+  box-shadow: 0 0 0 5px #0d0e14, 0 12px 28px rgba(99,102,241,.6), 0 4px 14px rgba(56,189,248,.35) !important; animation: appFabGlow 3.2s ease-in-out infinite; }
+html.hansora-app .hs-fab:active { transform: scale(.92) !important; }
+html.hansora-app .hs-fab svg { width: 26px !important; height: 26px !important; }
+html.hansora-app .hs-fab-label { font: 700 11px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif !important; color: #fff !important; }
+@keyframes appFabGlow { 50% { box-shadow: 0 0 0 5px #0d0e14, 0 14px 34px rgba(139,92,246,.85), 0 4px 18px rgba(56,189,248,.5); } }
+@media (prefers-reduced-motion: reduce) { html.hansora-app .hs-fab { animation: none; } }
+
+/* The analytics notice sits above the tab bar instead of covering it. */
+/* No website cookie/analytics bar in the app (where consent is required, analytics simply stays off). */
+html.hansora-app #hansoraAnalyticsConsent { display: none !important; }
+
+/* No internet message (app only). */
+.app-offline { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 60px); z-index: 2147483001; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding: 12px 14px; border-radius: 16px; background: #2a1215; border: 1px solid rgba(255,107,107,.45); color: #ffd6d6; font: 500 13px/1.35 -apple-system, Inter, sans-serif; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.app-offline b { width: 100%; color: #fff; font-size: 14px; }
+.app-offline span { flex: 1; min-width: 60%; }
+.app-offline button { border: 0; border-radius: 10px; padding: 8px 12px; background: #fff; color: #0a0a0b; font: 700 13px -apple-system, Inter, sans-serif; }
+
+/* The ✦ assistant bubble sits above a fixed Generate button on create pages, never on top of it. */
+html.hansora-app body:has(.generation-action-buttons) .hsa-launcher { bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
+
+/* iPhone notch / status bar: a solid strip so nothing shows through when scrolling; pages start below it. */
+html.hansora-app body { padding-top: env(safe-area-inset-top) !important; }
+html.hansora-app body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #07070a; z-index: 2147482000; pointer-events: none; }
+html.hansora-app .auto-header { top: env(safe-area-inset-top) !important; }
+/* Creative pages: the website's fixed header box (#sharedHeader) sits right under the status bar, and the page starts
+   below it (the website reserves 64px for it with body padding; the app reserves status bar + 50px bar). */
+html.hansora-app #sharedHeader { top: env(safe-area-inset-top) !important; min-height: 0 !important; background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.hansora-app #siteHeader { position: relative !important; top: 0 !important; }
+html.hansora-app body:has(#sharedHeader) { padding-top: calc(env(safe-area-inset-top) + 51px) !important; }
+
+/* Automation: one dark/light button, at the top, in Hansora colours; none inside the menu. */
+html.hansora-app #automation-nav .auto-theme, html.hansora-app #automation-nav .auto-back { display: none !important; }
+html.hansora-app .auto-header-tools .auto-theme { width: 34px !important; height: 34px !important; border-radius: 12px !important; border: 0 !important; color: #fff !important;
+  background: linear-gradient(135deg, #6366f1, #a855f7) !important; box-shadow: 0 6px 16px -6px rgba(139,92,246,.8) !important; }
+html.hansora-app .auto-header-tools .auto-theme svg { width: 17px !important; height: 17px !important; }
+
+/* Setup: Skip */
+.app-skip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; text-decoration: none;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: #c9c9d2; font: 500 14px Inter, -apple-system, sans-serif; }
+.app-skip b { color: #fff; font-weight: 700; }
+
+/* Automation header: logo always on the left, buttons on the right (also on pages without buttons). */
+html.hansora-app .auto-header { justify-content: flex-start !important; }
+html.hansora-app .auto-header .auto-header-tools { margin-left: auto !important; }
+html.hansora-app .auto-header .app-back-btn + .auto-brand { margin-left: 0 !important; }
+
+/* Automation menu: a solid sheet from under the top bar to the bottom of the screen (nothing shows through). */
+html.hansora-app #automation-nav { top: 100% !important; left: 0 !important; right: 0 !important; margin-top: 0 !important; border-radius: 0 0 20px 20px !important;
+  background: #0b0c10 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  max-height: calc(100vh - env(safe-area-inset-top) - 50px); max-height: calc(100dvh - env(safe-area-inset-top) - 50px); overflow-y: auto; }
+/* With the bottom bar, the menu ends right above it and scrolls by itself (iPhone). */
+html.hansora-app body.has-auto-bottom-nav #automation-nav { max-height: calc(100dvh - env(safe-area-inset-top) - 50px - var(--app-tabbar-h) - var(--app-tabbar-gap) - 14px) !important;
+  overflow-y: auto !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding-bottom: 16px !important; }
+
+/* Creative menu: opens over the top bar (its own ✕ at the top), starting under the status bar. */
+html.hansora-app #hs-overlay { top: env(safe-area-inset-top) !important; z-index: 10050 !important; }
+
+/* Automation menu (signed in): every link clearly readable; the current page in blue. */
+html.hansora-app #automation-nav > a:not(.app-door):not(.auto-cta) { color: #e8e8ec !important; opacity: 1 !important; }
+html.hansora-app #automation-nav > a[aria-current="page"] { color: #4c8dff !important; }
+
+/* ================= Automation in light mode: light bars, readable text ================= */
+html.hansora-app[data-theme="light"] { --app-bar-bg: rgba(255, 255, 255, .86); --app-line: rgba(15, 23, 42, .1); }
+html.hansora-app[data-theme="light"] body:has(.auto-header)::before { background: #f4f5f8; }
+html.hansora-app[data-theme="light"] .auto-header { background: var(--app-bar-bg) !important; border-bottom-color: var(--app-line) !important; }
+html.hansora-app[data-theme="light"] .auto-header .app-title { color: #0f172a; }
+html.hansora-app[data-theme="light"] .auto-header .app-back-btn { background: rgba(15, 23, 42, .06) !important; color: #0f172a !important; }
+html.hansora-app[data-theme="light"] .auto-header .auto-menu-toggle span { background: #0f172a !important; }
+html.hansora-app[data-theme="light"] .auto-header .auto-credits { background: #fff !important; color: #0f172a !important; border-color: var(--app-line) !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav { background: var(--app-bar-bg) !important; border-top-color: var(--app-line) !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav .auto-tab { color: #6b7280 !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav .auto-tab.active { color: #0f172a !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav .auto-tab.active svg { color: #6d28d9 !important; stroke: #6d28d9 !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav { box-shadow: 0 18px 40px -16px rgba(15,23,42,.35) !important; border-color: rgba(15,23,42,.08) !important; }
+html.hansora-app[data-theme="light"] .auto-bottom-nav .auto-tab.active::before { background: linear-gradient(160deg, rgba(139,92,246,.16), rgba(56,189,248,.08)); }
+html.hansora-app[data-theme="light"] .auto-tab-burger i { background: currentColor !important; }
+html.hansora-app[data-theme="light"] #automation-nav { background: #ffffff !important; box-shadow: 0 24px 50px -20px rgba(15, 23, 42, .35) !important; }
+html.hansora-app[data-theme="light"] #automation-nav > a:not(.app-door):not(.auto-cta) { color: #0f172a !important; }
+html.hansora-app[data-theme="light"] #automation-nav > a[aria-current="page"] { color: #2563eb !important; }
+html.hansora-app[data-theme="light"] .app-skip { background: #fff; border-color: rgba(15, 23, 42, .12); color: #475569; }
+html.hansora-app[data-theme="light"] .app-skip b { color: #0f172a; }
+
+/* Profile menus (photo in the top bar), Creative and Automation: one size for every row, Log out in red, under the bar. */
+html.hansora-app .site-header .user-menu, html.hansora-app .auto-user-menu {
+  top: calc(env(safe-area-inset-top) + 56px) !important; right: 12px !important; min-width: 220px !important; padding: 6px !important; border-radius: 16px !important;
+  background: rgba(22, 23, 28, .96) !important; border: 1px solid rgba(255,255,255,.1) !important; box-shadow: 0 24px 50px -16px rgba(0,0,0,.7) !important;
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+html.hansora-app .site-header .user-menu { position: fixed !important; }
+html.hansora-app .site-header .user-menu > a, html.hansora-app .site-header .user-menu > button,
+html.hansora-app .auto-user-menu > a, html.hansora-app .auto-user-menu > button {
+  display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100% !important; box-sizing: border-box; min-height: 46px; margin: 0 !important;
+  padding: 0 14px !important; border: 0 !important; border-radius: 11px !important; background: transparent !important; color: #f2f2f5 !important;
+  font: 500 15.5px/1.2 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif !important; text-align: left; text-decoration: none !important; }
+html.hansora-app .site-header .user-menu > :is(a, button):active, html.hansora-app .auto-user-menu > :is(a, button):active { background: rgba(255,255,255,.08) !important; }
+html.hansora-app #btnLogout, html.hansora-app #autoLogout { color: #ff6b6b !important; margin-top: 4px !important; border-top: 1px solid rgba(255,255,255,.08) !important; border-radius: 0 0 11px 11px !important; }
+html.hansora-app[data-theme="light"] .auto-user-menu { background: rgba(255,255,255,.97) !important; border-color: rgba(15,23,42,.1) !important; box-shadow: 0 24px 50px -16px rgba(15,23,42,.35) !important; }
+html.hansora-app[data-theme="light"] .auto-user-menu > :is(a, button) { color: #0f172a !important; }
+html.hansora-app[data-theme="light"] #autoLogout { color: #dc2626 !important; border-top-color: rgba(15,23,42,.08) !important; }
+
+/* Automation home, "Your credits also create" demo: always exactly the screen width while prompts are typed. */
+html.hansora-app .lx-creative { grid-template-columns: minmax(0, 1fr) !important; }
+html.hansora-app .lx-creative > *, html.hansora-app .lx-gen-prompt, html.hansora-app .lx-gen-grid > * { min-width: 0 !important; max-width: 100%; }
+html.hansora-app .lx-gen { min-width: 0 !important; max-width: 100%; grid-template-columns: minmax(0, 1fr) !important; contain: inline-size; }
+html.hansora-app .lx-gen-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) !important; }
+html.hansora-app .site-header .user-menu > a.app-menu-automation { color: #c4b5fd !important; font-weight: 600 !important; }
+html.hansora-app .app-menu-automation i { font-style: normal; opacity: .8; }
+html.hansora-app .auto-bottom-nav .auto-tab-burger { position: relative; z-index: 1; width: 25px !important; height: 25px !important; display: flex !important; flex-direction: column; justify-content: center; align-items: center; gap: 4px !important; }
+html.hansora-app .auto-bottom-nav .auto-tab-burger i { width: 19px !important; height: 2px !important; margin: 0 !important; border-radius: 2px; }
+html.hansora-app .lx-gen-tile.t4 em { top: 10px; bottom: auto !important; }
+/* Automation home: profile photo in the header (opens the account menu). */
+.app-hdr-avatar { width: 34px; height: 34px; padding: 0; border-radius: 50%; overflow: hidden; border: 1.5px solid rgba(167,139,250,.6); background: #1b1b24; flex: none; cursor: pointer; }
+.app-hdr-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Pricing pages in the app: store prices, Restore purchases, Manage subscription and the subscription terms. */
+.app-store-price { margin: 6px 0 0; text-align: center; font-size: 12.5px; font-weight: 700; color: #a5b4fc; }
+.app-store-box { max-width: 760px; margin: 28px auto 16px; padding: 18px 16px; border-radius: 20px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+  color: rgba(226,232,240,.72); font: 400 12.5px/1.55 Inter, -apple-system, sans-serif; text-align: center; }
+.app-store-box p { margin: 10px 0 0; } .app-store-box a { color: #c4b5fd; }
+.app-store-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.app-store-actions button { min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 600 14px Inter, -apple-system, sans-serif; }
+[aria-busy="true"] { opacity: .75; }
+/* The website's "Pricing · 30% OFF" pill stays out of the app's top bar (Credits / Pricing are in the menus, and the ⚡ number opens pricing). */
+/* Creative: the website's "Pricing 30% OFF" button stays in the top bar (owner request). */
+html.hansora-app #navCredits, html.hansora-app .credits-pill { cursor: pointer; }
+.app-version { margin: 14px 0 4px; text-align: center; font: 500 12px/1.4 -apple-system, Inter, sans-serif; color: #6f717c; }
+
+/* Report content form */
+.app-report { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+.app-report-card { width: 100%; max-width: 520px; background: #15161b; color: #f3f4f6; border-radius: 20px 20px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); font: 15px/1.45 Inter, system-ui, sans-serif; }
+.app-report-card h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+.app-report-card p { margin: 0 0 12px; color: #a7abb6; font-size: 14px; }
+.app-report-card label { display: block; margin: 0 0 12px; font-size: 13px; color: #c9ccd4; }
+.app-report-card select, .app-report-card textarea, .app-report-card input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid #2c2e36; background: #0d0e12; color: #f3f4f6; font: 16px Inter, system-ui, sans-serif; }
+.app-report-msg { min-height: 1em; color: #ff8a80 !important; }
+.app-report-actions { display: flex; gap: 10px; }
+.app-report-actions button { flex: 1; min-height: 46px; border-radius: 12px; border: 0; font: 600 15px Inter, system-ui, sans-serif; }
+.app-report-cancel { background: #2a2c34; color: #f3f4f6; }
+.app-report-send { background: #fff; color: #0b0b0f; }
+.app-report-link { display: block; padding: 12px 16px; color: inherit; opacity: .8; font-size: 14px; text-decoration: none; }
+
+/* App: Creative monthly plans are not sold in the app (owner decision); only credit packs on the Creative pricing page. */
+html.hansora-app [data-pricing-choice="monthly"],
+html.hansora-app .monthly-plans,
+html.hansora-app .monthly-benefits,
+html.hansora-app .monthly-unlimited-badge { display: none !important; }
+
+
+/* Sign in with Apple: Apple's style (black or white, same size as the Google button). */
+.app-apple-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; margin-bottom: 12px; border-radius: 12px; border: 0; background: #fff; color: #000; font: 600 16px -apple-system, Inter, system-ui, sans-serif; }
+.app-apple-btn[disabled] { opacity: .6; }
+
+/* Top bars when signed in: Pricing / credits / photo / menu need the room, so the centred page name is hidden
+   (the logo still shows where you are). Signed out, the name stays. */
+html.hansora-app .auto-header:has(.auto-credits:not([style*="none"])) .app-title,
+html.hansora-app #siteHeader:has(.hansora-mobile-pricing) .app-title { display: none !important; }
+html.hansora-app .auto-header-tools { gap: 8px !important; }
+/* Signed in (credits showing): never show "Log in" next to the photo. */
+html.hansora-app .auto-account:has(.auto-credits:not([style*="none"])) .auto-auth-link,
+html.hansora-app #siteHeader:has(#navCredits:not([style*="none"])) #btnLoginSignup { display: none !important; }
+/* Creative top bar: the website's own "Pricing / 30% OFF" button, same size; the word is centred and the badge sits
+   on the bottom edge, inside the bar. */
+html.hansora-app #siteHeader .hansora-mobile-pricing { align-items: center !important; padding: 0 9px 6px !important; margin-top: -4px; transform: scale(.84); transform-origin: center; }
+html.hansora-app #siteHeader .hansora-mobile-pricing > span { transform: none !important; }
+html.hansora-app #siteHeader .hansora-mobile-pricing-badge { bottom: -7px !important; min-width: 54px !important; padding: 2px 6px !important; font-size: 8px !important; }
+
+/* Creative: logo + HANSORA (like the website), it goes home. */
+html.hansora-app #siteHeader .brand > span { display: inline !important; font-size: 15px !important; letter-spacing: .06em; }
+html.hansora-app #siteHeader .brand .hansora-brand-full { display: none !important; }
+html.hansora-app #siteHeader .brand .hansora-brand-mobile { display: inline !important; }
+
+/* Pages with a back button: the back button + logo, no HANSORA word, so Pricing / credits / photo fit. */
+html.hansora-app #siteHeader:has(.app-back-btn) .brand > span { display: none !important; }
+/* Automation top bar: no centred page name (it overlapped the buttons when signed out too). */
+html.hansora-app .auto-header .app-title { display: none !important; }
+
+/* Audio results: Hansora's own player (app-shim.js "Audio results"). */
+.hs-audio { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 520px; padding: 8px 14px 8px 8px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); box-sizing: border-box; }
+.hs-audio-btn { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #a855f7, #6366f1 55%, #2fd3fb); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hs-audio-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.hs-audio .i-pause, .hs-audio.playing .i-play { display: none; }
+.hs-audio.playing .i-pause { display: inline; }
+.hs-audio-bar { flex: 1; min-width: 0; height: 28px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; --p: 0%; }
+.hs-audio-bar::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #a78bfa var(--p), rgba(255,255,255,.2) var(--p)); }
+.hs-audio-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; border: 0; }
+.hs-audio-bar:disabled::-webkit-slider-thumb { opacity: .4; }
+.hs-audio-time { flex: 0 0 auto; font: 600 12px/1 Inter, -apple-system, sans-serif; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+html.light .hs-audio, [data-theme="light"] .hs-audio { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.1); }
+html.light .hs-audio-time, [data-theme="light"] .hs-audio-time { color: rgba(0,0,0,.7); }
+
+/* First-launch intro (app-shim.js "First launch"). */
+.app-intro { position: fixed; inset: 0; z-index: 2147483647; overflow: hidden; color: #fff; font-family: Inter, -apple-system, sans-serif;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(168,85,247,.45), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(47,211,251,.28), transparent 60%), #07080c;
+  transition: opacity .25s; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.app-intro.closing { opacity: 0; }
+.app-intro-skip { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 16px; z-index: 2; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 8px 16px; font-family: inherit; font-size: 14px; font-weight: 600; }
+.app-intro-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.app-intro-slide { flex: 0 0 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 32px 140px; box-sizing: border-box; }
+.app-intro-icon { width: 112px; height: 112px; border-radius: 32px; display: grid; place-items: center; margin-bottom: 32px;
+  background: linear-gradient(135deg, #f472b6, #a855f7 45%, #6366f1 75%, #2fd3fb); box-shadow: 0 24px 60px -16px rgba(168,85,247,.8); }
+.app-intro-icon svg { width: 56px !important; height: 56px !important; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app-intro-slide h2 { font-size: 30px; line-height: 1.15; font-weight: 800; margin: 0 0 14px; letter-spacing: -.02em; }
+.app-intro-slide p { font-size: 17px; line-height: 1.5; color: rgba(255,255,255,.75); margin: 0; max-width: 340px; }
+.app-intro-dots { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 104px); display: flex; justify-content: center; gap: 8px; }
+.app-intro-dots i { width: 8px; height: 8px; border-radius: 8px; background: rgba(255,255,255,.3); transition: width .25s, background .25s; }
+.app-intro-dots i.on { width: 24px; background: #fff; }
+.app-intro-next { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 28px); height: 56px; border: 0; border-radius: 18px; color: #fff; font-family: inherit; font-size: 17px; font-weight: 700;
+  background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb); box-shadow: 0 16px 40px -14px rgba(99,102,241,.9); }
+
+/* "Report" on every AI result (app-shim.js). */
+.hs-flag { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 0 8px; padding: 0 14px; min-height: 36px; border-radius: 999px;
+  border: 1px solid rgba(248,113,113,.45); background: rgba(248,113,113,.1); color: #fca5a5; font: 600 13px/1 Inter, -apple-system, sans-serif; cursor: pointer; vertical-align: middle; flex: 0 0 auto; }
+.hs-flag svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.hs-flag-icon { color: #fca5a5 !important; }
+.hs-flag-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+[data-preview-action] ~ .hs-flag { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 46px; border-radius: 16px; font-size: 15px; }
+
+/* Automation language choice (website i18n): the app stays English for now, like Creative. */
+html.hansora-app .auto-lang, html.hansora-app .auto-lang-item, html.hansora-app .auto-lang-list { display: none !important; }
+
+/* "Saved to your gallery" message (Android saving, app-shim.js). */
+.hs-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); z-index: 2147483647; padding: 12px 18px; border-radius: 999px;
+  background: rgba(20,22,30,.95); color: #fff; font: 600 14px/1.2 Inter, -apple-system, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: opacity .35s; white-space: nowrap; }
+.hs-toast.out { opacity: 0; }
+
+/* Third-party AI permission (app-shim.js, Apple 5.1.2(i)). */
+.ai-consent { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.6); padding: 0 0 env(safe-area-inset-bottom); font-family: Inter, -apple-system, sans-serif; }
+.ai-consent-card { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #12131a; color: #f3f4f6; border: 1px solid rgba(255,255,255,.12); border-radius: 24px 24px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.ai-consent-card h2 { font-size: 21px; font-weight: 800; margin: 0 0 8px; }
+.ai-consent-card h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; color: #c4b5fd; text-transform: uppercase; letter-spacing: .04em; }
+.ai-consent-card p, .ai-consent-card li { font-size: 14.5px; line-height: 1.5; color: rgba(255,255,255,.82); margin: 0 0 6px; }
+.ai-consent-card ul { margin: 0; padding-left: 18px; }
+.ai-consent-card a { color: #a78bfa; }
+.ai-consent-small { font-size: 12.5px !important; color: rgba(255,255,255,.6) !important; margin-top: 10px !important; }
+.ai-consent-actions { display: flex; gap: 10px; margin-top: 16px; }
+.ai-consent-actions button { flex: 1; height: 50px; border-radius: 14px; font: 700 16px/1 Inter, -apple-system, sans-serif; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; }
+.ai-consent-actions .ai-consent-yes { border: 0; background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb); }
+.ai-consent-card ul { list-style: disc !important; } .ai-consent-card li { display: list-item !important; }
+/* Permission sheet: the text scrolls, Allow / Don't allow always visible at the bottom. */
+.ai-consent-card { display: flex; flex-direction: column; max-height: 86vh; overflow: hidden !important; padding-bottom: 0 !important; }
+.ai-consent-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+.ai-consent-card .ai-consent-actions { flex: 0 0 auto; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); background: #12131a; border-top: 1px solid rgba(255,255,255,.08); }
+.ai-consent-card p { margin-bottom: 10px !important; }
+
+/* Automation menu: the main button (Dashboard / Get started) clear and full size in dark and light mode. */
+html.hansora-app #automation-nav .auto-cta, html.hansora-app .auto-header nav .auto-cta {
+  display: flex !important; align-items: center; justify-content: center; height: 52px !important; margin: 10px 0 4px !important;
+  border-radius: 16px !important; font-size: 17px !important; font-weight: 700 !important; color: #fff !important; opacity: 1 !important;
+  background: linear-gradient(90deg, #a855f7, #6366f1 55%, #2fd3fb) !important; box-shadow: 0 10px 28px -12px rgba(99,102,241,.9) !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+/* No website payments in the app (Apple 3.1.1 / 2.5.19): auto top-up with a saved card, and any link to a payment site. */
+html.hansora-app #autoTopupCard, html.hansora-app [data-auto-topup-slot], html.hansora-app .auto-topup, html.hansora-app [id^="autoTopup"],
+html.hansora-app a[href*="dodopayments.com"]:not([data-app-product]), html.hansora-app a[href*="yoomoney.ru"]:not([data-app-product]),
+html.hansora-app a[href*="website-home.html"] { display: none !important; }
+html.hansora-app a[href*="creem.io"]:not([data-app-product]) { display: none !important; }
+
+/* Free generations (rewarded ads; only while the feature is on): an item in both Creative menus. */
+#hs-overlay .links a.app-free-link { display: flex !important; align-items: center; gap: 12px; margin: 0 0 12px; padding: 0 18px !important; box-sizing: border-box; min-height: 62px; border-radius: 14px; text-decoration: none !important;
+  color: #fff !important; background: rgba(99,102,241,.14) !important; border: 1px solid rgba(139,135,230,.35) !important; font-weight: 700; }
+#hs-overlay .links a.app-free-link svg { flex: 0 0 22px; width: 22px; height: 22px; color: #a5b4fc; }
+#hs-overlay .links a.app-free-link span { flex: 1; }
+#hs-overlay .links a.app-free-link b { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 4px 8px; border-radius: 99px; color: #fff; background: linear-gradient(135deg, #2fd3fb, #6366f1 55%, #a855f7); }
+html.hansora-app .site-header .user-menu > a.app-menu-free { color: #93c5fd !important; font-weight: 600 !important; }
+html.hansora-app .app-menu-free i { font-style: normal; opacity: .85; }

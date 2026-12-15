@@ -401,7 +401,6 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       { id:'sfx', title:'Sound Effects', subtitle:"Ցանկացած ձայն՝ նկարագրությամբ", icon:'💥', badge:'ElevenLabs v3', baseCostLabel:'5⚡', isNew:true, description:"Նկարագրեք ցանկացած ձայն՝ անձրև, քայլեր, սուլոց կամ պայթյուն, և ստացեք ստուդիական որակի աուդիո վայրկյանների ընթացքում։" },
       { id:'music', title:'Suno Music', subtitle:'Երգեր, բառեր և գործիքային երաժշտություն', icon:'🎵', badge:'Suno', baseCostLabel:'15⚡', description:'Ստեղծեք երաժշտություն՝ կարգավորելով բառերը, վերնագիրը, ոճը, վոկալի սեռը և գործիքային ռեժիմը։' },
       { id:'isolation', title:'Voice Isolation', subtitle:'Աղմկոտ աուդիոյի մաքրում', icon:'🎙️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Վերբեռնեք աուդիոֆայլ և առանձնացրեք ձայնը ֆոնային աղմուկից։' },
-      { id:'voice-change', title:'Voice Changer', subtitle:'Վերբեռնված խոսքի ձայնափոխում', icon:'🎚️', badge:'ElevenLabs', baseCostLabel:'10/min⚡', description:'Վերբեռնեք խոսքի ձայնագրություն, ընտրեք նպատակային ձայն և պահպանեք սկզբնական կատարումը նոր ձայնով։' }
     ];
     let VOICES = [
       {"label":"Adam - Dominant, Firm","value":"pNInz6obpgDQGcFmaJgB","preview_url":"https://storage.googleapis.com/eleven-public-prod/premade/voices/pNInz6obpgDQGcFmaJgB/d6905d7a-dd26-4187-bfff-1bd3a5ea7cac.mp3"},
@@ -1200,6 +1199,8 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       return `/.netlify/functions/audio-download?url=${encodeURIComponent(url)}&name=${encodeURIComponent((name || 'hansora-audio').replace(/[^a-z0-9._-]+/gi,'-').slice(0,80) || 'hansora-audio')}`;
     }
     function renderAudioControls(url, name, index){
+      // Speech to text (Hansora Audio in ChatGPT) saves a .txt transcript, not a sound.
+      if (/\.txt(?:$|\?)/i.test(String(url || ''))) return `<div class="audio-actions mt-4"><a class="get-btn rounded-full px-5 py-2 text-xs font-bold inline-flex" href="${escapeHtml(url)}" target="_blank" rel="noopener">TXT</a></div>`;
       const playerUrl = audioPlayerUrl(url);
       const label = index ? `Հոլովակ ${index + 1}` : '';
       const downloadUrl = audioDownloadUrl(url, index ? `${name}-track-${index + 1}` : name);
@@ -1345,16 +1346,19 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       syncSfxControls();
     }
     // ?tool= from the header menu opens that tool.
+    let voiceChangerRetired = false; // old ?tool=voice-changer links: the tool was removed
     function toolFromUrl(){
       try {
         const tool = String(new URLSearchParams(window.location.search).get('tool') || '').toLowerCase();
-        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice-change', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
+        const map = { 'text-to-speech':'voice', 'voice':'voice', 'voice-isolater':'isolation', 'voice-isolation':'isolation', 'voice-changer':'voice', 'song-creation':'music', 'music':'music', 'sound-effects':'sfx', 'sfx':'sfx' };
         if (map[tool]) currentModelId = map[tool];
+        if (tool === 'voice-changer' || tool === 'voice-change') voiceChangerRetired = true;
       } catch(_) {}
     }
 
     async function init(){
       toolFromUrl(); wireSfx(); renderModels(); wireChips(); wireUpload(); wireLanguagePicker(); addDialogueLine('', 0); syncPanels(); updateCostUI();
+      if (voiceChangerRetired) { const box = $('errorBox'); if (box) { box.textContent = 'Voice Changer-ն այլևս հասանելի չէ։ Այստեղ դեռ կարող եք ստեղծել խոսք, երաժշտություն, ձայնային էֆեկտներ և մաքրել ձայնագրությունները։'; box.classList.remove('hidden'); } }
       $('audioForm').addEventListener('submit', submitTask);
       $('refreshResultsBtn').addEventListener('click', async()=>{ await checkPendingAudioRows(); await loadRecentHistory(); startPolling(); });
       $('refreshCreditsBtn').addEventListener('click', refreshCredits);

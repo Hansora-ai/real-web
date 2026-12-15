@@ -953,6 +953,10 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
             <input id="duration" type="range" min="4" max="15" step="1" value="6" style="width:100%;" />
           </div>
 
+          <label class="guardian-consent" style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:13px;line-height:1.45;cursor:pointer;">
+            <input id="guardianConsent" type="checkbox" style="margin-top:3px;flex:0 0 auto;width:16px;height:16px;" />
+            <span>I am the parent or legal guardian of every child in these photos, and I consent to the photos being used to create this video.</span>
+          </label>
           <p id="status" class="status run-status"></p>
           <button id="runBtn" class="run" type="button">Run 15 ⚡</button>
         </div>
@@ -1799,6 +1803,11 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
           return;
         }
         setStatus('Checking login...');
+        const consentBox = document.getElementById('guardianConsent');
+        if (!consentBox || !consentBox.checked) {
+          setStatus("Please confirm that you are the child's parent or legal guardian.", 'bad');
+          return;
+        }
         const { user, token } = await getUserAndToken();
         if (!user) {
           setStatus('Please log in first.', 'bad');
@@ -1836,6 +1845,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
             resolution,
             duration: Number(els.duration.value || 6),
             image_urls: imageUrls,
+            guardian_consent: true,
             generate_audio: true
           })
         });

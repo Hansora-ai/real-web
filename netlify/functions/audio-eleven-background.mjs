@@ -1,6 +1,7 @@
 // netlify/functions/audio-eleven-background.mjs
 // Long-running ElevenLabs worker for Hansora audio jobs.
 // Env: AUDIO_WORKER_SECRET (optional), Elevan_labs_api1 (or ELEVENLABS_API_KEY), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+import transcriptionPricing from '../../public/transcription-pricing.js';
 
 const ELEVENLABS_API_KEY = process.env.Elevan_labs_api1 || process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_LABS_API_KEY || process.env.Eleven_labs_api || process.env.eleven_labs_api || process.env.XI_API_KEY || "";
 const ELEVENLABS_BASE = (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/+$/,"");
@@ -12,6 +13,9 @@ const WORKER_SECRET = process.env.AUDIO_WORKER_SECRET || SERVICE_KEY;
 const SUPABASE_AUDIO_BUCKET = process.env.SUPABASE_AUDIO_BUCKET || process.env.SUPABASE_BUCKET || "downloads";
 const UG_URL = SUPABASE_URL ? `${SUPABASE_URL}/rest/v1/user_generations` : "";
 const PROFILES_URL = SUPABASE_URL ? `${SUPABASE_URL}/rest/v1/profiles` : "";
+const ELEVENLABS_STT_MODEL = process.env.ELEVENLABS_STT_MODEL || "scribe_v1";
+// A transcript kept in the generation row for ChatGPT and the history page; the full text is always in the .txt file.
+const TRANSCRIPT_META_CHARS = 60000;
 
 export default async (req) => {
   let uid = "";
@@ -34,6 +38,7 @@ export default async (req) => {
     await patchTaskMeta(uid, run_id, { status:"processing", worker_started_at:new Date().toISOString() });
     let resultUrl = "";
     let request = {};
+    let extraMeta = {};
 
     if (kind === "voice") {
       const dialogue = normalizeDialogue(body.dialogue);
@@ -86,11 +91,34 @@ export default async (req) => {
       });
       resultUrl = await storeGeneratedAudio({ uid, run_id, kind, bytes:audio.bytes, contentType:audio.contentType, fileName:"voice-changed.mp3" });
       request = { input:{ audio_url:body.audio_url || source.fileName, voice_id:voiceId, remove_background_noise:removeNoise } };
+    } else if (kind === "transcription") {
+      const source = await readInputAudio(body, normalizeUrl(body.audio_url || body.audioUrl || ""));
+      if (!source.bytes.length) throw new Error("missing_audio_file");
+      const languageCode = normalizeLanguageCode(body.language_code || body.languageCode || "");
+      const fields = { model_id:ELEVENLABS_STT_MODEL, diarize:"true", tag_audio_events:"false", ...(languageCode ? { language_code:languageCode } : {}) };
+      const result = await postElevenTranscription(source, fields);
+      const text = transcriptText(result);
+      if (!text) throw new Error("no_speech_found");
+      const seconds = transcriptSeconds(result);
+      // Charged up front for the length the request gave (one minute when unknown); a longer file is charged the rest here.
+      const owed = transcriptionPricing.quote({ duration:seconds }).internalCredits;
+      const extra = Math.round((owed - cost) * 100) / 100;
+      if (extra > 0 && await debitExtra(uid, extra)) cost = Math.round((cost + extra) * 100) / 100;
+      resultUrl = await storeGeneratedAudio({ uid, run_id, kind, bytes:Buffer.from(text, "utf8"), contentType:"text/plain; charset=utf-8", fileName:"transcript.txt" });
+      request = { input:{ audio_url:body.audio_url || source.fileName, ...(languageCode ? { language_code:languageCode } : {}) } };
+      extraMeta = {
+        media_type:"text",
+        transcript:text.slice(0, TRANSCRIPT_META_CHARS),
+        transcript_truncated:text.length > TRANSCRIPT_META_CHARS,
+        transcript_language:String(result?.language_code || languageCode || ""),
+        audio_seconds:seconds || null,
+        charged_cost:cost
+      };
     } else {
       throw new Error("unsupported_worker_kind");
     }
 
-    await markReady(uid, run_id, { kind, provider:providerTitle(kind), cost, resultUrl, request:stripLargeFields(request) });
+    await markReady(uid, run_id, { kind, provider:providerTitle(kind), cost, resultUrl, request:stripLargeFields(request), extraMeta });
   } catch (error) {
     // ElevenLabs' own account quota ("This request exceeds your quota of ... You have N credits remaining")
     // reads to users as if their Hansora balance were empty. Show a plain service message instead and log
@@ -119,7 +147,7 @@ export default async (req) => {
 };
 
 function normalizeKind(k){ const s=String(k||"").toLowerCase().replace(/_/g,"-"); return s === "voice-changer" ? "voice-change" : s; }
-function providerTitle(kind){ return kind === "sfx" ? "Sound Effects" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
+function providerTitle(kind){ return kind === "transcription" ? "Speech to Text" : kind === "sfx" ? "Sound Effects" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
 const VOICE_SERVICE_BUSY = "The voice service is temporarily unavailable. Nothing was charged. Please try again later.";
 function messageOf(error){ return error && error.message ? error.message : String(error); }
 function sb(){ return { apikey:SERVICE_KEY, Authorization:`Bearer ${SERVICE_KEY}` }; }
@@ -185,7 +213,7 @@ async function postElevenMultipartAudio(path, source, fields){
   });
   return await elevenAudioResponse(r);
 }
-function buildMultipartBody(source, fields){
+function buildMultipartBody(source, fields, fileField = "audio"){
   const boundary = `----hansora-eleven-${Date.now().toString(36)}-${Math.random().toString(16).slice(2)}`;
   const chunks = [];
   const push = (value)=>chunks.push(Buffer.isBuffer(value) ? value : Buffer.from(String(value), "utf8"));
@@ -196,11 +224,63 @@ function buildMultipartBody(source, fields){
     push(`${String(value)}\r\n`);
   }
   push(`--${boundary}\r\n`);
-  push(`Content-Disposition: form-data; name="audio"; filename="${sanitizeFileName(source.fileName || "audio.mp3")}"\r\n`);
+  push(`Content-Disposition: form-data; name="${fileField}"; filename="${sanitizeFileName(source.fileName || "audio.mp3")}"\r\n`);
   push(`Content-Type: ${source.contentType || "audio/mpeg"}\r\n\r\n`);
   push(source.bytes);
   push(`\r\n--${boundary}--\r\n`);
   return { body:Buffer.concat(chunks), contentType:`multipart/form-data; boundary=${boundary}` };
+}
+// ElevenLabs speech to text: JSON with text, words (start/end seconds, speaker_id) and language_code.
+async function postElevenTranscription(source, fields){
+  const { body, contentType } = buildMultipartBody(source, fields, "file");
+  const r = await fetch(ELEVENLABS_BASE + "/v1/speech-to-text", { method:"POST", headers:{ "xi-api-key":ELEVENLABS_API_KEY, Accept:"application/json", "Content-Type":contentType }, body });
+  const raw = await r.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch {}
+  if (!r.ok) throw new Error(String(data?.detail?.message || data?.detail || data?.message || raw.slice(0, 240) || `elevenlabs_${r.status}`));
+  if (!data || typeof data !== "object") throw new Error("elevenlabs_bad_transcript");
+  return data;
+}
+// The transcript as plain text. With more than one speaker, each change of speaker starts a new "Speaker N:" line.
+export function transcriptText(result){
+  const words = Array.isArray(result?.words) ? result.words.filter((w)=>w && w.type !== "audio_event") : [];
+  const speakers = new Set(words.map((w)=>w.speaker_id).filter(Boolean));
+  if (speakers.size < 2) return String(result?.text || "").trim();
+  const names = new Map();
+  const lines = [];
+  let current = null;
+  let line = "";
+  for (const word of words) {
+    const speaker = word.speaker_id || current;
+    if (speaker !== current && word.type === "word") {
+      if (line.trim()) lines.push(line.trim());
+      if (!names.has(speaker)) names.set(speaker, `Speaker ${names.size + 1}`);
+      line = `${names.get(speaker)}: `;
+      current = speaker;
+    }
+    line += String(word.text || "");
+  }
+  if (line.trim()) lines.push(line.trim());
+  return lines.join("\n\n").trim();
+}
+// Length of the audio in seconds, from the end of the last word (the API gives no total).
+export function transcriptSeconds(result){
+  const words = Array.isArray(result?.words) ? result.words : [];
+  return words.reduce((max, w)=>Math.max(max, Number(w?.end) || 0), 0);
+}
+// Charges the rest of a longer file; skipped (never below zero) when the balance no longer covers it.
+async function debitExtra(uid, amount){
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await fetch(`${PROFILES_URL}?user_id=eq.${encodeURIComponent(uid)}&select=credits&limit=1`, { headers:sb() });
+    const rows = await r.json().catch(()=>[]);
+    const current = Number(Array.isArray(rows) && rows[0] ? rows[0].credits : NaN);
+    if (!Number.isFinite(current) || current < amount) return false;
+    const next = Math.round((current - amount) * 100) / 100;
+    const u = await fetch(`${PROFILES_URL}?user_id=eq.${encodeURIComponent(uid)}&credits=eq.${current}`, { method:"PATCH", headers:{ ...sb(), "Content-Type":"application/json", Prefer:"return=representation" }, body:JSON.stringify({ credits:next }) });
+    const updated = await u.json().catch(()=>[]);
+    if (u.ok && Array.isArray(updated) && updated.length) return true;
+  }
+  return false;
 }
 async function elevenAudioResponse(r){
   const contentType = r.headers.get("content-type") || "audio/mpeg";
@@ -252,12 +332,12 @@ async function patchTaskMeta(uid, run_id, extraMeta){
   const q = `?user_id=eq.${encodeURIComponent(uid)}&meta->>run_id=eq.${encodeURIComponent(run_id)}`;
   await fetch(UG_URL + q, { method:"PATCH", headers:{ ...sb(), "Content-Type":"application/json", Prefer:"return=minimal" }, body:JSON.stringify({ meta:nextMeta }) });
 }
-async function markReady(uid, run_id, { kind, provider, cost, resultUrl, request }){
+async function markReady(uid, run_id, { kind, provider, cost, resultUrl, request, extraMeta = {} }){
   const meta = {
     ...(await readGenerationMeta(uid, run_id) || {}),
     run_id, status:"ready", failed:false, error:null, task_id:run_id,
     audio_kind:kind, provider, title:provider, audio_url:resultUrl, audio_urls:[resultUrl],
-    completed_at:new Date().toISOString(), estimated_cost:cost, refund_amount:cost, request
+    completed_at:new Date().toISOString(), estimated_cost:cost, refund_amount:cost, request, ...extraMeta
   };
   const q = `?user_id=eq.${encodeURIComponent(uid)}&meta->>run_id=eq.${encodeURIComponent(run_id)}`;
   await fetch(UG_URL + q, { method:"PATCH", headers:{ ...sb(), "Content-Type":"application/json", Prefer:"return=minimal" }, body:JSON.stringify({ result_url:resultUrl, provider, meta }) });

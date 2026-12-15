@@ -867,6 +867,7 @@ img, video { max-width: 100%; height: auto; }
 .monthly-card.is-current-plan .monthly-pill{ color:#99f6e4 !important; border-color:rgba(45,212,191,.35) !important; background:rgba(20,184,166,.12) !important; }
 </style>
 
+<link rel="preconnect" href="https://www.creem.io" crossorigin>
 <link rel="preconnect" href="https://checkout.dodopayments.com" crossorigin>
 <link rel="dns-prefetch" href="//checkout.dodopayments.com">
 <link rel="preconnect" href="https://yoomoney.ru" crossorigin>
@@ -1341,10 +1342,6 @@ img, video { max-width: 100%; height: auto; }
 <div class="model-usage-count">90 աուդիո</div><div class="model-usage-count">200 աուդիո</div><div class="model-usage-count">510 աուդիո</div><div class="model-usage-count">1050 աուդիո</div>
 </div>
 <div class="model-usage-row is-extra">
-<div class="model-usage-model"><strong>Voice Changer</strong><small>1 կրեդիտ / գեներացում</small></div>
-<div class="model-usage-count is-soft">90 աուդիո</div><div class="model-usage-count is-soft">200 աուդիո</div><div class="model-usage-count is-soft">510 աուդիո</div><div class="model-usage-count is-soft">1050 աուդիո</div>
-</div>
-<div class="model-usage-row is-extra">
 <div class="model-usage-model"><strong>Voice Isolator</strong><small>1 կրեդիտ / գեներացում</small></div>
 <div class="model-usage-count is-soft">90 աուդիո</div><div class="model-usage-count is-soft">200 աուդիո</div><div class="model-usage-count is-soft">510 աուդիո</div><div class="model-usage-count is-soft">1050 աուդիո</div>
 </div>
@@ -1676,6 +1673,10 @@ img, video { max-width: 100%; height: auto; }
       const base = (btn.getAttribute('data-product') || '').trim();
       const planId = (btn.getAttribute('data-plan-id') || '').trim();
       if (!base || !planId) { endCheckoutOpening(btn); return; }
+      // Creem first; Dodo only when Creem does not sell this plan for this account.
+      const creemUrl = await openCreemCheckout({ plan_id: planId });
+      if (creemUrl === 'already_subscribed') { endCheckoutOpening(btn); alert('Դուք արդեն ունեք ակտիվ ամսական պլան։ Կառավարեք այն ձեր պրոֆիլից։'); return; }
+      if (creemUrl) { recordSalesCheckout(user, planId); window.hansoraPricingNavigate(creemUrl); return; }
       const url = await addCommonDodoParams(new URL(base, location.href), user);
       url.searchParams.set('metadata_plan_id', planId);
       url.searchParams.set('metadata_monthly_credits', btn.getAttribute('data-monthly-credits') || '0');
@@ -1693,11 +1694,36 @@ img, video { max-width: 100%; height: auto; }
     if (!api || typeof api.sync !== 'function') return Promise.resolve();
     return Promise.race([Promise.resolve(api.sync()).catch(function(){ return null; }), new Promise(function(resolve){ setTimeout(function(){ resolve(null); }, 2500); })]);
   }
+  // Asks the server for a Creem checkout for a credit pack (a number) or a monthly plan ({ plan_id }). Returns its URL,
+  // "already_subscribed" when the account already has a plan of that kind, or "" when Creem is unavailable for it.
+  async function openCreemCheckout(credits){
+    try {
+      const sb = getSupabase();
+      const session = sb ? (await sb.auth.getSession())?.data?.session : null;
+      if (!session?.access_token) return '';
+      const res = await fetch('/.netlify/functions/creem-checkout', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign(typeof credits === 'object' ? credits : { credits: credits }, { return_url: location.pathname }))
+      });
+      const data = await res.json().catch(function(){ return {}; });
+      if (res.status === 409 && data.error === 'already_subscribed') return 'already_subscribed';
+      return res.ok && typeof data.url === 'string' && data.url.indexOf('https://') === 0 ? data.url : '';
+    } catch (_) { return ''; }
+  }
+  // Wakes the checkout function up while the visitor reads the page, so the first Buy click does not wait for it.
+  window.addEventListener('load', function(){
+    setTimeout(function(){ try { fetch('/.netlify/functions/creem-checkout', { method: 'GET', keepalive: true }).catch(function(){}); } catch (_) {} }, 1500);
+  });
   async function openPaygCheckout(btn){
     if (!beginCheckoutOpening(btn)) return;
     try {
       const user = await getUser();
       if (!user?.id) { endCheckoutOpening(btn); askToLogIn(btn); return; }
+      const packCredits = Number(btn.getAttribute('data-credits') || '0');
+      const payMode = document.documentElement.getAttribute('data-payment-mode') === 'ru' ? 'ru' : 'international';
+      // The Creem checkout is requested at the same time as the welcome offer check, not after it.
+      const creemRequest = payMode === 'international' && packCredits > 0 ? openCreemCheckout(packCredits) : Promise.resolve('');
       // The offer shown before signing in is not available on this account: the notice explains it, no checkout.
       const offerState = await waitForWelcomeOffer();
       if (offerState && offerState.offer_unavailable) {
@@ -1718,6 +1744,9 @@ img, video { max-width: 100%; height: auto; }
         if (checkoutEmail) url.searchParams.set('email', checkoutEmail);
         url.searchParams.set('label', `hansora_web|${credits}|${user.id}|${checkoutEmail.replace(/\|/g, '')}`);
       } else {
+        // Creem first (the merchant of record for AI generation credits); Dodo when Creem is off for this account.
+        const creemUrl = await creemRequest;
+        if (creemUrl) { recordSalesCheckout(user, `credits_${credits}`); window.hansoraPricingNavigate(creemUrl); return; }
         await addCommonDodoParams(url, user);
         url.searchParams.set('metadata_credits', String(credits));
       }
@@ -2083,5 +2112,4 @@ img, video { max-width: 100%; height: auto; }
 </script>
 <script defer src="/header.js"></script>
 
-<script defer src="/auto-topup-widget.js"></script>
 </body></html>

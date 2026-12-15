@@ -25,6 +25,7 @@ const VOICE_ALIASES = {
 Object.values(VOICE_ALIASES).forEach((id)=>SUPPORTED_DIALOGUE_VOICES.add(id));
 
 const sfxPricing = require('../../public/sfx-pricing.js');
+const transcriptionPricing = require('../../public/transcription-pricing.js');
 const SUPABASE_URL  = (process.env.SUPABASE_URL || "").replace(/\/+$/,"");
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const WORKER_SECRET = process.env.AUDIO_WORKER_SECRET || SERVICE_KEY;
@@ -44,6 +45,9 @@ exports.handler = async (event) => {
     const headers = lowerKeys(event.headers || {});
     const body = safeJson(event.body);
     const kind = normalizeKind(body.kind || "voice");
+    // The Voice Changer is removed everywhere, the website and the phone app (owner's decision, Dec 2026).
+    // Refused before any charge.
+    if (kind === "voice-change") return err(410, "The voice changer is no longer available.");
     const siteBase = resolveSiteBase(headers);
     const callbackBase = `${siteBase}/.netlify/functions/audio-kie-callback`;
     const elevenBackgroundUrl = `${siteBase}/.netlify/functions/audio-eleven-background`;
@@ -135,7 +139,7 @@ exports.handler = async (event) => {
       await invokeElevenBackground({ uid, run_id, kind, cost, body:workerBody }, elevenBackgroundUrl);
       await patchTaskMeta(uid, run_id, { status:"processing", task_id:run_id, kind, provider:providerTitle(kind), cost, background:true, request:workerBody });
       return ok({ submitted:true, run_id, taskId:run_id, status:202, data:{ provider:"elevenlabs", kind, background:true } });
-    } else if (kind === "isolation") {
+    } else if (kind === "isolation" || kind === "transcription") {
       if (!ELEVENLABS_API_KEY) return ok({ submitted:false, error:"missing_elevenlabs_key", run_id });
       let audioUrl = normalizeUrl(body.audio_url || body.audioUrl || "");
       if (!audioUrl && !String(body.fileBase64 || body.base64Data || "")) return ok({ submitted:false, error:"missing_audio_file", run_id });
@@ -149,6 +153,7 @@ exports.handler = async (event) => {
         failureContext.charged = true;
       }
       const workerBody = { audio_url:audioUrl, fileBase64:body.fileBase64 || body.base64Data || "", fileName, fileType };
+      if (kind === "transcription") workerBody.language_code = normalizeLanguageCode(body.language_code || body.languageCode || "");
       await invokeElevenBackground({ uid, run_id, kind, cost, body:workerBody }, elevenBackgroundUrl);
       await patchTaskMeta(uid, run_id, { status:"processing", task_id:run_id, kind, provider:providerTitle(kind), cost, background:true, request:stripLargeFields({ input:{ audio_url:audioUrl || fileName } }) });
       return ok({ submitted:true, run_id, taskId:run_id, status:202, data:{ provider:"elevenlabs", kind, background:true } });
@@ -242,10 +247,11 @@ function sb(){ return { "apikey":SERVICE_KEY, "Authorization":`Bearer ${SERVICE_
 function normalizeKind(k){
   const s=String(k||"").toLowerCase().replace(/_/g,"-");
   if (["sfx","sound-effects","sound-effect"].includes(s)) return "sfx";
+  if (["transcription","speech-to-text","stt","transcribe"].includes(s)) return "transcription";
   if (["voice","isolation","music","voice-change","voice-changer","voice-preview","voice-list"].includes(s)) return s === "voice-changer" ? "voice-change" : s;
   return "voice";
 }
-function providerTitle(kind){ return kind === "sfx" ? "Sound Effects" : kind === "music" ? "Suno Music" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
+function providerTitle(kind){ return kind === "transcription" ? "Speech to Text" : kind === "sfx" ? "Sound Effects" : kind === "music" ? "Suno Music" : kind === "isolation" ? "Voice Isolation" : kind === "voice-change" ? "Voice Changer" : "Text to Dialogue"; }
 function normalizeLanguageCode(value){
   const raw = String(value || "").trim().toLowerCase();
   const allowed = new Set(["en","ja","zh","de","hi","fr","ko","pt","it","es","id","nl","tr","fil","pl","sv","bg","ro","ar","cs","el","fi","hr","ms","sk","da","ta","uk","ru","hu","no","vi","hy"]);
@@ -271,6 +277,8 @@ function normalizeVoiceId(value){
 function calculateCost(kind, body){
   if (kind === "music") return 1.5;
   if (kind === "sfx") return sfxPricing.quote({ duration: body.duration_seconds ?? body.durationSeconds }).internalCredits;
+  // Charged for the length the request gives (one minute when unknown); the worker charges the rest of a longer file.
+  if (kind === "transcription") return transcriptionPricing.quote({ duration: body.durationSeconds || body.duration || body.audioDurationSeconds }).internalCredits;
   if (kind === "isolation" || kind === "voice-change") {
     const seconds = clampNumber(body.durationSeconds || body.duration || body.audioDurationSeconds, 0, 86400, 0);
     if (!seconds) return 1;
@@ -326,6 +334,7 @@ function buildPromptForRow(kind, body){
   if (kind === "sfx") return sfxText(body).slice(0,500);
   if (kind === "voice") return normalizeDialogue(body.dialogue).map((x)=>x.text).join("\n").slice(0,500);
   if (kind === "isolation") return `Voice isolation${body.fileName ? `: ${body.fileName}` : ""}`;
+  if (kind === "transcription") return `Speech to text${body.fileName ? `: ${body.fileName}` : ""}`;
   if (kind === "voice-change") return `Voice changer${body.fileName ? `: ${body.fileName}` : ""}`;
   return String(body.prompt || body.title || "Music generation").slice(0,500);
 }

@@ -8,3 +8,24 @@ Before submitting, replace `REPLACE_WITH_DEMO_VIDEO_LINK` in `hansora-automation
     cd chatgpt-app/hansora-automation && zip -r -X ../hansora-automation.zip plugin.json mcp.json assets
 
 The review test cases use the demo account's AI employee "Demo Bakery".
+
+# Hansora Music & Sounds ChatGPT app package
+
+Upload `hansora-music.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/music/app/mcp`. It runs on the Hansora AI server (netlify/functions/hansora-mcp.mjs) with the same login and credits, and shows only music and sound effects (lib/hansora-mcp/apps.mjs). To test it in ChatGPT developer mode, add the connector `https://hansora.co/music/mcp`.
+
+Before submitting, replace `REPLACE_WITH_DEMO_VIDEO_LINK` in `hansora-music/plugin.json` with the demo video link and rebuild the ZIP:
+
+    cd chatgpt-app/hansora-music && zip -r -X ../hansora-music.zip plugin.json mcp.json assets
+
+Domain verification: if the portal shows the same challenge token as `netlify/functions/openai-apps-challenge.mjs`, nothing changes. If it shows a different token, do not replace the existing one: the app needs its own hostname (OpenAI's submission docs).
+
+
+# Hansora Audio ChatGPT app package
+
+Upload `hansora-audio.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/audio/app/mcp`. It runs on the Hansora AI server (netlify/functions/hansora-mcp.mjs) with the same login and credits, and shows only text to speech, speech to text and voice cleaning (lib/hansora-mcp/apps.mjs). To test it in ChatGPT, add the custom MCP server `https://hansora.co/audio/mcp` and turn Hansora AI off while testing (its tools have the same names).
+
+Speech to text and voice cleaning need an audio file attached in the chat (MP3, WAV, M4A, AAC, OGG or FLAC). Speech to text costs 1.2 credits per started minute of audio.
+
+    cd chatgpt-app/hansora-audio && zip -r -X ../hansora-audio.zip plugin.json mcp.json assets
