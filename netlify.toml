@@ -445,3 +445,10 @@ function = "link-preview"
   to = "/automation.html"
   status = 200
 
+
+# Generated audio served from hansora.co (the ChatGPT card plays it from here): some networks load Supabase
+# storage slowly or not at all, while hansora.co loads normally. Only generated audio files, read-only.
+[[redirects]]
+  from = "/media/generated-audio/*"
+  to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/audio/generated/:splat"
+  status = 200
