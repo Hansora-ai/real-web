@@ -147,6 +147,40 @@ export async function handler(event){
     // A photo, video or shared post the AI could understand is answered too; a story mention is not.
     const aiText=String(message.text||'').trim()||(message.kind!=='story_mention'?understood?.aiText||'':'');
     if(!aiText){await markProcessed(webhook.id,account.business_id);return json(200,{ok:true,no_text:true});}
+    // An active comment or DM automation: button taps are counted, "talk to a person" hands over, and the next step runs.
+    let flowChecked=false,flowInstruction='';
+    const runFlowSession=async()=>{
+      flowChecked=true;
+      const session=take(await sessionP);
+      if(!session)return{};
+
+      // Count button taps for the automation's per-step results.
+      const tappedAction=clickedActionId(message.quickReplyPayload);
+      if(tappedAction){const flowForStats=await first(`/rest/v1/automation_comment_workflows?id=eq.${session.workflow_id}&select=dm_steps&limit=1`).catch(()=>null);await recordFlowEvent({businessId:account.business_id,workflowId:session.workflow_id,sessionId:session.id,nodeId:nodeForAction(flowForStats?.dm_steps,tappedAction)?.id||'',actionId:tappedAction,eventType:'click',idempotencyKey:`click:${message.externalEventId}`});}
+      const labels=Array.isArray(session.context?.handoff_labels)?session.context.handoff_labels:[];
+      const wantsHandoff=message.quickReplyPayload==='HANSORA_HANDOFF'||labels.some(label=>label.toLocaleLowerCase()===String(message.text||'').trim().toLocaleLowerCase());
+      if(wantsHandoff){
+        await serviceUpdate('automation_flow_sessions',`id=eq.${session.id}`,{conversation_id:conversation.id,status:'human_handling',updated_at:new Date().toISOString()});
+        await serviceUpdate('automation_conversations',`id=eq.${conversation.id}`,{ai_enabled:false,status:'needs_attention',summary:'Customer requested a person from an Instagram comment flow.'});
+        await serviceInsert('automation_messages',{business_id:account.business_id,conversation_id:conversation.id,idempotency_key:`flow-handoff-request:${message.externalEventId}`,direction:'internal',sender_type:'system',content_type:'text',content:'Customer requested a person.',status:'received',billable:false,provider:'hansora',metadata:{flow_session_id:session.id},occurred_at:new Date().toISOString()},{ignoreDuplicates:true});
+        await markProcessed(webhook.id,account.business_id);return{response:json(200,{ok:true,handoff:true})};
+      }
+      // During a Smart delay the automation is paused, not the conversation: the AI answers what they wrote, and
+      // the automation continues by itself when the wait is over.
+      const workflow=await first(`/rest/v1/automation_comment_workflows?id=eq.${session.workflow_id}&business_id=eq.${account.business_id}&select=*&limit=1`);
+      if(workflow&&['awaiting_reply','running'].includes(session.status)){
+        const advanced=await executeFlowAdvance({session,workflow,inboundText:message.text,inboundPayload:message.quickReplyPayload,canUseInbound:true,account,accessToken:accessTokenPlain,conversation,recipientId:message.senderId,deps:{startFlow:args=>flowStarter(args)}});
+        if(advanced.handled){await markProcessed(webhook.id,account.business_id);return{response:json(200,{ok:true,flow_advanced:true,status:advanced.plan.status})};}
+        return{flowInstruction:advanced.aiAction?.instruction||''};
+      }else if(workflow&&session.status==='ai_active'){
+        const node=(Array.isArray(workflow.dm_steps)?workflow.dm_steps:[])[session.current_node_index];
+        return{flowInstruction:node?.type==='ai'?String(node.instruction||''):''};
+      }
+      return{};
+    };
+    // A tap on a button the automation sent still gets the automation's answer when AI replies are off or the chat is
+    // paused (for example after the owner replied from the Instagram app): the customer asked the automation, not the AI.
+    if(clickedActionId(message.quickReplyPayload)){const flow=await runFlowSession();if(flow.response)return flow.response;flowInstruction=flow.flowInstruction||'';}
     if(settings.automatic_replies===false||!conversation.ai_enabled||['human_handling','resolved','archived'].includes(conversation.status)){await sendWaitingNote({businessId:account.business_id,conversation,settings,provider:'instagram',send:text=>sendInstagramText({instagramUserId:account.provider_resource_id,recipientId:message.senderId,text,accessToken:decryptSecret(credential)})});await markProcessed(webhook.id,account.business_id);return json(200,{ok:true,ai_skipped:true});}
 
     pendingReply={businessId:account.business_id,conversationId:conversation.id,customer:contact.display_name,channel:'Instagram DM'};
@@ -160,32 +194,7 @@ export async function handler(event){
       flagFailedReply({...late,eventId}).catch(()=>null);
       serviceUpdate('automation_webhook_events',`id=eq.${encodeURIComponent(eventId)}`,{status:'failed',last_error:'reply_took_too_long'}).catch(()=>null);
     },180000);
-    const session=take(await sessionP);
-    let flowInstruction='';
-    if(session){
-      // Count button taps for the automation's per-step results.
-      const tappedAction=clickedActionId(message.quickReplyPayload);
-      if(tappedAction){const flowForStats=await first(`/rest/v1/automation_comment_workflows?id=eq.${session.workflow_id}&select=dm_steps&limit=1`).catch(()=>null);await recordFlowEvent({businessId:account.business_id,workflowId:session.workflow_id,sessionId:session.id,nodeId:nodeForAction(flowForStats?.dm_steps,tappedAction)?.id||'',actionId:tappedAction,eventType:'click',idempotencyKey:`click:${message.externalEventId}`});}
-      const labels=Array.isArray(session.context?.handoff_labels)?session.context.handoff_labels:[];
-      const wantsHandoff=message.quickReplyPayload==='HANSORA_HANDOFF'||labels.some(label=>label.toLocaleLowerCase()===String(message.text||'').trim().toLocaleLowerCase());
-      if(wantsHandoff){
-        await serviceUpdate('automation_flow_sessions',`id=eq.${session.id}`,{conversation_id:conversation.id,status:'human_handling',updated_at:new Date().toISOString()});
-        await serviceUpdate('automation_conversations',`id=eq.${conversation.id}`,{ai_enabled:false,status:'needs_attention',summary:'Customer requested a person from an Instagram comment flow.'});
-        await serviceInsert('automation_messages',{business_id:account.business_id,conversation_id:conversation.id,idempotency_key:`flow-handoff-request:${message.externalEventId}`,direction:'internal',sender_type:'system',content_type:'text',content:'Customer requested a person.',status:'received',billable:false,provider:'hansora',metadata:{flow_session_id:session.id},occurred_at:new Date().toISOString()},{ignoreDuplicates:true});
-        await markProcessed(webhook.id,account.business_id);return json(200,{ok:true,handoff:true});
-      }
-      // During a Smart delay the automation is paused, not the conversation: the AI answers what they wrote, and
-      // the automation continues by itself when the wait is over.
-      const workflow=await first(`/rest/v1/automation_comment_workflows?id=eq.${session.workflow_id}&business_id=eq.${account.business_id}&select=*&limit=1`);
-      if(workflow&&['awaiting_reply','running'].includes(session.status)){
-        const advanced=await executeFlowAdvance({session,workflow,inboundText:message.text,inboundPayload:message.quickReplyPayload,canUseInbound:true,account,accessToken:accessTokenPlain,conversation,recipientId:message.senderId,deps:{startFlow:args=>flowStarter(args)}});
-        if(advanced.handled){await markProcessed(webhook.id,account.business_id);return json(200,{ok:true,flow_advanced:true,status:advanced.plan.status});}
-        flowInstruction=advanced.aiAction?.instruction||'';
-      }else if(workflow&&session.status==='ai_active'){
-        const node=(Array.isArray(workflow.dm_steps)?workflow.dm_steps:[])[session.current_node_index];
-        flowInstruction=node?.type==='ai'?String(node.instruction||''):'';
-      }
-    }
+    if(!flowChecked){const flow=await runFlowSession();if(flow.response)return flow.response;flowInstruction=flow.flowInstruction||'';}
 
     // One answer per turn: a newer message from the customer answers for both; an earlier photo still being read is
     // waited for, so this answer knows about it.
