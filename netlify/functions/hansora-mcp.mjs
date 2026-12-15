@@ -1871,6 +1871,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         media_type: model.id === 'transcription' ? 'text' : 'audio',
         status: 'queued',
         prompt: payload.prompt || input.text || input.title || '',
+        next_step: CARD_FOLLOWS_RUN,
         provider: result
       });
     } catch (error) { return toolError(error, 'create'); }
@@ -1892,7 +1893,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       }
       // The assistant checking a run it started recently: the card that started it already shows it, so this
       // call's card is drawn as one slim line, and the assistant is told again that it need not check.
-      const startedHere = /-mcp-/.test(run_id) && Date.now() - Date.parse(generation.created_at || '') < CHECK_CARD_WINDOW_MS;
+      // Hansora Audio always draws the full card: ChatGPT there often checks right after starting, and the card of
+      // the check is then the only one shown.
+      const startedHere = app.id !== 'audio' && /-mcp-/.test(run_id) && Date.now() - Date.parse(generation.created_at || '') < CHECK_CARD_WINDOW_MS;
       const slim = (value) => (startedHere && value && typeof value === 'object' ? { ...value, card_view: 'compact' } : value);
       // The card refreshes through this tool every few seconds; never query model health here.
       const unavailable = new Set();
