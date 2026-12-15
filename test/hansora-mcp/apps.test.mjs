@@ -182,3 +182,87 @@ test('the Music & Sounds login details name its own address; Hansora AI\'s stay 
   assert.equal(response.status, 401);
   assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/music\/app\/mcp"/);
 });
+
+// ---- Hansora Audio (/audio/app/mcp, tested in developer mode at /audio/mcp) ----
+
+const AUDIO_URL = 'https://hansora.co/audio/app/mcp';
+
+test('Hansora Audio shows only its speech tools, takes attached files, with no buying', async () => {
+  for (const url of [AUDIO_URL, 'https://hansora.co/audio/mcp']) {
+    const surface = await appSurface(url);
+    assert.equal(surface.serverInfo.name, 'Hansora Audio');
+    assert.deepEqual(surface.tools.map((tool) => tool.name).sort(), [...APPS.audio.tools].sort());
+    assert.equal(APPS.audio.tools.length, 8);
+    assert.match(surface.instructions, /cannot purchase credits or take payments/);
+    assert.doesNotMatch(JSON.stringify({ tools: surface.tools, resources: surface.resources }), /pricing|checkout|top.?up|buy|(?<!cannot )purchase|upgrade/i);
+    const tool = (name) => surface.tools.find((item) => item.name === name);
+    assert.deepEqual(tool('create_audio').inputSchema.properties.audio_tool_id.enum, ['voice', 'isolation', 'transcription']);
+    assert.deepEqual(tool('create_audio')._meta['openai/fileParams'], ['audio_files']);
+    assert.deepEqual(tool('create_audio').annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true });
+    for (const name of ['list_models', 'get_model', 'quote_generation', 'get_account', 'list_audio_voices']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
+    assert.deepEqual(surface.resources, BEFORE.resources);
+  }
+});
+
+test('Hansora Audio lists its three tools; Hansora AI does not list speech to text', async () => {
+  const listed = async (url) => {
+    const opened = await openApp(url);
+    try { return JSON.parse((await opened.call('list_models', {})).content[0].text); } finally { await opened.close(); }
+  };
+  const ids = (value) => JSON.stringify(value);
+  const audio = await listed(AUDIO_URL);
+  for (const id of ['"voice"', '"isolation"', '"transcription"']) assert.match(ids(audio), new RegExp(id));
+  assert.doesNotMatch(ids(audio), /"music"|"sound-effects"|"seedance/);
+  assert.doesNotMatch(ids(await listed('https://hansora.co/mcp')), /"transcription"/);
+});
+
+test('Hansora Audio sends an attached file to speech to text through the checked runner', async () => {
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp(AUDIO_URL);
+    try {
+      const result = await opened.call('create_audio', {
+        audio_tool_id: 'transcription',
+        audio_files: [{ download_url: 'https://files.example.com/a/interview.mp3', file_id: 'file_1', mime_type: 'audio/mpeg', file_name: 'interview.mp3' }]
+      });
+      assert.notEqual(result.isError, true, JSON.stringify(result));
+      assert.equal(JSON.parse(result.content[0].text).media_type, 'text');
+      const call = sent.find((item) => item.url.endsWith('/.netlify/functions/safe-run'));
+      assert.equal(call.body.target_endpoint, '/.netlify/functions/run-audio');
+      assert.equal(call.body.model_id, 'transcription');
+      assert.equal(call.body.payload.kind, 'transcription');
+      assert.equal(call.body.payload.audio_url, 'https://files.example.com/a/interview.mp3');
+      assert.equal(call.body.payload.fileType, 'audio/mpeg');
+      const quote = JSON.parse((await opened.call('quote_generation', { model_id: 'transcription', audio_duration_seconds: 125 })).content[0].text);
+      assert.equal(quote.displayed_credits ?? quote.displayedCredits ?? quote.credits, 3.6);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Hansora Audio refuses music, sound effects, images and videos before anything starts', async () => {
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp(AUDIO_URL);
+    try {
+      for (const [name, args] of [
+        ['get_model', { model_id: 'music' }],
+        ['quote_generation', { model_id: 'sound-effects' }],
+        ['quote_generation', { model_id: 'nano-banana-3' }],
+        ['create_audio', { audio_tool_id: 'music', prompt: 'x' }]
+      ]) {
+        const result = await opened.call(name, args);
+        assert.equal(result.isError, true, name);
+      }
+      assert.equal(sent.length, 0);
+    } finally { await opened.close(); }
+  });
+});
+
+test('the Hansora Audio login details name its own address', async () => {
+  for (const path of ['/audio/app/mcp', '/audio/mcp']) {
+    const audio = await (await oauthMetadata(new Request(`https://hansora.co/.well-known/oauth-protected-resource${path}`))).json();
+    assert.equal(audio.resource, `https://hansora.co${path}`);
+    assert.equal(audio.resource_name, 'Hansora Audio MCP');
+  }
+  const response = await hansoraMcp(new Request(AUDIO_URL, { method: 'POST', body: '{}' }), {});
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/audio\/app\/mcp"/);
+});

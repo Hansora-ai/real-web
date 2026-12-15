@@ -190,7 +190,11 @@ function presentGeneration(generation, runId, unavailable = new Set()) {
       // Some ChatGPT apps cannot show the card; then the assistant once built a download link itself and
       // got it wrong. Hand it the exact link to pass on.
       link_for_user: generation.result_url,
-      next_step: [
+      next_step: meta.media_type === 'text' ? [
+        'The transcript is ready and is in meta.transcript (the card shows it too). Do what the user asked with it: show it, or summarise, translate or format it. Do not call any tool again for this.',
+        meta.transcript_truncated ? `The transcript is long and meta.transcript holds only its start; the whole text is in this file: ${generation.result_url} .` : `The text file to download is: ${generation.result_url} . Never build, shorten or change a link yourself.`,
+        RESULT_LINE
+      ].join(' ') : [
         `The result is ready. Give the user this exact link to open or download it, copied character for character: ${generation.result_url} . Never build, shorten or change a link yourself.`,
         RESULT_LINE,
         meta.henshin_model === 'lite' ? 'Only if they are not satisfied, offer to redo it with Henshin, the stronger version, and tell them its price from quote_generation; do not offer it otherwise.' : ''
@@ -1106,7 +1110,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     const result = await callback(input, extra);
     if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
     keepPhotosOfSentBack(name, input, result);
-    recordToolEvent(userId, name, input, result, waitUntil);
+    recordToolEvent(userId, name, input, result, waitUntil, app.id);
     return result;
   }) : undefined);
   // A request Hansora sends back to ChatGPT with another model or a question keeps its photos for a few minutes, so
@@ -1834,7 +1838,12 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       const model = getModel(input.audio_tool_id);
       if (!model || model.category !== 'audio') throw new Error('unsupported_audio_tool');
       const runId = `${userId}-mcp-audio-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      const payload = buildAudioPayload(input.audio_tool_id, input, userId, runId);
+      // Hansora Audio takes the file the user attached in ChatGPT (audio_files); it is copied to Hansora's storage
+      // so the link ends in the file's real extension, like attachments to create_generation.
+      const attached = !input.audio_url && Array.isArray(input.audio_files) && input.audio_files.length
+        ? (await storeGenerationFiles({ audio_files: input.audio_files.slice(0, 1) })).audio_urls[0]
+        : '';
+      const payload = buildAudioPayload(input.audio_tool_id, attached ? { ...input, audio_url: attached } : input, userId, runId);
       const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
       const response = await fetch(`${origin}/.netlify/functions/safe-run`, {
         method: 'POST',
@@ -1859,7 +1868,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         run_id: runId,
         model_id: model.id,
         model_name: model.name,
-        media_type: 'audio',
+        media_type: model.id === 'transcription' ? 'text' : 'audio',
         status: 'queued',
         prompt: payload.prompt || input.text || input.title || '',
         provider: result
@@ -1955,10 +1964,10 @@ function tokenClaims(token) {
 
 // Failures before any tool runs (login, Hansora down, a crash) never reach the tool log, yet ChatGPT
 // shows them to the user as "internal error". Record them under the user so we can see how often.
-function recordConnectionEvent(token, outcome, waitUntil, details = {}) {
+function recordConnectionEvent(token, outcome, waitUntil, details = {}, app = 'main') {
   const claims = tokenClaims(token);
   if (typeof claims.sub !== 'string' || !claims.sub) return;
-  recordToolEvent(claims.sub, 'connection', {}, { isError: true, structuredContent: { error: outcome, ...details } }, waitUntil);
+  recordToolEvent(claims.sub, 'connection', {}, { isError: true, structuredContent: { error: outcome, ...details } }, waitUntil, app);
 }
 
 export default async function hansoraMcp(request, context) {
@@ -1975,7 +1984,7 @@ export default async function hansoraMcp(request, context) {
     user = await authenticateToken(token);
   } catch (error) {
     if (error instanceof AuthUnavailableError) {
-      recordConnectionEvent(token, 'auth_unavailable', waitUntil);
+      recordConnectionEvent(token, 'auth_unavailable', waitUntil, {}, appForUrl(request.url).id);
       console.warn('hansora_mcp_request', JSON.stringify({ requestId, method: request.method, protocolVersion, tokenProvided: true, authenticated: null, status: 503, durationMs: Date.now() - startedAt }));
       return withCors(temporarilyUnavailable());
     }
@@ -1994,7 +2003,7 @@ export default async function hansoraMcp(request, context) {
     // An expired token is normal (ChatGPT refreshes it); a rejected one that has not expired is a broken login.
     if (token) {
       const expiresAt = Number(tokenClaims(token).exp) * 1000;
-      recordConnectionEvent(token, Number.isFinite(expiresAt) && expiresAt < Date.now() ? 'token_expired' : 'login_rejected', waitUntil);
+      recordConnectionEvent(token, Number.isFinite(expiresAt) && expiresAt < Date.now() ? 'token_expired' : 'login_rejected', waitUntil, {}, appForUrl(request.url).id);
     }
     return withCors(authenticationRequired(appForUrl(request.url)));
   }
@@ -2003,10 +2012,10 @@ export default async function hansoraMcp(request, context) {
   try {
     response = withCors(await handler.fetch(request, { authInfo }));
   } catch (error) {
-    recordConnectionEvent(token, 'server_error', waitUntil, { reason: String(error?.message || error) });
+    recordConnectionEvent(token, 'server_error', waitUntil, { reason: String(error?.message || error) }, appForUrl(request.url).id);
     throw error;
   }
-  if (response.status >= 500) recordConnectionEvent(token, 'server_error', waitUntil, { reason: `status ${response.status}` });
+  if (response.status >= 500) recordConnectionEvent(token, 'server_error', waitUntil, { reason: `status ${response.status}` }, appForUrl(request.url).id);
   console.info('hansora_mcp_request', JSON.stringify({
     requestId,
     method: request.method,
@@ -2020,5 +2029,6 @@ export default async function hansoraMcp(request, context) {
 }
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
-// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds (/music/mcp: its developer-mode test connector).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp'] };
+// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds and /audio/app/mcp Hansora Audio (/music/mcp, /audio/mcp:
+// their developer-mode test connectors).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp'] };
