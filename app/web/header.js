@@ -540,7 +540,6 @@
   const AUDIO_MENU_ITEMS = [
     { label: 'Text to speech', href: '/audio.html?tool=text-to-speech', icon: 'T2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Generate voice from text' },
     { label: 'Voice isolater', href: '/audio.html?tool=voice-isolater', icon: 'VI', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/19.png', note: 'Separate clean vocals' },
-    { label: 'Voice changer', href: '/audio.html?tool=voice-changer', icon: 'VC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/28.png', note: 'Transform a voice' },
     { label: 'Song Creation', href: '/audio.html?tool=song-creation', icon: 'SC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/20.png', note: 'Create music tracks' },
     { label: 'Sound effects', href: '/audio.html?tool=sound-effects', icon: 'SE', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Any sound from text' },
   ];

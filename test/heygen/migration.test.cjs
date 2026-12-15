@@ -77,7 +77,9 @@ function fixture(options = {}) {
   const launcher = load('run-heygen-avatar.js'), checker = load('heygen-check.js');
   return { state, calls, get row() { return row; }, get balance() { return balance; }, get debits() { return debits; }, get refunds() { return refunds; },
     async submit(model = 'avatar_iii', extra = {}) {
-      const response = await launcher.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token', ...(options.website ? { origin: 'https://hansora.co' } : {}) }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
+      // The submitter (used by app-lipsync.mjs and heygen-check.js); options.public calls the public run-heygen-avatar entry.
+      const entry = options.public ? launcher.handler : launcher.submit;
+      const response = await entry({ httpMethod: 'POST', headers: { authorization: 'Bearer owner-token', ...(options.website ? { origin: 'https://hansora.co' } : {}) }, body: JSON.stringify({ uid: 'owner', run_id: 'run-fixture', model,
         imageUrl: 'https://uploads.test/portrait.png', audioUrl: 'https://uploads.test/audio.mp3', duration_seconds: 5.2, ...extra }) });
       return JSON.parse(response.body);
     },
@@ -257,11 +259,14 @@ test('Avatar IV: a run with no video id after 30 minutes is closed as failed and
   assert.equal(f.debits, 0); assert.equal(f.refunds, 0);
 });
 
-test('Lipsync Avatar is refused on the website (nothing charged or sent to HeyGen); the phone app keeps it', async () => {
+test('the public run-heygen-avatar entry is refused for everyone (nothing charged or sent to HeyGen); the app uses app-lipsync', async () => {
   const app = fixture(), ok = await app.submit('avatar_v');
   assert.equal(ok.submitted, true);
-  const f = fixture({ website: true }), result = await f.submit('avatar_v');
-  assert.equal(result.submitted, false);
-  assert.equal(f.debits, 0);
-  assert.equal(f.calls.length, 0);
+  for (const options of [{ public: true, website: true }, { public: true }]) {
+    const f = fixture(options), response = await f.submit('avatar_v');
+    assert.equal(f.debits, 0);
+    assert.equal(f.calls.length, 0);
+    assert.equal(response.submitted, false);
+    assert.match(response.error, /no longer available/);
+  }
 });
