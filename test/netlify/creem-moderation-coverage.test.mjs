@@ -13,6 +13,7 @@ import { isModeratedGenerator } from '../../lib/content-safety/creem-moderation.
 const dir = fileURLToPath(new URL('../../netlify/functions/', import.meta.url));
 const NOT_IMAGE_OR_VIDEO = {
   'caption-studio-token': 'speech-to-text subtitles, no AI image or video',
+  'audio-eleven-background': 'audio worker (speech, speech to text); charges the rest of a long transcription, no image or video',
   'automation-phone-line': 'phone numbers for Hansora Automation',
   'automation-test-chat': 'text chat test for Hansora Automation',
   'hansora-mcp': 'ChatGPT plugin; its generations go through safe-run to run-* generators',

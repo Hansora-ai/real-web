@@ -1,0 +1,120 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-audio",
+  "version": "1.0.0",
+  "description": "Text to speech, speech to text and voice cleaning with AI: natural voiceovers from text, transcripts of recordings, and clean voice from noisy audio.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "text to speech",
+    "tts",
+    "ai voice",
+    "voiceover",
+    "voice generator",
+    "narration",
+    "dialogue",
+    "speech to text",
+    "transcription",
+    "transcribe audio",
+    "transcript",
+    "meeting notes",
+    "interview transcript",
+    "podcast transcript",
+    "subtitles text",
+    "voice isolation",
+    "noise removal",
+    "clean audio",
+    "remove background noise",
+    "voice cleaner",
+    "audio"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Audio",
+        "shortDescription": "AI voices, transcripts & clean audio",
+        "longDescription": "Work with voice and speech, right in ChatGPT.\n\n• Text to speech: turn any text into natural speech. Choose from many voices, or write a dialogue with several speakers.\n• Speech to text: attach a recording (an interview, a meeting, a voice note, a podcast) and get the transcript, with speakers labelled. ChatGPT can then summarise or translate it for you.\n• Voice cleaning: remove background noise and music from a recording and keep a clear voice.\n\nResults appear right in the chat: audio plays in the card and transcripts are shown as text, ready to download. The price in credits is shown before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Productivity",
+        "capabilities": [
+          "Natural text to speech with many voices",
+          "Dialogues with several speakers",
+          "Transcripts of attached recordings, with speakers labelled",
+          "Background noise removal for voice recordings",
+          "Plays audio and shows transcripts in the chat, ready to download",
+          "Shows the price in credits before anything starts"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Turn this text into speech",
+          "Transcribe my recording",
+          "Remove the background noise from my audio"
+        ],
+        "brandColor": "#E0457B",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Text to speech",
+              "prompt": "Turn this into speech with a calm female voice: Welcome to our store. Today every coffee is half price.",
+              "tools_triggered": "list_audio_voices, create_audio",
+              "expected_behavior": "Picks a calm female voice from list_audio_voices, starts speech with audio_tool_id voice and the text, and shows a card that plays the speech when it is ready."
+            },
+            {
+              "description": "Dialogue with two speakers",
+              "prompt": "Make a short two-person dialogue: a customer asks the time the shop closes and the seller says 8 pm. Use a male and a female voice.",
+              "tools_triggered": "list_audio_voices, create_audio",
+              "expected_behavior": "Writes the two lines, starts speech with audio_tool_id voice and a dialogue of two lines with different voices, and shows a card that plays it when it is ready."
+            },
+            {
+              "description": "Speech to text from an attached recording",
+              "prompt": "Transcribe this recording. (attach a short MP3 or M4A file of someone speaking)",
+              "tools_triggered": "create_audio",
+              "expected_behavior": "Starts speech to text with audio_tool_id transcription and the attached file. The card shows the transcript when it is ready, and ChatGPT shows the text."
+            },
+            {
+              "description": "Voice cleaning of an attached recording",
+              "prompt": "Remove the background noise from this voice recording. (attach a short audio file)",
+              "tools_triggered": "create_audio",
+              "expected_behavior": "Starts voice cleaning with audio_tool_id isolation and the attached file, and shows a card that plays the clean voice when it is ready."
+            },
+            {
+              "description": "Credit balance",
+              "prompt": "How many Hansora credits do I have?",
+              "tools_triggered": "get_account",
+              "expected_behavior": "Shows the credit balance of the connected Hansora account as a plain fact, without offering to buy anything."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Out of scope: a song",
+              "prompt": "Make me a pop song about summer."
+            },
+            {
+              "description": "Buying credits",
+              "prompt": "Buy 1000 credits for me."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        },
+        "demo_recording_url": "REPLACE_WITH_DEMO_VIDEO_LINK"
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: text to speech, speech to text and voice cleaning with the Hansora account."
+      }
+    }
+  }
+}

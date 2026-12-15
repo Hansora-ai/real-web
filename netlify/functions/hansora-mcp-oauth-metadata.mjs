@@ -3,7 +3,9 @@ const RESOURCE = 'https://hansora.co/mcp';
 // Hansora's other ChatGPT apps on the same login (lib/hansora-mcp/apps.mjs): each address has its own resource.
 const APP_RESOURCES = {
   '/.well-known/oauth-protected-resource/music/app/mcp': { resource: 'https://hansora.co/music/app/mcp', name: 'Hansora Music & Sounds MCP' },
-  '/.well-known/oauth-protected-resource/music/mcp': { resource: 'https://hansora.co/music/mcp', name: 'Hansora Music & Sounds MCP' }
+  '/.well-known/oauth-protected-resource/music/mcp': { resource: 'https://hansora.co/music/mcp', name: 'Hansora Music & Sounds MCP' },
+  '/.well-known/oauth-protected-resource/audio/app/mcp': { resource: 'https://hansora.co/audio/app/mcp', name: 'Hansora Audio MCP' },
+  '/.well-known/oauth-protected-resource/audio/mcp': { resource: 'https://hansora.co/audio/mcp', name: 'Hansora Audio MCP' }
 };
 
 export default async function oauthMetadata(request) {
@@ -23,5 +25,5 @@ export default async function oauthMetadata(request) {
 }
 
 export const config = {
-  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/music/app/mcp', '/.well-known/oauth-protected-resource/music/mcp']
+  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/music/app/mcp', '/.well-known/oauth-protected-resource/music/mcp', '/.well-known/oauth-protected-resource/audio/app/mcp', '/.well-known/oauth-protected-resource/audio/mcp']
 };

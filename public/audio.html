@@ -1199,6 +1199,8 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       return `/.netlify/functions/audio-download?url=${encodeURIComponent(url)}&name=${encodeURIComponent((name || 'hansora-audio').replace(/[^a-z0-9._-]+/gi,'-').slice(0,80) || 'hansora-audio')}`;
     }
     function renderAudioControls(url, name, index){
+      // Speech to text (Hansora Audio in ChatGPT) saves a .txt transcript, not a sound.
+      if (/\.txt(?:$|\?)/i.test(String(url || ''))) return `<div class="audio-actions mt-4"><a class="get-btn rounded-full px-5 py-2 text-xs font-bold inline-flex" href="${escapeHtml(url)}" target="_blank" rel="noopener">TXT</a></div>`;
       const playerUrl = audioPlayerUrl(url);
       const label = index ? `Track ${index + 1}` : '';
       const downloadUrl = audioDownloadUrl(url, index ? `${name}-track-${index + 1}` : name);

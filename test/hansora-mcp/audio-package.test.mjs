@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { APPS } from '../../lib/hansora-mcp/apps.mjs';
+
+const read = (name) => JSON.parse(readFileSync(new URL(`../../chatgpt-app/hansora-audio/${name}`, import.meta.url), 'utf8'));
+
+test('the Hansora Audio package points to its own address and matches its tools', () => {
+  const plugin = read('plugin.json');
+  const servers = Object.values(read('mcp.json').mcpServers);
+  assert.equal(servers.length, 1);
+  assert.equal(servers[0].url, `https://hansora.co${APPS.audio.path}`);
+  const openai = plugin.extensions['com.openai'];
+  assert.equal(openai.interface.displayName, APPS.audio.name);
+  assert.ok(plugin.keywords.length <= 25);
+  const cases = openai.review.test_cases;
+  assert.equal(cases.positive.length, 5);
+  assert.equal(cases.negative.length, 3);
+  for (const item of cases.positive) {
+    for (const tool of item.tools_triggered.split(',').map((name) => name.trim())) assert.ok(APPS.audio.tools.includes(tool), tool);
+  }
+  // Reviewer logins go only into the OpenAI portal, never into the package.
+  const text = JSON.stringify(plugin);
+  assert.doesNotMatch(text, /test_credentials|reviewer_instructions|password/i);
+  assert.doesNotMatch(text, /pricing|checkout|top.?up|upgrade/i);
+});
