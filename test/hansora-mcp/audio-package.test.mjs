@@ -12,6 +12,10 @@ test('the Hansora Audio package points to its own address and matches its tools'
   assert.equal(servers[0].url, `https://hansora.co${APPS.audio.path}`);
   const openai = plugin.extensions['com.openai'];
   assert.equal(openai.interface.displayName, APPS.audio.name);
+  // Portal rules: a subtitle of at most 30 characters, and no prices in the listing.
+  assert.ok(openai.interface.shortDescription.length <= 30);
+  assert.doesNotMatch(JSON.stringify(openai.interface), /price|credit/i);
+  assert.doesNotMatch(JSON.stringify(openai.review.test_cases), /credit|buy/i);
   assert.ok(plugin.keywords.length <= 25);
   const cases = openai.review.test_cases;
   assert.equal(cases.positive.length, 5);
