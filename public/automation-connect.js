@@ -221,7 +221,8 @@
     finishButton.disabled = false;
     finishButton.textContent = !isLive ? 'Go live' : editing ? 'Save changes' : 'Edit';
     document.querySelector('#review-title').textContent = isLive && !editing ? 'Live now' : isLive ? 'Save your changes' : 'Ready to go live';
-    document.querySelector('#review-help').textContent = isLive && !editing ? 'Your AI employee is answering here. Choose Edit to change the settings.' : isLive ? 'Your AI employee keeps answering with the new settings.' : 'Customers get AI replies as soon as you turn this on.';
+    document.querySelector('#review-help').textContent = isLive && !editing ? (channel === 'instagram' && !checked('#automatic-replies') ? 'Instagram is connected for comments. The AI does not answer messages. Choose Edit to change the settings.' : 'Your AI employee is answering here. Choose Edit to change the settings.') : isLive ? 'Your AI employee keeps answering with the new settings.' : 'Customers get AI replies as soon as you turn this on.';
+    renderDmSwitch();
   }
 
   function validateStep(index) {
@@ -238,7 +239,34 @@
       ['AI replies', yesNo('#automatic-replies')], ['Reply speed', delay]
     ];
     document.querySelector('#connection-review').innerHTML = items.map(([label,value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+    renderDmSwitch();
   }
+
+  // Instagram only, once live: one switch to stop the AI answering messages while comments and comment automations
+  // keep working (Instagram stays connected). It saves the same "Answer new messages" setting as the Replies step.
+  function renderDmSwitch() {
+    const row = document.querySelector('#dm-replies-row');
+    if (!row) return;
+    row.hidden = !(channel === 'instagram' && isLive && !editing);
+    const on = checked('#automatic-replies');
+    document.querySelector('#dm-replies-toggle').checked = on;
+    document.querySelector('#dm-replies-help').textContent = on
+      ? 'Turn off to use only comment automations. Instagram stays connected.'
+      : 'Off: the AI does not answer messages. Comments and comment automations keep working.';
+  }
+  document.querySelector('#dm-replies-toggle')?.addEventListener('change', async event => {
+    const toggle = event.target;
+    const replies = document.querySelector('#automatic-replies');
+    const before = replies.checked;
+    replies.checked = toggle.checked;
+    toggle.disabled = true;
+    errorBox.hidden = true;
+    ui.busy(toggle.checked ? 'Turning on AI replies…' : 'Turning off AI replies…');
+    try { await saveDraftNow(); } catch (error) { showError(error?.message || 'Could not save. Please try again.'); }
+    finally { ui.busy(false); toggle.disabled = false; }
+    if (!errorBox.hidden) replies.checked = before;
+    renderReview(); updateFooter();
+  });
 
   async function saveDraft() {
     ui.busy(isLive ? 'Saving your changes…' : 'Going live…');

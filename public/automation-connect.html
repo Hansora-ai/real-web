@@ -18,7 +18,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="automation-header.css?v=20261127a"><link rel="stylesheet" href="automation-ui.css?v=20261127t">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261127a-web"></script><script defer src="automation-header.js?v=20261202gs"></script><script defer src="automation-connect.js?v=20261203-tt"></script>
+  <script defer src="automation-client.js?v=20261008b"></script><script defer src="automation-ui.js?v=20261127a-web"></script><script defer src="automation-header.js?v=20261202gs"></script><script defer src="automation-connect.js?v=20261215-dm"></script>
 </head>
 <body class="ui" data-automation-page="connect">
   <div id="fb-root"></div>
@@ -61,6 +61,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
         <div class="ui-step" data-connect-step="3" hidden>
           <div class="ui-step-head"><h2 id="review-title">Ready to go live</h2><p id="review-help">Customers get AI replies as soon as you turn this on.</p></div>
           <div class="ui-review" id="connection-review"></div>
+          <div class="ui-setting" id="dm-replies-row" hidden style="margin-top:16px;padding:14px 16px;border:1px solid var(--border);border-radius:12px"><span><strong>AI answers Instagram messages</strong><small id="dm-replies-help">Turn off to use only comment automations. Instagram stays connected.</small></span><input class="ui-switch" id="dm-replies-toggle" type="checkbox" aria-label="AI answers Instagram messages"></div>
         </div>
         <pre id="diagnose-result" hidden style="margin:0 20px 16px;padding:14px;max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;white-space:pre-wrap;user-select:all"></pre>
         <footer class="ui-card-foot setup-actions">
