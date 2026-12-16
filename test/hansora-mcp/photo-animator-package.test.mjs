@@ -28,3 +28,9 @@ test('the Hansora Photo Animator package points to its own address and matches i
   assert.doesNotMatch(text, /test_credentials|reviewer_instructions|password/i);
   assert.doesNotMatch(text, /pricing|checkout|top.?up|upgrade/i);
 });
+
+test('the Photo Animator listing names no other AI model or platform', () => {
+  const plugin = read('plugin.json');
+  const listing = JSON.stringify({ description: plugin.description, keywords: plugin.keywords, interface: plugin.extensions['com.openai'].interface, notes: plugin.extensions['com.openai'].publication });
+  assert.doesNotMatch(listing, /happywan|magi|kling|grok|seedance|veo|openai|chatgpt|gpt/i);
+});

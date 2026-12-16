@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hansora-photo-animator",
   "version": "1.0.0",
-  "description": "AI photo animator: turn any photo into a video. Describe the motion, choose a video model, and watch your photo come to life right in ChatGPT.",
+  "description": "AI photo animator: turn a photo into a short video. Describe the motion and watch your photo come to life.",
   "author": {
     "name": "Hansora",
     "email": "hansora.ai.bot@gmail.com",
@@ -31,15 +31,14 @@
       "interface": {
         "displayName": "Hansora Photo Animator",
         "shortDescription": "AI photo animator to video",
-        "longDescription": "Turn your photos into videos, right in ChatGPT.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. ChatGPT helps you choose the video model that fits:\n\n• HappyWan: the strongest, up to 45 seconds\n• Magi 2: strong, in 1080p, up to 30 seconds\n• Kling 4: powerful, up to 30 seconds\n• Grok: fast and reliable, up to 30 seconds\n\nThe video appears right in the chat, where you can play it, open it or download it, and make a finished video sharper in 1080p.\n\nWorks with the Hansora account you use on hansora.co.",
+        "longDescription": "Turn your photos into short videos.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. Before anything starts, you choose a video model by quality and length, and you see the cost of each.\n\nThe video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
-        "category": "Productivity",
+        "category": "Design",
         "capabilities": [
           "Turns a photo into a video from a short description of the motion",
-          "Lets you choose between HappyWan, Magi 2, Kling 4 and Grok",
-          "Videos up to 45 seconds",
-          "Upload a photo in the chat card when it cannot be attached",
-          "Plays the video in the chat, ready to open or download"
+          "Lets you choose a video model by quality and length",
+          "Lets you pick the photo in the chat card",
+          "Plays the finished video in the chat, ready to download"
         ],
         "websiteURL": "https://hansora.co",
         "supportURL": "https://hansora.co/contact.html",
@@ -106,7 +105,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release: turn a photo into a video with HappyWan, Magi 2, Kling 4 or Grok, played right in ChatGPT."
+        "release_notes": "First release: turn a photo into a short video and play it in the chat."
       }
     }
   }
