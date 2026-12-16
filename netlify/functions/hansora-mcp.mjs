@@ -1026,32 +1026,21 @@ async function refreshFromProvider(userId, generations, origin) {
   return due.length > 0;
 }
 
-// Hansora Ads makes several ads at once, and ChatGPT may draw a card for only one of the calls. Its cards therefore
-// show every ad of the burst as a gallery (the card already polls get_generation, so later ads appear by themselves).
-const GALLERY_APPS = new Set(['ads']);
-
-async function batchFields(userId, runId, app = MAIN_APP) {
+async function batchFields(userId, runId) {
   const rows = await getGenerationBatch(userId, runId).catch(() => []);
-  return batchView(rows, app);
-}
-
-export function batchView(rows, app = MAIN_APP) {
-  if (!Array.isArray(rows) || rows.length < 2) return {};
+  if (rows.length < 2) return {};
   const batch = rows.map(batchItem);
   const count = (status) => batch.filter((item) => item.status === status).length;
   const ready = batch.map((item, index) => ({ ...item, number: index + 1 })).filter((item) => item.status === 'ready');
-  const gallery = GALLERY_APPS.has(app?.id);
   // Each ChatGPT card shows only its own result: ChatGPT already makes one card per generation, so a gallery of the
   // whole burst in every card repeated the same images. ChatGPT still gets the full list as text.
   return {
     batch_summary: [
       `${batch.length} generations were started together in this request: ${count('ready')} ready, ${count('processing')} still generating, ${count('failed')} failed.`,
       ready.length ? `Ready results: ${ready.map((item) => `#${item.number} ${item.result_url}`).join(' ; ')}.` : '',
-      gallery ? 'The card shows all of them together and updates by itself; in your reply also give the user a link to every ready result above, numbered in this order, so none is missed.'
-        : 'Each card shows only its own result; in your reply also give the user a link to every ready result above, numbered in this order, so none is missed.',
+      'Each card shows only its own result; in your reply also give the user a link to every ready result above, numbered in this order, so none is missed.',
       count('processing') ? 'Results that are still generating are not missing: their cards show them by themselves when they are ready. Call get_generation again only when the user asks.' : ''
-    ].filter(Boolean).join(' '),
-    ...(gallery ? { batch } : {})
+    ].filter(Boolean).join(' ')
   };
 }
 
@@ -1875,7 +1864,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         console.warn('hansora_mcp_submit_slow', JSON.stringify({ runId, model: model.id }));
         await keepRecipe();
         return jsonText({
-          ...(await batchFields(userId, runId, app).catch(() => ({}))),
+          ...(await batchFields(userId, runId).catch(() => ({}))),
           ok: true, run_id: runId, model_id: model.id, model_name: model.name, media_type: model.category,
           credits: price ? price.displayedCredits : undefined, status: 'queued', prompt: normalizedInput.prompt,
           aspect_ratio: storedInput.aspect_ratio || null, duration: normalizedInput.duration || null,
@@ -1938,7 +1927,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       }
       await keepRecipe();
       return jsonText({
-        ...(await batchFields(userId, runId, app)),
+        ...(await batchFields(userId, runId)),
         ok: true,
         run_id: runId,
         model_id: model.id,
@@ -2094,7 +2083,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         const upscale = await getUpscaleOf(userId, run_id).catch(() => '');
         if (upscale && upscale !== run_id) presented.upscale_run_id = upscale;
       }
-      return jsonText(slim({ ...presented, ...(await batchFields(userId, run_id, app)) }));
+      return jsonText(slim({ ...presented, ...(await batchFields(userId, run_id)) }));
     } catch (error) { return toolError(error); }
   });
 
