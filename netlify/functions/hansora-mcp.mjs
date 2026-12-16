@@ -1118,8 +1118,7 @@ const ADS_CHOICES = [
   { model_id: 'happywan', name: 'HappyWan', about: 'Top choice: the highest quality at a good price. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45, refer: 'Image 1, Image 2' },
   { model_id: 'seedance25', name: 'Seedance 2.5', about: 'The highest quality, at a higher price. 720p, up to 30 seconds.', resolution: '720p', min: 4, max: 30, refer: '@image1, @image2' },
   { model_id: 'kling40', name: 'Kling 4', about: 'High quality at a normal price. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30, refer: '@image_1, @image_2' },
-  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' },
-  { model_id: 'grok-video', name: 'Grok', about: 'Normal quality, very affordable. The video starts from the product photo. 720p, up to 30 seconds.', resolution: '720p', min: 6, max: 30, even: true, refer: 'the first photo is the opening frame' }
+  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' }
 ];
 
 function choiceOptions(list, asked, count) {
@@ -1146,7 +1145,7 @@ export function adsChoice(duration, count) {
   const options = choiceOptions(ADS_CHOICES, Math.round(Number(duration) || 10), ads);
   return {
     options,
-    other_models: 'Any other Hansora video model (for example one the user heard about) can be used when the user asks for it by name: check it with get_model and quote_generation.',
+    other_models: 'Any other Hansora video model (for example Grok, or one the user heard about) can be used when the user asks for it by name: check it with get_model and quote_generation. Grok takes the first product photo as the opening frame, so it suits text-only ads best.',
     next_step: options.length > 1
       ? 'Unless the user already named a model, show these options exactly in this order, each as: name, its description, then duration, resolution and credits per ad (and the total for all ads). HappyWan is the recommended one: do not recommend another and do not reorder them. Ask which one to use and wait for the answer.'
       : 'Only HappyWan makes an ad this long. Tell the user its credits and start once they agree.'
