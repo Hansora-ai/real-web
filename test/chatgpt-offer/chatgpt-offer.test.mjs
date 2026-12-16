@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { config, db, offerView, previewView, validSince, creditsForPayment, offerCredits, isActive, OFFER_PACKS, OFFER_HOURS, GRACE_MINUTES, STARTER } from '../../lib/business/chatgpt-offer.mjs';
+import { config, db, starterAvailable, offerView, previewView, validSince, creditsForPayment, offerCredits, isActive, OFFER_PACKS, OFFER_HOURS, GRACE_MINUTES, STARTER } from '../../lib/business/chatgpt-offer.mjs';
 import { handle } from '../../netlify/functions/chatgpt-offer.mjs';
 
 const ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', DODO_CHATGPT_STARTER_PRODUCT: 'https://checkout.dodopayments.com/buy/pdt_starter?quantity=1' };
@@ -90,11 +90,11 @@ test('refreshing the page never restarts the timer', async () => {
   assert.equal(b.tables.chatgpt_offers.length, 1);
 });
 
-test('after 8 hours the offer is over for good', async () => {
+test('after 8 hours the +25% is over for good; only the $4.99 starter stays, without a clock', async () => {
   const b = chatgptUser();
   await view(b, T0);
   const expired = await view(b, T0 + 8 * HOUR + 1000);
-  assert.deepEqual(expired, { eligible: true, active: false, used: false });
+  assert.deepEqual(expired, { eligible: true, active: false, starter_only: true, starter: { credits: 45, price_cents: 499, checkout_url: 'https://checkout.dodopayments.com/buy/pdt_starter' } });
   const nextDay = await view(b, T0 + 30 * HOUR);
   assert.equal(nextDay.active, false);
   assert.equal(b.tables.chatgpt_offers.length, 1);
@@ -227,4 +227,35 @@ test('logged-out visitors get the offer without a clock from ?preview=1', async 
   const res = await handle({ httpMethod: 'GET', headers: {}, queryStringParameters: { preview: '1' } }, { env: ENV });
   assert.equal(res.statusCode, 200);
   assert.equal(JSON.parse(res.body).bonus_percent, 25);
+});
+
+test('after the 8 hours a never-paid account can still buy the starter once; then nothing is offered', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  const late = T0 + 30 * HOUR;
+  const store = db(cfg, b.fetchImpl);
+  assert.equal(await starterAvailable(store, U1, late), true);
+  assert.deepEqual(await pay(b, { productId: 'pdt_starter', credits: 45, paidAt: new Date(late).toISOString(), now: late }), { credits: 45, offer: 'starter' });
+  assert.equal(b.tables.chatgpt_offers[0].used_product, 'pdt_starter');
+  // Webhook retry: same answer. Packs after the window stay normal.
+  assert.deepEqual(await pay(b, { productId: 'pdt_starter', credits: 45, paidAt: new Date(late).toISOString(), now: late }), { credits: 45, offer: 'starter' });
+  b.tables.payments.push({ uid: U1, status: 'succeeded', transaction_id: 'pay_1' });
+  assert.deepEqual(await view(b, late + HOUR), { eligible: true, active: false, used: true });
+  assert.equal(await starterAvailable(store, U1, late + HOUR), false);
+});
+
+test('an expired offer of someone who has paid since shows no starter', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  b.tables.payments.push({ uid: U1, status: 'succeeded', transaction_id: 'ru_1' });
+  assert.deepEqual(await view(b, T0 + 9 * HOUR), { eligible: true, active: false, used: true });
+  assert.equal(await starterAvailable(db(cfg, b.fetchImpl), U1, T0 + 9 * HOUR), false);
+});
+
+test('a pack bought after the window gets normal credits and does not use up the offer row', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  const late = T0 + 20 * HOUR;
+  assert.deepEqual(await pay(b, { paidAt: new Date(late).toISOString(), now: late }), { credits: 90, offer: null });
+  assert.equal(b.tables.chatgpt_offers[0].used_at ?? null, null);
 });

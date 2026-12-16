@@ -33,7 +33,7 @@
     en: {
       pill: "Welcome offer: +{p}% credits", pillWaiting: "See offer", ends: "ends in", stripTag: "Welcome offer", strip: "+{p}% FREE credits on your first pack", stripSub: "One time only. When the clock hits zero, it is gone.", anonSub: "For new customers: create a free account and buy before the clock hits zero. One time only.", lostTitle: "Welcome back! Prices are still 30% off", lostText: "The +25% welcome bonus is only for new accounts, in their first 8 hours, so it is not on this one. Every pack is still at our launch price, 30% off.", lostContinue: "Continue: {credits} credits for {price}", lostOk: "See all packs", stripEnds: "Ends in",
       badge: "🎁 +{p}% FREE", cardCredits: "credits", split: "{base} + <b>{free} free</b>", h: "hrs", m: "min", sec: "sec", starterLink: "🎁 Starter pack: {credits} credits for {price}",
-      popTag: "Welcome offer · one time", popTitle: "Try Hansora for just {price}", popText: "A small pack made for your first purchase. You will not find it on the pricing page.",
+      popTag: "Welcome offer · one time", starterTag: "For your first purchase only", popTitle: "Try Hansora for just {price}", popText: "A small pack made for your first purchase. You will not find it on the pricing page.",
       popCredits: "{credits} credits", popOnce: "one payment", popBuy: "Get {credits} credits for {price}", popNo: "No thanks", popEnds: "Offer ends in",
       popFacts: ["Works on Hansora and in ChatGPT", "No subscription", "Credits never expire"], close: "Close welcome offer",
       giftTag: "Welcome gift · first purchase", giftTitle: "A gift for your first pack: {credits} credits for {price}", giftText: "Enough for several videos. Only for your first purchase."
@@ -41,7 +41,7 @@
     ru: {
       pill: "Приветственное предложение: +{p}% кредитов", pillWaiting: "Открыть", ends: "осталось", stripTag: "Приветственное предложение", strip: "+{p}% кредитов В ПОДАРОК к первой покупке", stripSub: "Только один раз. Когда таймер дойдёт до нуля, предложение исчезнет.", anonSub: "Для новых клиентов: создайте бесплатный аккаунт и купите, пока таймер не дошёл до нуля. Только один раз.", lostTitle: "С возвращением! Цены по-прежнему со скидкой 30%", lostText: "Бонус +25% действует только для новых аккаунтов в первые 8 часов, поэтому на этом аккаунте его нет. Все пакеты по-прежнему по стартовой цене со скидкой 30%.", lostContinue: "Продолжить: {credits} кредитов за {price}", lostOk: "Все пакеты", stripEnds: "Осталось",
       badge: "🎁 +{p}% В ПОДАРОК", cardCredits: "кредитов", split: "{base} + <b>{free} в подарок</b>", h: "ч", m: "мин", sec: "сек", starterLink: "🎁 Стартовый пакет: {credits} кредитов за {price}",
-      popTag: "Приветственное предложение · один раз", popTitle: "Попробуйте Hansora всего за {price}", popText: "Небольшой пакет для первой покупки. На странице цен его нет.",
+      popTag: "Приветственное предложение · один раз", starterTag: "Только для первой покупки", popTitle: "Попробуйте Hansora всего за {price}", popText: "Небольшой пакет для первой покупки. На странице цен его нет.",
       popCredits: "{credits} кредитов", popOnce: "разовый платёж", popBuy: "Получить {credits} кредитов за {price}", popNo: "Нет, спасибо", popEnds: "Осталось",
       popFacts: ["Работает на Hansora и в ChatGPT", "Без подписки", "Кредиты не сгорают"], close: "Закрыть предложение",
       giftTag: "Подарок · первая покупка", giftTitle: "Подарок к первой покупке: {credits} кредитов за {price}", giftText: "Хватит на несколько видео. Только для первой покупки."
@@ -49,7 +49,7 @@
     hy: {
       pill: "Ողջույնի առաջարկ՝ +{p}% կրեդիտ", pillWaiting: "Տեսնել", ends: "մնաց", stripTag: "Ողջույնի առաջարկ", strip: "+{p}% ԱՆՎՃԱՐ կրեդիտ առաջին գնման համար", stripSub: "Միայն մեկ անգամ։ Երբ ժամանակը լրանա, առաջարկը կվերանա։", anonSub: "Նոր հաճախորդների համար՝ ստեղծեք անվճար հաշիվ և գնեք, մինչև ժամանակը կլրանա։ Միայն մեկ անգամ։", lostTitle: "Բարի վերադարձ։ Գները դեռ 30% զեղչված են", lostText: "+25% բոնուսը միայն նոր հաշիվների համար է՝ առաջին 8 ժամվա ընթացքում, ուստի այս հաշվում այն չկա։ Բոլոր փաթեթները դեռ մեկնարկային գնով են՝ 30% զեղչով։", lostContinue: "Շարունակել՝ {credits} կրեդիտ {price}-ով", lostOk: "Բոլոր փաթեթները", stripEnds: "Մնաց",
       badge: "🎁 +{p}% ԱՆՎՃԱՐ", cardCredits: "կրեդիտ", split: "{base} + <b>{free} անվճար</b>", h: "ժ", m: "ր", sec: "վ", starterLink: "🎁 Մեկնարկային փաթեթ՝ {credits} կրեդիտ {price}-ով",
-      popTag: "Ողջույնի առաջարկ · մեկ անգամ", popTitle: "Փորձեք Hansora-ն ընդամենը {price}-ով", popText: "Փոքր փաթեթ առաջին գնման համար։ Գների էջում այն չկա։",
+      popTag: "Ողջույնի առաջարկ · մեկ անգամ", starterTag: "Միայն առաջին գնման համար", popTitle: "Փորձեք Hansora-ն ընդամենը {price}-ով", popText: "Փոքր փաթեթ առաջին գնման համար։ Գների էջում այն չկա։",
       popCredits: "{credits} կրեդիտ", popOnce: "մեկանգամյա վճարում", popBuy: "Գնել {credits} կրեդիտ՝ {price}", popNo: "Ոչ, շնորհակալություն", popEnds: "Մնաց",
       popFacts: ["Աշխատում է Hansora-ում և ChatGPT-ում", "Առանց բաժանորդագրության", "Կրեդիտները չեն սպառվում"], close: "Փակել առաջարկը",
       giftTag: "Նվեր · առաջին գնում", giftTitle: "Նվեր առաջին գնման համար՝ {credits} կրեդիտ {price}-ով", giftText: "Բավական է մի քանի տեսանյութի համար։ Միայն առաջին գնման համար։"
@@ -248,7 +248,10 @@
     var cached = readCache(user.id);
     var now = Date.now();
     var freshVisit = cameFromChatgpt() || Boolean(anon);
-    if (cached && !cached.active && !cached.pending && !freshVisit && now - Number(cached.checked_at || 0) < NOT_ELIGIBLE_CACHE_MS) return Promise.resolve(cached);
+    if (cached && !cached.active && !cached.pending && !freshVisit && now - Number(cached.checked_at || 0) < NOT_ELIGIBLE_CACHE_MS && !(cached.starter_only && isPricingPage())) {
+      if (cached.starter_only) startStarterOnly(cached);
+      return Promise.resolve(cached);
+    }
     // A running offer is shown from the cache at once (no flicker between pages); the server still has the last word.
     if (cached && cached.active && Date.parse(cached.expires_at) > now) start(cached);
     else if (cached && cached.pending && !isPricingPage() && !anon) { showWaiting(cached); scheduleGift(cached); }
@@ -271,13 +274,14 @@
       if (promised && isPricingPage()) {
         // The logged-out clock has done its job: from now on the account decides.
         try { localStorage.removeItem(ANON_KEY); } catch (_) {}
-        if (!data.active) {
+        if (!data.active && !data.starter_only) {
           lostUntil = Date.now() + 20000;
           showLostNotice();
         }
-        if (!data.active) { try { localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {} }
+        if (!data.active && !data.starter_only) { try { localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {} }
       }
       if (data.active && Date.parse(data.expires_at) > Date.now()) start(data);
+      else if (data.starter_only && data.starter) startStarterOnly(data);
       else { stop(); if (data.pending && !isPricingPage()) { showWaiting(data); scheduleGift(data); } }
       resumePendingStarter(data);
       return data;
@@ -288,7 +292,7 @@
   function resumePendingStarter(data) {
     var at = 0;
     try { at = Number(localStorage.getItem(PENDING_STARTER_KEY) || 0); localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {}
-    if (!at || Date.now() - at > PENDING_MS || !data || !data.active || !data.starter) return;
+    if (!at || Date.now() - at > PENDING_MS || !data || !(data.active || data.starter_only) || !data.starter) return;
     buyStarter(null);
   }
   // The pricing pages wait for this (at most a moment) before opening a checkout, so a purchase right after signing
@@ -306,7 +310,18 @@
       });
     },
     // Called by the pricing page with the Buy button whose checkout it held back.
-    held: function (button) { if (button) offerContinue(button); }
+    held: function (button) { if (button) offerContinue(button); },
+    // Used by the "out of credits" bar in the pricing popup (header.js): the $4.99 starter while this visitor can
+    // still get it (null otherwise), and the same purchase as the starter popup's Buy button.
+    starterInfo: function () {
+      if (!offer || !offer.starter) return null;
+      return { credits: shown(offer.starter.credits), price: money(offer.starter.price_cents) };
+    },
+    buyStarter: function (button) {
+      if (!offer || !offer.starter) return;
+      track("welcome_starter_buy_clicked", "out_of_credits_bar");
+      buyStarter(button || null);
+    }
   };
   function showLostNotice() {
     if (document.querySelector(".cgo-lost")) return;
@@ -376,6 +391,34 @@
     if (!ticker) ticker = setInterval(render, 1000);
     if (isPricingPage()) armStarterPopup();
   }
+  // The 8 hours ended unused and they never bought: only the $4.99 starter is left, without a clock or the +25%.
+  // On the pricing page: its button above the packs and the popup (once by itself); elsewhere it is only offered
+  // through the out-of-credits popup (header.js uses starterInfo/buyStarter).
+  function startStarterOnly(data) {
+    if (ticker) { clearInterval(ticker); ticker = null; }
+    offer = data;
+    endsAt = 0;
+    if (!isPricingPage()) return;
+    addStyles();
+    renderStarterStrip();
+    ticker = setInterval(renderStarterStrip, 1000);
+    armStarterPopup();
+  }
+  function renderStarterStrip() {
+    if (!offer || !offer.starter) return;
+    var grid = packsGrid();
+    if (!grid) return;
+    if (!strip || !strip.isConnected) {
+      strip = document.createElement("div");
+      strip.className = "cgo-strip cgo-strip-starter";
+      strip.setAttribute("data-cgo", "starter-strip");
+      strip.innerHTML = '<button type="button" class="cgo-starter-link"></button>';
+      grid.parentNode.insertBefore(strip, grid);
+      trackOnce("welcome_starter_only_shown");
+      strip.querySelector(".cgo-starter-link").addEventListener("click", function () { track("welcome_starter_reopened", "starter_only"); openStarter("link"); });
+    }
+    strip.querySelector(".cgo-starter-link").textContent = fill(T().starterLink, { credits: shown(offer.starter.credits), price: money(offer.starter.price_cents) });
+  }
   function stop() {
     offer = null;
     if (ticker) { clearInterval(ticker); ticker = null; }
@@ -388,7 +431,7 @@
   }
 
   function render() {
-    if (!offer) return;
+    if (!offer || offer.starter_only) return;
     var left = endsAt - Date.now();
     if (left <= 0) {
       if (user) writeCache(user.id, { checked_at: Date.now(), eligible: true, active: false });
@@ -555,12 +598,12 @@
       '<div class="cgo-pop-card" role="dialog" aria-modal="true" aria-labelledby="cgoPopTitle">' +
       '<button type="button" class="cgo-pop-x" aria-label="' + t.close + '">×</button>' +
       '<div class="cgo-pop-gift" aria-hidden="true">🎁</div>' +
-      '<span class="cgo-pop-tag">' + t.popTag + '</span>' +
+      '<span class="cgo-pop-tag">' + (offer.starter_only ? t.starterTag : t.popTag) + '</span>' +
       '<h3 id="cgoPopTitle">' + fill(t.popTitle, values) + '</h3>' +
       '<p class="cgo-pop-text">' + t.popText + '</p>' +
       '<div class="cgo-pop-deal"><div class="cgo-pop-price"><strong>' + values.price + '</strong><span>' + t.popOnce + '</span></div>' +
       '<div class="cgo-pop-credits">' + fill(t.popCredits, values) + '</div></div>' +
-      '<div class="cgo-pop-timer"><span>' + t.popEnds + '</span>' + segmentsHtml() + '</div>' +
+      (offer.starter_only ? '' : '<div class="cgo-pop-timer"><span>' + t.popEnds + '</span>' + segmentsHtml() + '</div>') +
       '<button type="button" class="cgo-pop-buy" data-cgo-buy>' + fill(t.popBuy, values) + '</button>' +
       '<ul class="cgo-pop-facts">' + t.popFacts.map(function (fact) { return "<li>" + fact + "</li>"; }).join("") + '</ul>' +
       '<button type="button" class="cgo-pop-no">' + t.popNo + '</button>' +
@@ -728,6 +771,7 @@
       ".cgo-strip-ends{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#fecaca}",
       ".cgo-strip .cgo-starter-link{grid-column:1 / -1;justify-self:center;margin-top:0}",
       "@media (max-width:700px){.cgo-strip{grid-template-columns:1fr;text-align:center;padding:20px 16px;margin-bottom:26px}}",
+      ".cgo-strip.cgo-strip-starter{display:flex;justify-content:center;background:none;border:0;box-shadow:none;padding:0;margin:0 auto 26px;overflow:visible}",
       ".cgo-starter-link{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(196,181,253,.55);border-radius:999px;padding:8px 14px;background:rgba(15,18,32,.6);color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;transition:transform .2s,box-shadow .2s}",
       ".cgo-starter-link[hidden]{display:none}",
       ".cgo-starter-link:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(139,92,246,.35)}",
