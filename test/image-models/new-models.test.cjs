@@ -192,7 +192,7 @@ test('pages list Seedream 5.5 (top 4, NEW) and FLUX 3 Klein, with prices shown Ã
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
   const sandbox={window:{NewImagePricing:imagePricing},uploadedFiles:[]};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'IMAGE_MODEL_ORDER')+declaration(source,'VIDEO_MODEL_ORDER')+declaration(source,'__MULTI_APPEND_IMAGE_MODELS')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.order=IMAGE_MODEL_ORDER;this.video=VIDEO_MODEL_ORDER;this.append=__MULTI_APPEND_IMAGE_MODELS;',sandbox);
-  assert.equal(sandbox.order.indexOf('seedream-5-5'),3);assert.ok(sandbox.order.indexOf('flux-3-klein')>3);assert.equal(sandbox.video.indexOf('kling40-flash'),4);
+  assert.equal(sandbox.order.indexOf('seedream-5-5'),3);assert.ok(sandbox.order.indexOf('flux-3-klein')>3);assert.equal(sandbox.video.indexOf('kling40-flash'),5);assert.equal(sandbox.video.indexOf('kling45'),4);
   const sd=sandbox.models.find(m=>m.id==='seedream-5-5'),fx=sandbox.models.find(m=>m.id==='flux-3-klein'),kf=sandbox.models.find(m=>m.id==='kling40-flash');
   assert.equal(sd.isNew,true);assert.ok(!fx.isNew&&!fx.isTop);assert.equal(kf.isNew,true);assert.deepEqual(Array.from(kf.resolutionOptions),['720p']);
   assert.ok(sandbox.append.has('seedream-5-5')&&sandbox.append.has('flux-3-klein'));
