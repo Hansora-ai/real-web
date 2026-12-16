@@ -387,7 +387,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   }
   assert.deepEqual(adsChoice(40).options.map(option => option.name), ['HappyWan']);
   assert.equal(adsChoice(10, 9).options[0].ads, 5);
-  for (const word of ['viral', 'hook', 'funny', 'professional', 'read_product_page', 'real person', 'once per ad', 'even if the user insists', 'Do not offer to do the other task']) assert.match(app.instructions, new RegExp(word, 'i'));
+  for (const word of ['viral', 'hook', 'funny', 'professional', 'read_product_page', 'real person', 'one by one', 'its own card', 'even if the user insists', 'Do not offer to do the other task']) assert.match(app.instructions, new RegExp(word, 'i'));
 
   const opened = await openApp('https://hansora.co' + app.path);
   try {
