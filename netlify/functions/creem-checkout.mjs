@@ -8,7 +8,7 @@ import { storeConfigured, rest } from "../../lib/payments/creem-store.mjs";
 import { planFor } from "../../lib/payments/creem-subscriptions.mjs";
 import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
-import { config as offerConfig, db as offerDb, isActive as offerActive } from "../../lib/business/chatgpt-offer.mjs";
+import { config as offerConfig, db as offerDb, starterAvailable } from "../../lib/business/chatgpt-offer.mjs";
 import { adCookies } from "../../lib/ads/openai-conversions.mjs";
 
 const SITE = "https://hansora.co";
@@ -57,11 +57,11 @@ export default async function handler(request) {
     const productId = planId ? productForPlan(planId) : productForCredits(body.credits, { starter });
     if (!productId || (planId && !plan)) return json(400, { error: planId ? "This plan is not available with this payment method yet." : "This credit pack is not available with this payment method yet." });
     if (plan && await hasActivePlan(user.id, plan.automation)) return json(409, { error: "already_subscribed" });
-    // The $4.99 starter pack is only for accounts whose welcome offer is running.
+    // The $4.99 starter pack is only for accounts whose welcome offer is running, or ended unused without a purchase.
     if (starter) {
       const cfg = offerConfig();
-      const offer = cfg.enabled ? await offerDb(cfg).offer(user.id).catch(() => null) : null;
-      if (!offerActive(offer)) return json(403, { error: "offer_unavailable" });
+      const ok = cfg.enabled ? await starterAvailable(offerDb(cfg), user.id).catch(() => false) : false;
+      if (!ok) return json(403, { error: "offer_unavailable" });
     }
 
     const creem = creemClient();
