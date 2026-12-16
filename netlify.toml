@@ -54,6 +54,10 @@
 [functions."run-kling-motion-control"]
   timeout = 60
 
+# Kling 4.5 (KIE) waits for KIE to accept the task before charging; 60 s like the other video functions.
+[functions."run-kling-45"]
+  timeout = 60
+
 [functions."kling4-check"]
   timeout = 60
 
