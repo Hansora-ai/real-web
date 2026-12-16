@@ -31,9 +31,9 @@
       "interface": {
         "displayName": "Hansora Photo Animator",
         "shortDescription": "AI photo animator to video",
-        "longDescription": "Turn your photos into short videos.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. Before anything starts, you choose a video model by quality and length, and you see the cost of each.\n\nThe video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "longDescription": "Turn your photos into short videos.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. Before anything starts, you choose the video model that fits by quality and length.\n\nThe video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
-        "category": "Design",
+        "category": "Creativity",
         "capabilities": [
           "Turns a photo into a video from a short description of the motion",
           "Lets you choose a video model by quality and length",

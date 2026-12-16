@@ -34,3 +34,12 @@ test('the Photo Animator listing names no other AI model or platform', () => {
   const listing = JSON.stringify({ description: plugin.description, keywords: plugin.keywords, interface: plugin.extensions['com.openai'].interface, notes: plugin.extensions['com.openai'].publication });
   assert.doesNotMatch(listing, /happywan|magi|kling|grok|seedance|veo|openai|chatgpt|gpt/i);
 });
+
+test('the Photo Animator listing uses an allowed category and mentions no cost', () => {
+  const plugin = read('plugin.json');
+  const ui = plugin.extensions['com.openai'].interface;
+  // The categories OpenAI accepts (developers.openai.com/plugins/deploy/submission-errors, plugin_category_unknown).
+  assert.ok(['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics', 'Communication',
+    'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'].includes(ui.category));
+  assert.doesNotMatch(JSON.stringify({ description: plugin.description, ui, notes: plugin.extensions['com.openai'].publication }), /cost|price|pricing|credit|free|paid|pay|discount|subscription|plan\b|\$/i);
+});
