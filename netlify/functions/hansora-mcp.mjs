@@ -1095,6 +1095,21 @@ async function signUploadForApp(ctx, token, { filename, mime, size }) {
   });
 }
 
+// Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2 take it as the first frame
+// (a plain image would only be a reference for them); Kling 4.0 takes images as references only, so its prompt
+// names the photo as the picture to animate.
+export function animateThePhoto(modelId, input) {
+  const photo = Array.isArray(input.image_urls) ? input.image_urls[0] : '';
+  if (!photo) return input;
+  if (modelId === 'happywan' || modelId === 'magi-2') {
+    input.first_frame_url = photo;
+    input.image_urls = [];
+  } else if (modelId === 'kling40' && !/@image_?1\b/i.test(String(input.prompt || ''))) {
+    input.prompt = `Animate the photo @image_1, keeping its subject, look and framing. ${input.prompt}`;
+  }
+  return input;
+}
+
 // app: which Hansora ChatGPT app this is (lib/hansora-mcp/apps.mjs), from the address the request came to.
 export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url)) {
   const userId = String(ctx.authInfo?.extra?.userId || '');
@@ -1586,6 +1601,19 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         return await startVideoUpscale({ origin, token, userId, input: requested });
       }
       await restoreDroppedPhotos(requested);
+      // Hansora Photo Animator: one photo, and nothing else, is what the video is made from.
+      if (app.id === 'photo-animator') {
+        const photos = (requested.image_files?.length || 0) + (requested.image_urls?.length || 0);
+        if (photos !== 1 || requested.source_video_url) {
+          const value = {
+            ok: false, error: 'one_photo_needed', generated: false, credits_used: 0,
+            next_step: photos > 1
+              ? 'This app animates one photo at a time. Ask the user which photo to animate, then call create_generation with only that one.'
+              : 'No photo reached Hansora. If the user attached one, pass it as image_files; otherwise call open_image_to_video_upload_card with the chosen model so the user can pick the photo in the card. Nothing was charged.'
+          };
+          return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+        }
+      }
       const resting = await veoRestSwitch(requested);
       const input = resting ? resting.input : requested;
       // Said in the card and by ChatGPT, so nobody is misled about which model made the video.
@@ -1658,6 +1686,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       if (ownFiles.fixed.length) console.log('own_result_link_fixed', JSON.stringify({ run: userId.slice(0, 8), fixed: ownFiles.fixed.length }));
       for (const url of ownFiles.missing) if (!(await linkOpens(url))) return savedFileMissingResult(model);
       const storedInput = await storeGenerationFiles(ownFiles.input);
+      if (app.id === 'photo-animator') animateThePhoto(model.id, storedInput);
       // A tall photo animated at 16:9 gets its top and bottom cut off. Match the photo when no shape was given,
       // and also when ChatGPT sent the opposite of the photo's shape (it often fills in 16:9 on its own). Any
       // other shape, such as 1:1, is kept as asked.
@@ -2036,6 +2065,6 @@ export default async function hansoraMcp(request, context) {
 }
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
-// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds and /audio/app/mcp Hansora Audio (/music/mcp, /audio/mcp:
-// their developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp'] };
+// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio and /photo-animator/app/mcp
+// Hansora Photo Animator (/music/mcp, /audio/mcp, /photo-animator/mcp: their developer-mode test connectors).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp'] };

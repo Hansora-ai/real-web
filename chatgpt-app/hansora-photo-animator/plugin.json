@@ -1,0 +1,113 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-photo-animator",
+  "version": "1.0.0",
+  "description": "AI photo animator: turn any photo into a video. Describe the motion, choose a video model, and watch your photo come to life right in ChatGPT.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "photo animator",
+    "animate photo",
+    "photo to video",
+    "image to video",
+    "ai video",
+    "video generator",
+    "bring photo to life",
+    "moving photo",
+    "living photo",
+    "camera motion",
+    "animate picture",
+    "picture to video",
+    "product video",
+    "landscape animation",
+    "pet video",
+    "video from image"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Photo Animator",
+        "shortDescription": "AI photo animator to video",
+        "longDescription": "Turn your photos into videos, right in ChatGPT.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. ChatGPT helps you choose the video model that fits:\n\n• HappyWan: the strongest, up to 45 seconds\n• Magi 2: strong, in 1080p, up to 30 seconds\n• Kling 4: powerful, up to 30 seconds\n• Grok: fast and reliable, up to 30 seconds\n\nThe video appears right in the chat, where you can play it, open it or download it, and make a finished video sharper in 1080p.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Productivity",
+        "capabilities": [
+          "Turns a photo into a video from a short description of the motion",
+          "Lets you choose between HappyWan, Magi 2, Kling 4 and Grok",
+          "Videos up to 45 seconds",
+          "Upload a photo in the chat card when it cannot be attached",
+          "Plays the video in the chat, ready to open or download"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Animate my photo",
+          "Bring my landscape photo to life",
+          "Turn this product photo into a video"
+        ],
+        "brandColor": "#E0457B",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Animate an attached photo",
+              "prompt": "Animate this photo of my dog. Make him wag his tail and look at the camera.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a photo attached, ChatGPT lists HappyWan, Magi 2, Kling 4 and Grok with the cost of each and asks which one to use. After the user picks one, it starts the video from the photo, and the card shows the progress and then plays the video."
+            },
+            {
+              "description": "Animate a landscape with a chosen model",
+              "prompt": "Bring this landscape photo to life with moving clouds and a slow camera push. Use Grok.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a photo attached, starts a Grok video from the photo without asking for a model again, and the card plays the video when it is ready."
+            },
+            {
+              "description": "A long video",
+              "prompt": "Make a 40-second video from this beach photo with gentle waves rolling in.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a photo attached, explains that only HappyWan makes videos this long, shows its cost, and starts the 40-second HappyWan video after the user agrees. The card plays it when it is ready."
+            },
+            {
+              "description": "Upload the photo in the card",
+              "prompt": "I want to animate a photo, but I can't attach it here. Make it a slow zoom in.",
+              "tools_triggered": "open_image_to_video_upload_card",
+              "expected_behavior": "Shows the upload card, where the user picks the photo, sees the cost and starts the video."
+            },
+            {
+              "description": "Compare the models",
+              "prompt": "Which models can animate my photo, and how are they different?",
+              "tools_triggered": "list_models",
+              "expected_behavior": "Describes HappyWan, Magi 2, Kling 4 and Grok: their strengths, resolutions and longest video. Nothing is started."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Editing a video instead of animating a photo",
+              "prompt": "Remove the background from my video."
+            },
+            {
+              "description": "A still picture instead of a video",
+              "prompt": "Retouch this product photo and give me back a single picture."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: turn a photo into a video with HappyWan, Magi 2, Kling 4 or Grok, played right in ChatGPT."
+      }
+    }
+  }
+}
