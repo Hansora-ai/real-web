@@ -306,7 +306,18 @@
       });
     },
     // Called by the pricing page with the Buy button whose checkout it held back.
-    held: function (button) { if (button) offerContinue(button); }
+    held: function (button) { if (button) offerContinue(button); },
+    // Used by the "out of credits" bar in the pricing popup (header.js): the $4.99 starter while this visitor can
+    // still get it (null otherwise), and the same purchase as the starter popup's Buy button.
+    starterInfo: function () {
+      if (!offer || !offer.starter) return null;
+      return { credits: shown(offer.starter.credits), price: money(offer.starter.price_cents) };
+    },
+    buyStarter: function (button) {
+      if (!offer || !offer.starter) return;
+      track("welcome_starter_buy_clicked", "out_of_credits_bar");
+      buyStarter(button || null);
+    }
   };
   function showLostNotice() {
     if (document.querySelector(".cgo-lost")) return;
