@@ -69,10 +69,10 @@
               "expected_behavior": "With a photo attached, starts a Grok video from the photo without asking for a model again, and the card plays the video when it is ready."
             },
             {
-              "description": "A long video",
-              "prompt": "Make a 40-second video from this beach photo with gentle waves rolling in.",
+              "description": "Animate a product photo with a chosen model",
+              "prompt": "Turn this product photo into a short video where the product slowly turns. Use Magi 2.",
               "tools_triggered": "quote_generation, create_generation",
-              "expected_behavior": "With a photo attached, explains that only HappyWan makes videos this long, shows its cost, and starts the 40-second HappyWan video after the user agrees. The card plays it when it is ready."
+              "expected_behavior": "With a product photo attached, starts a short Magi 2 video from the photo without asking for a model again, and the card plays the video when it is ready."
             },
             {
               "description": "Upload the photo in the card",
