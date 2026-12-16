@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { APPS, APP_PATHS, appForUrl, refusedModel } from '../../lib/hansora-mcp/apps.mjs';
+import { APPS, APP_PATHS, MAIN_APP, appForUrl, refusedModel } from '../../lib/hansora-mcp/apps.mjs';
 import oauthMetadata from '../../netlify/functions/hansora-mcp-oauth-metadata.mjs';
 import hansoraMcp, { config } from '../../netlify/functions/hansora-mcp.mjs';
 import { appSurface, openApp } from './app-surface.mjs';
@@ -354,7 +354,7 @@ test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyW
   } finally { await opened.close(); }
 });
 
-test('Hansora Ads has its own address and tools, offers its five models first, and takes any other video model by name', async () => {
+test('Hansora Ads has its own address and tools, offers its four models first, and takes any other video model by name', async () => {
   const app = APPS.ads;
   for (const path of [app.path, app.testPath]) {
     const url = 'https://hansora.co' + path;
@@ -370,7 +370,17 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   assert.equal(refusedModel(app, { model_id: 'seedance25-flash' }), '');
   for (const outside of ['music', 'motion-studio', 'henshin', 'nano-banana-pro', 'voice']) assert.equal(refusedModel(app, { model_id: outside }), outside);
 
-  const { adsChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  const { adsChoice, batchView } = await import('../../netlify/functions/hansora-mcp.mjs');
+  // Several ads started together: an Ads card shows all of them (ChatGPT may draw only one card); the main app does not.
+  const rows = [
+    { kind: 'video', result_url: 'https://example.com/a.mp4', created_at: '2026-12-16T18:22:15Z', meta: { run_id: 'u-mcp-1-a', status: 'done', model_id: 'magi-2' } },
+    { kind: 'video', result_url: null, created_at: '2026-12-16T18:22:20Z', meta: { run_id: 'u-mcp-2-b', status: 'processing', model_id: 'magi-2' } }
+  ];
+  const adsView = batchView(rows, app);
+  assert.deepEqual(adsView.batch.map(item => [item.run_id, item.status]), [['u-mcp-1-a', 'ready'], ['u-mcp-2-b', 'processing']]);
+  assert.match(adsView.batch_summary, /card shows all of them/);
+  assert.equal(batchView(rows, MAIN_APP).batch, undefined);
+  assert.deepEqual(batchView(rows.slice(0, 1), app), {});
   const one = adsChoice();
   assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
   assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);

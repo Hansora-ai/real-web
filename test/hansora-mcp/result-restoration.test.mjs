@@ -328,3 +328,20 @@ test('the card says when a video was made with another model, while it is made a
   await flush();
   assert.equal(plain.nodes.get('readyNote').classList.contains('hidden'), true);
 });
+
+test('Hansora Ads: one card shows every ad started together, from hansora.co, and keeps updating until all are ready', async () => {
+  const history = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/';
+  const item = (run_id, ready) => ({ run_id, status: ready ? 'ready' : 'processing', result_url: ready ? `${history}${run_id}.mp4` : null, media_type: 'video', model_name: 'MAGI-2' });
+  let second = false;
+  const card = host({ output: { run_id: 'ad-1', status: 'processing', model_name: 'MAGI-2', media_type: 'video' },
+    get: () => envelope({ ...queued('ad-1'), status: 'ready', kind: 'video', result_url: `${history}ad-1.mp4`, batch: [item('ad-1', true), item('ad-2', second)] }) });
+  await card.tick(7000);
+  assert.equal(card.section(), 'batch');
+  const tiles = card.nodes.get('gallery').children;
+  assert.equal(tiles.length, 2);
+  assert.equal(tiles[0].children[0].children[0].src, 'https://hansora.co/media/generation-history/ad-1.mp4');
+  assert.equal(tiles[1].children.some((node) => node.className === 'spinner'), true);
+  second = true;
+  await card.tick(7000);
+  assert.equal(card.nodes.get('gallery').children.filter((tile) => tile.className === 'tile ready').length, 2);
+});
