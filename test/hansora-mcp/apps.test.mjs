@@ -371,6 +371,9 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   for (const outside of ['music', 'motion-studio', 'henshin', 'nano-banana-pro', 'voice']) assert.equal(refusedModel(app, { model_id: outside }), outside);
 
   const { adsChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  // ChatGPT may answer without calling a tool, so the tool descriptions carry the real-people rule too.
+  const adsSurface = await appSurface('https://hansora.co' + app.path);
+  for (const name of ['list_models', 'create_generation']) assert.match(adsSurface.tools.find(tool => tool.name === name).description, /never shows real people.*even if the user insists.*invented character/);
   const one = adsChoice();
   assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
   assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);
