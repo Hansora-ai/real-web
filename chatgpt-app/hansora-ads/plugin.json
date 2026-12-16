@@ -1,0 +1,117 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-ads",
+  "version": "1.0.0",
+  "description": "AI video ads maker: turn a product photo, a website link or a few words about your business into short video ads with a strong hook.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "ai video",
+    "ai video ads",
+    "video ad maker",
+    "ad generator",
+    "product video",
+    "product ad",
+    "ugc ads",
+    "viral video",
+    "marketing video",
+    "social media ads",
+    "short video ads",
+    "commercial",
+    "promo video",
+    "ecommerce video",
+    "small business ads",
+    "brand video",
+    "advertising",
+    "video marketing",
+    "ad creative",
+    "hook"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Ads",
+        "shortDescription": "AI video ads for your product",
+        "longDescription": "Turn your product into short video ads.\n\nShare a product photo, a link to your website or a few words about your business. Pick the style you want (funny, professional, emotional, or a bold hook made to go viral), the format (vertical, square or horizontal) and how many ads to make, from one to five.\n\nHansora Ads thinks like a creative director: it writes a short concept for each ad, with the hook in the first seconds, a scene and story around your product, and a strong ending. You approve the ideas and choose the video model by quality, then your product appears inside new scenes, not just a moving photo.\n\nEach ad appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Makes video ads from a product photo, a website link or a short description",
+          "Writes a concept for each ad with a hook, a scene and an ending",
+          "Funny, professional, emotional or viral styles",
+          "Vertical, square or horizontal ads, one to five at a time",
+          "Plays each finished ad in the chat, ready to download"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Make a video ad for my product",
+          "Make an ad from my website",
+          "Make 3 funny ads for my business"
+        ],
+        "brandColor": "#E0457B",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "A funny ad from a product photo",
+              "prompt": "Make a funny vertical video ad for this soda can.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a product photo attached, writes a short ad concept with a hook, a scene around the product and an ending, lists HappyWan, Seedance 2.5, Kling 4, Magi 2 and Grok with the cost of each, and asks which one to use. After the user approves and picks one, it starts the ad with the photo as the product reference, and the card plays the video when it is ready."
+            },
+            {
+              "description": "An ad from a website link",
+              "prompt": "Here is my website: https://hansora.co. Make one professional ad for it.",
+              "tools_triggered": "read_product_page, quote_generation, create_generation",
+              "expected_behavior": "Reads the page (name, description and photos), writes a professional ad concept from it, shows the models with their cost, and starts the ad after the user picks one. The card plays it when it is ready."
+            },
+            {
+              "description": "Two ads from a short description",
+              "prompt": "I run a small coffee shop in the city center. Make 2 short ads with a strong hook. Use Grok.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "Writes two different ad concepts for the coffee shop and, once the user approves them, starts two Grok ads (one call each). Each ad gets its own card that plays the video when it is ready."
+            },
+            {
+              "description": "A quick ad with a chosen model",
+              "prompt": "Turn this product photo into a 6-second vertical ad with Grok. Make the hook bold.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a product photo attached, writes the concept and starts a 6-second vertical Grok ad without asking for a model again. The card plays it when it is ready."
+            },
+            {
+              "description": "Compare the ad models",
+              "prompt": "Which models can you use for my ads, and how are they different?",
+              "tools_triggered": "list_models",
+              "expected_behavior": "Describes HappyWan, Seedance 2.5, Kling 4, Magi 2 and Grok (quality, price level, length) and says other video models can be used when asked by name. Nothing is started."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Editing an existing video",
+              "prompt": "Edit my wedding video and add music to it."
+            },
+            {
+              "description": "A real famous person in the ad",
+              "prompt": "Make an ad where a famous football star drinks my soda."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: video ads from a product photo, a website link or a short description, one to five at a time, played in the chat."
+      }
+    }
+  }
+}

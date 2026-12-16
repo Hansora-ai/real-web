@@ -18,6 +18,7 @@ import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } f
 import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
 import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
+import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
 import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
@@ -1104,8 +1105,53 @@ const PHOTO_ANIMATOR_CHOICES = [
   { model_id: 'grok-video', name: 'Grok', about: 'The most affordable and reliable. 720p, up to 30 seconds.', resolution: '720p', min: 6, max: 30, even: true }
 ];
 
+// Apps that offer their own model list instead of the main app's model advice and steering.
+const OWN_CHOICE_APPS = new Set(['photo-animator', 'ads']);
+const ownChoice = (app, duration, count) => (app.id === 'ads' ? adsChoice(duration, count) : photoAnimatorChoice(duration));
+
 // The balance alone: the main app's model advice (cheapest first, first and last video) would make ChatGPT pick Grok.
 const balanceOnly = ({ credits, credits_note, subscription }) => ({ credits, credits_note, subscription });
+
+// Hansora Ads: the models offered for an ad, in the owner's order and words, each priced at the same length (the
+// user's, or 10 seconds) and for the number of ads asked. Any other video model still runs when the user names it.
+const ADS_CHOICES = [
+  { model_id: 'happywan', name: 'HappyWan', about: 'Top choice: the highest quality at a good price. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45, refer: 'Image 1, Image 2' },
+  { model_id: 'seedance25', name: 'Seedance 2.5', about: 'The highest quality, at a higher price. 720p, up to 30 seconds.', resolution: '720p', min: 4, max: 30, refer: '@image1, @image2' },
+  { model_id: 'kling40', name: 'Kling 4', about: 'High quality at a normal price. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30, refer: '@image_1, @image_2' },
+  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' },
+  { model_id: 'grok-video', name: 'Grok', about: 'Normal quality, very affordable. The video starts from the product photo. 720p, up to 30 seconds.', resolution: '720p', min: 6, max: 30, even: true, refer: 'the first photo is the opening frame' }
+];
+
+function choiceOptions(list, asked, count) {
+  const options = [];
+  for (const choice of list) {
+    if (asked > choice.max) continue;
+    let seconds = Math.max(choice.min, asked);
+    if (choice.even && seconds % 2) seconds += 1;
+    seconds = Math.min(choice.max, seconds);
+    let credits = null;
+    try { credits = quote(choice.model_id, { duration: seconds, resolution: choice.resolution }).displayedCredits; } catch { credits = null; }
+    if (credits == null) continue;
+    options.push({
+      model_id: choice.model_id, name: choice.name, description: choice.about, duration: seconds, resolution: choice.resolution, credits,
+      ...(count > 1 ? { ads: count, total_credits: Number((credits * count).toFixed(2)) } : {}),
+      ...(choice.refer ? { product_photo_in_prompt: choice.refer } : {})
+    });
+  }
+  return options;
+}
+
+export function adsChoice(duration, count) {
+  const ads = Math.max(1, Math.min(5, Math.round(Number(count) || 1)));
+  const options = choiceOptions(ADS_CHOICES, Math.round(Number(duration) || 10), ads);
+  return {
+    options,
+    other_models: 'Any other Hansora video model (for example one the user heard about) can be used when the user asks for it by name: check it with get_model and quote_generation.',
+    next_step: options.length > 1
+      ? 'Unless the user already named a model, show these options exactly in this order, each as: name, its description, then duration, resolution and credits per ad (and the total for all ads). HappyWan is the recommended one: do not recommend another and do not reorder them. Ask which one to use and wait for the answer.'
+      : 'Only HappyWan makes an ad this long. Tell the user its credits and start once they agree.'
+  };
+}
 
 export function photoAnimatorChoice(duration) {
   const asked = Math.round(Number(duration) || 6);
@@ -1214,9 +1260,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     const models = listModels({ category, includeUnavailable: include_unavailable }).filter((model) => modelAllowed(app, model.id)).map((model) => withHealth(model, unavailable));
     const listed = models.map(({ video_selection_guide: _guide, ...model }) => model);
     const hasVideo = listed.some((model) => model.category === 'video');
-    if (app.id === 'photo-animator') {
+    if (OWN_CHOICE_APPS.has(app.id)) {
       const own = listed.map(({ recommendation: _r, bestFor: _b, notBestFor: _n, best_for: _bf, not_best_for: _nbf, ...model }) => model);
-      return jsonText({ model_choice: photoAnimatorChoice(), ...(account ? { account: balanceOnly(account) } : {}), models: own, count: own.length });
+      return jsonText({ model_choice: ownChoice(app), ...(account ? { account: balanceOnly(account) } : {}), models: own, count: own.length });
     }
     return jsonText({ ...(hasVideo ? { video_selection_guide: VIDEO_SELECTION_GUIDE } : {}), ...(hasVideo && account ? { account } : {}), models: listed, count: listed.length });
   });
@@ -1230,9 +1276,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     const model = getModel(model_id);
     if (!model) return toolError(new Error('unsupported_model'));
     const found = withHealth(model, await unavailableModels());
-    if (app.id !== 'photo-animator') return jsonText(found);
+    if (!OWN_CHOICE_APPS.has(app.id)) return jsonText(found);
     const { video_selection_guide: _guide, recommendation: _r, ...own } = found;
-    return jsonText({ ...own, model_choice: photoAnimatorChoice() });
+    return jsonText({ ...own, model_choice: ownChoice(app) });
   });
 
   server.registerTool('quote_generation', {
@@ -1265,9 +1311,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       const price = quote(model_id, options);
       const value = publicQuote(price);
       // The cheaper option of video_selection_guide step 3 in the same answer, so no second quote is needed.
-      const simple = app.id !== 'photo-animator' && getModel(model_id) && !options.has_video_input ? simpleVideoOption(getModel(model_id), options) : null;
+      const simple = !OWN_CHOICE_APPS.has(app.id) && getModel(model_id) && !options.has_video_input ? simpleVideoOption(getModel(model_id), options) : null;
       if (simple) value.simple_video_option = simple;
-      if (app.id === 'photo-animator' && getModel(model_id)?.id !== 'video-upscale') value.model_choice = photoAnimatorChoice(options.duration);
+      if (OWN_CHOICE_APPS.has(app.id) && getModel(model_id)?.id !== 'video-upscale') value.model_choice = ownChoice(app, options.duration, options.quantity);
       // ChatGPT sometimes quotes before reading the balance and then shows prices the user cannot pay.
       // A failed balance lookup just leaves the quote as it is.
       if (getModel(model_id)?.category === 'video') {
@@ -1298,8 +1344,35 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         Promise.race([getLastVideo(userId), new Promise((resolve) => setTimeout(() => resolve(null), 2500))])
       ]);
       const summary = accountSummary(account, lastVideoModel(lastVideo), firstVideoFor(userId, account, lastVideo));
-      return jsonText(app.id === 'photo-animator' ? balanceOnly(summary) : summary);
+      return jsonText(OWN_CHOICE_APPS.has(app.id) ? balanceOnly(summary) : summary);
     } catch (error) { return toolError(error); }
+  });
+
+  // Hansora Ads: a product or business page the user links to (only registered in apps that list it).
+  server.registerTool('read_product_page', {
+    title: 'Read a product page',
+    description: 'Reads a public product or business web page the user gave: the product name, brand, description and up to four product photos, saved as links the video models accept (photos). Use the photos as image_urls in create_generation.',
+    inputSchema: z.object({ url: z.string().min(4).max(2000).describe('The web page link the user gave.') }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+  }, async ({ url }) => {
+    try {
+      const page = await readProductPage(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+      return jsonText({
+        ...page,
+        next_step: page.photos.length
+          ? 'Use these photos as the product photos (image_urls). Continue with the one short question about style, format and number of ads.'
+          : 'No product photo could be read from this page. Ask the user to attach a product photo, or make the ad from the description alone if they prefer.'
+      });
+    } catch (error) {
+      const reason = String(error?.message || error);
+      const value = {
+        ok: false, error: 'page_not_readable',
+        next_step: /address_not_public|invalid_link/.test(reason)
+          ? 'This link cannot be read: it is not a public web page. Ask the user for the product page link, a product photo or a short description.'
+          : 'Hansora could not read this page (it may block automated visits). Ask the user to attach a product photo or describe the product in a few words, and continue from that.'
+      };
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+    }
   });
 
   server.registerTool('open_image_to_video_upload_card', {
@@ -1709,9 +1782,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         }
         if (account) {
           // In Hansora Photo Animator the user has already chosen the model, so it is never swapped for another.
-          const choice = app.id === 'photo-animator' ? null : await firstPaidVideoChoice(userId, model, normalizedInput, account.internal_credits);
+          const choice = OWN_CHOICE_APPS.has(app.id) ? null : await firstPaidVideoChoice(userId, model, normalizedInput, account.internal_credits);
           if (choice) return choice;
-          const steer = app.id === 'photo-animator' ? null : await firstVideoOnGrok(userId, normalizedInput, account.internal_credits);
+          const steer = OWN_CHOICE_APPS.has(app.id) ? null : await firstVideoOnGrok(userId, normalizedInput, account.internal_credits);
           if (steer) return keepPicturePlan(steer, normalizedInput);
         }
       }
@@ -2109,6 +2182,7 @@ export default async function hansoraMcp(request, context) {
 }
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
-// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio and /photo-animator/app/mcp
-// Hansora Photo Animator (/music/mcp, /audio/mcp, /photo-animator/mcp: their developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp'] };
+// /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
+// Hansora Photo Animator and /ads/app/mcp Hansora Ads (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp: their
+// developer-mode test connectors).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp'] };

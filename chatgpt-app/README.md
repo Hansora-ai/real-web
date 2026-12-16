@@ -36,3 +36,10 @@ Upload `hansora-photo-animator.zip` at https://platform.openai.com/plugins ("Upl
 The server it points to is `https://hansora.co/photo-animator/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation, and shows only photo animation with HappyWan, Magi 2, Kling 4 and Grok (plus the card's 1080p upscale). ChatGPT asks the user which model to use, with each one's credits. To test it in ChatGPT, add the custom MCP server `https://hansora.co/photo-animator/mcp` and turn Hansora AI off while testing (its tools have the same names).
 
     cd chatgpt-app/hansora-photo-animator && zip -r -X ../hansora-photo-animator.zip plugin.json mcp.json assets
+
+# Hansora Ads ChatGPT app package
+
+Upload `hansora-ads.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/ads/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation. It makes video ads from a product photo, a website link (`read_product_page`, public pages only) or a short description, one to five at a time. ChatGPT offers HappyWan (recommended), Seedance 2.5, Kling 4, Magi 2 and Grok with the credits of each; any other video model works when the user names it. To test it in ChatGPT, add the custom MCP server `https://hansora.co/ads/mcp` and turn Hansora AI off while testing (its tools have the same names).
+
+    cd chatgpt-app/hansora-ads && zip -r -X ../hansora-ads.zip plugin.json mcp.json assets
