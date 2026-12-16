@@ -452,3 +452,9 @@ function = "link-preview"
   from = "/media/generated-audio/*"
   to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/audio/generated/:splat"
   status = 200
+
+# Finished videos and pictures from Hansora's results, served from hansora.co for the same reason. Read-only.
+[[redirects]]
+  from = "/media/generation-history/*"
+  to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/:splat"
+  status = 200
