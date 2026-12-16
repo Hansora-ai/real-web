@@ -328,3 +328,28 @@ test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each f
     } finally { await opened.close(); }
   });
 });
+
+test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyWan recommended, at one length', async () => {
+  const { photoAnimatorChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  const choice = photoAnimatorChoice();
+  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']);
+  assert.deepEqual(choice.options.map(option => option.duration), [6, 6, 6, 6]);
+  assert.deepEqual(choice.options.map(option => option.resolution), ['720p', '1080p', '720p', '720p']);
+  assert.match(choice.options[0].description, /strongest.*45 seconds.*Recommended/i);
+  assert.match(choice.options[1].description, /affordable.*30 seconds/i);
+  assert.match(choice.options[3].description, /most affordable and reliable/i);
+  for (const option of choice.options) assert.ok(option.credits > 0);
+  assert.deepEqual(photoAnimatorChoice(40).options.map(option => option.name), ['HappyWan']);
+  assert.deepEqual(photoAnimatorChoice(7).options.map(option => option.duration), [7, 7, 7, 8]);
+  const opened = await openApp('https://hansora.co' + APPS.photoAnimator.path);
+  try {
+    const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan' })).content[0].text);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2', 'kling40', 'grok-video']);
+    assert.equal(quoted.simple_video_option, undefined);
+    const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
+    assert.equal(listed.video_selection_guide, undefined);
+    assert.equal(listed.model_choice.options.length, 4);
+    const model = JSON.parse((await opened.call('get_model', { model_id: 'grok-video' })).content[0].text);
+    assert.equal(model.video_selection_guide, undefined);
+  } finally { await opened.close(); }
+});

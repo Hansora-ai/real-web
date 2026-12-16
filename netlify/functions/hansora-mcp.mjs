@@ -1095,6 +1095,39 @@ async function signUploadForApp(ctx, token, { filename, mime, size }) {
   });
 }
 
+// Hansora Photo Animator: the four models the user chooses from, in the owner's order and words, each priced
+// at the same length (the user's, or 6 seconds). ChatGPT shows this list as it is instead of picking for the user.
+const PHOTO_ANIMATOR_CHOICES = [
+  { model_id: 'happywan', name: 'HappyWan', about: 'The strongest model. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45 },
+  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong but affordable. 1080p, up to 30 seconds.', resolution: '1080p', min: 4, max: 30 },
+  { model_id: 'kling40', name: 'Kling 4', about: 'Powerful. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30 },
+  { model_id: 'grok-video', name: 'Grok', about: 'The most affordable and reliable. 720p, up to 30 seconds.', resolution: '720p', min: 6, max: 30, even: true }
+];
+
+// The balance alone: the main app's model advice (cheapest first, first and last video) would make ChatGPT pick Grok.
+const balanceOnly = ({ credits, credits_note, subscription }) => ({ credits, credits_note, subscription });
+
+export function photoAnimatorChoice(duration) {
+  const asked = Math.round(Number(duration) || 6);
+  const options = [];
+  for (const choice of PHOTO_ANIMATOR_CHOICES) {
+    if (asked > choice.max) continue;
+    let seconds = Math.max(choice.min, asked);
+    if (choice.even && seconds % 2) seconds += 1;
+    seconds = Math.min(choice.max, seconds);
+    let credits = null;
+    try { credits = quote(choice.model_id, { duration: seconds, resolution: choice.resolution }).displayedCredits; } catch { credits = null; }
+    if (credits == null) continue;
+    options.push({ model_id: choice.model_id, name: choice.name, description: choice.about, duration: seconds, resolution: choice.resolution, credits });
+  }
+  return {
+    options,
+    next_step: options.length > 1
+      ? 'Unless the user already named a model, show the user these options exactly in this order, each as: name, its description, then duration, resolution and credits. Do not add your own recommendation and do not reorder them: HappyWan is the recommended one. Ask which one to use and wait for the answer. Then call create_generation with that model_id, its duration and resolution, and the photo.'
+      : 'Only HappyWan makes a video this long. Tell the user its credits and start it with create_generation once they agree.'
+  };
+}
+
 // Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2 take it as the first frame
 // (a plain image would only be a reference for them); Kling 4.0 takes images as references only, so its prompt
 // names the photo as the picture to animate.
@@ -1181,6 +1214,10 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     const models = listModels({ category, includeUnavailable: include_unavailable }).filter((model) => modelAllowed(app, model.id)).map((model) => withHealth(model, unavailable));
     const listed = models.map(({ video_selection_guide: _guide, ...model }) => model);
     const hasVideo = listed.some((model) => model.category === 'video');
+    if (app.id === 'photo-animator') {
+      const own = listed.map(({ recommendation: _r, bestFor: _b, notBestFor: _n, best_for: _bf, not_best_for: _nbf, ...model }) => model);
+      return jsonText({ model_choice: photoAnimatorChoice(), ...(account ? { account: balanceOnly(account) } : {}), models: own, count: own.length });
+    }
     return jsonText({ ...(hasVideo ? { video_selection_guide: VIDEO_SELECTION_GUIDE } : {}), ...(hasVideo && account ? { account } : {}), models: listed, count: listed.length });
   });
 
@@ -1191,7 +1228,11 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ model_id }) => {
     const model = getModel(model_id);
-    return model ? jsonText(withHealth(model, await unavailableModels())) : toolError(new Error('unsupported_model'));
+    if (!model) return toolError(new Error('unsupported_model'));
+    const found = withHealth(model, await unavailableModels());
+    if (app.id !== 'photo-animator') return jsonText(found);
+    const { video_selection_guide: _guide, recommendation: _r, ...own } = found;
+    return jsonText({ ...own, model_choice: photoAnimatorChoice() });
   });
 
   server.registerTool('quote_generation', {
@@ -1224,8 +1265,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       const price = quote(model_id, options);
       const value = publicQuote(price);
       // The cheaper option of video_selection_guide step 3 in the same answer, so no second quote is needed.
-      const simple = getModel(model_id) && !options.has_video_input ? simpleVideoOption(getModel(model_id), options) : null;
+      const simple = app.id !== 'photo-animator' && getModel(model_id) && !options.has_video_input ? simpleVideoOption(getModel(model_id), options) : null;
       if (simple) value.simple_video_option = simple;
+      if (app.id === 'photo-animator' && getModel(model_id)?.id !== 'video-upscale') value.model_choice = photoAnimatorChoice(options.duration);
       // ChatGPT sometimes quotes before reading the balance and then shows prices the user cannot pay.
       // A failed balance lookup just leaves the quote as it is.
       if (getModel(model_id)?.category === 'video') {
@@ -1255,7 +1297,8 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         getAccount(userId),
         Promise.race([getLastVideo(userId), new Promise((resolve) => setTimeout(() => resolve(null), 2500))])
       ]);
-      return jsonText(accountSummary(account, lastVideoModel(lastVideo), firstVideoFor(userId, account, lastVideo)));
+      const summary = accountSummary(account, lastVideoModel(lastVideo), firstVideoFor(userId, account, lastVideo));
+      return jsonText(app.id === 'photo-animator' ? balanceOnly(summary) : summary);
     } catch (error) { return toolError(error); }
   });
 
@@ -1665,9 +1708,10 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
           return keepPicturePlan(insufficientCreditsResult({ model, price, balanceInternal: account.internal_credits, input: normalizedInput, firstGeneration: await isFirstGeneration(userId), userId }), normalizedInput);
         }
         if (account) {
-          const choice = await firstPaidVideoChoice(userId, model, normalizedInput, account.internal_credits);
+          // In Hansora Photo Animator the user has already chosen the model, so it is never swapped for another.
+          const choice = app.id === 'photo-animator' ? null : await firstPaidVideoChoice(userId, model, normalizedInput, account.internal_credits);
           if (choice) return choice;
-          const steer = await firstVideoOnGrok(userId, normalizedInput, account.internal_credits);
+          const steer = app.id === 'photo-animator' ? null : await firstVideoOnGrok(userId, normalizedInput, account.internal_credits);
           if (steer) return keepPicturePlan(steer, normalizedInput);
         }
       }
