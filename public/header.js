@@ -534,7 +534,6 @@
     { label: 'Kling Motion Control', id: 'kling-motion-control', icon: 'KM', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Motion transfer' },
     { label: 'Aleph', id: 'aleph', icon: 'A', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/16.png', note: 'Video transformation' },
     { label: 'Video upscale', href: '/upscale.html?mode=video', icon: 'VU', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/25.png', note: 'Increase video quality' },
-    { label: 'Kid Cartoon', href: '/kid-cartoon.html', icon: 'KC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/27.png', note: 'Add your kid in cartoon' },
   ];
 
   const AUDIO_MENU_ITEMS = [
@@ -580,7 +579,6 @@
     { label: 'Song Creation', href: '/audio.html?tool=song-creation', icon: 'SC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/20.png', note: 'Create music tracks' },
     { label: 'Sound effects', href: '/audio.html?tool=sound-effects', icon: 'SE', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/18.png', note: 'Any sound from text' },
     { label: 'Hook analyse', href: '/analyse.html', icon: 'HA', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/21.png', note: 'Analyse hooks and ideas' },
-    { label: 'Kid Cartoon', href: '/kid-cartoon.html', icon: 'KC', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/27.png', note: 'Add your kid in cartoon' },
   ];
 
   function ready(fn) {

@@ -253,6 +253,13 @@ exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: cors(), body: '' };
   if (event.httpMethod !== 'POST') return json(405, { ok: false, error: 'method_not_allowed' });
 
+  // Kid Cartoon is no longer offered on the website (payment provider review, Dec 2026). Website requests are
+  // refused before anything is read, saved or charged; the phone app is not affected.
+  const requestOrigin = String((event.headers || {}).origin || (event.headers || {}).Origin || '');
+  if (/^https:\/\/(www\.)?hansora\.co$/i.test(requestOrigin)) {
+    return json(410, { ok: false, error: 'tool_retired', message: 'Kid Cartoon is no longer available.' });
+  }
+
   try {
     if (!KIE_KEY || !SUPABASE_URL || !SERVICE_KEY) return json(500, { ok: false, error: 'missing_env' });
     const body = JSON.parse(event.body || '{}');
