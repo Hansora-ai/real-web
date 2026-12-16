@@ -372,11 +372,14 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
 
   const { adsChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
   const one = adsChoice();
-  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2', 'Grok']);
-  assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10, 10]);
+  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
+  assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);
   assert.match(one.options[0].description, /highest quality.*good price.*Recommended/i);
   assert.match(one.options[1].description, /highest quality.*higher price/i);
-  assert.match(one.options[4].description, /very affordable/i);
+  assert.match(one.options[3].description, /affordable/i);
+  // Grok is not offered in the list but still works when the user names it.
+  assert.equal(refusedModel(app, { model_id: 'grok-video' }), '');
+  assert.match(one.other_models, /Grok/);
   const three = adsChoice(10, 3);
   for (const [i, option] of three.options.entries()) {
     assert.equal(option.ads, 3);
@@ -389,7 +392,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   const opened = await openApp('https://hansora.co' + app.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan', duration: 10, quantity: 2 })).content[0].text);
-    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2', 'grok-video']);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
     assert.equal(quoted.model_choice.options[0].ads, 2);
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
