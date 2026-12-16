@@ -266,3 +266,65 @@ test('the Hansora Audio login details name its own address', async () => {
   assert.equal(response.status, 401);
   assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/audio\/app\/mcp"/);
 });
+
+test('Photo Animator requires one photo and submits the selected image to the video runner', async () => {
+  const app = APPS.photoAnimator;
+  for (const path of [app.path, app.testPath]) {
+    const url = 'https://hansora.co' + path;
+    const metadata = await (await oauthMetadata(new Request('https://hansora.co/.well-known/oauth-protected-resource' + path))).json();
+    assert.equal(metadata.resource, url);
+    const surface = await appSurface(url);
+    assert.equal(surface.serverInfo.name, app.name);
+    assert.deepEqual(surface.tools.map(tool => tool.name).sort(), [...app.tools].sort());
+    assert.deepEqual(surface.resources, BEFORE.resources);
+  }
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp('https://hansora.co' + app.path);
+    try {
+      const request = { model_id: 'grok-video', prompt: 'Slow push in', duration: 6, resolution: '720p' };
+      const card = await opened.call('open_image_to_video_upload_card', request);
+      assert.equal(JSON.parse(card.content[0].text).mode, 'image_upload');
+      assert.equal((await opened.call('create_generation', request)).isError, true);
+      assert.equal((await opened.call('get_model', { model_id: 'music' })).isError, true);
+      assert.equal(sent.filter(call => call.url.endsWith('/safe-run')).length, 0);
+      const url = 'https://example.com/test-photo.jpg';
+      const made = await opened.call('create_generation', { ...request, image_urls: [url] });
+      assert.notEqual(made.isError, true, JSON.stringify(made));
+      const run = sent.find(call => call.url.endsWith('/safe-run'));
+      assert.equal(run.body.model_id, 'grok-video');
+      assert.equal(run.body.payload.image_url, url);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each from the photo', async () => {
+  const app = APPS.photoAnimator;
+  assert.deepEqual(app.models, ['happywan', 'magi-2', 'kling40', 'grok-video', 'video-upscale']);
+  for (const name of ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
+  const photo = 'https://example.com/beach.jpg';
+  for (const [model, check] of [
+    ['happywan', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['magi-2', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['kling40', (body) => { assert.deepEqual(body.payload.image_urls, [photo]); assert.match(body.payload.prompt, /@image_1/); }]
+  ]) {
+    await withSafeRun({ submitted: true }, async (sent) => {
+      const opened = await openApp('https://hansora.co' + app.path);
+      try {
+        const made = await opened.call('create_generation', { model_id: model, prompt: 'Gentle waves roll in', duration: 6, image_urls: [photo] });
+        assert.notEqual(made.isError, true, JSON.stringify(made));
+        check(sent.find(call => call.url.endsWith('/safe-run')).body);
+      } finally { await opened.close(); }
+    });
+  }
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp('https://hansora.co' + app.path);
+    try {
+      const other = await opened.call('create_generation', { model_id: 'seedance25', prompt: 'Waves', image_urls: [photo] });
+      assert.equal(other.isError, true);
+      const none = await opened.call('create_generation', { model_id: 'grok-video', prompt: 'Waves', duration: 6 });
+      assert.equal(none.isError, true);
+      assert.match(none.content[0].text, /open_image_to_video_upload_card/);
+      assert.equal(sent.filter(call => call.url.endsWith('/safe-run')).length, 0);
+    } finally { await opened.close(); }
+  });
+});

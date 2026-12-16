@@ -29,3 +29,10 @@ The server it points to is `https://hansora.co/audio/app/mcp`. It runs on the Ha
 Speech to text and voice cleaning need an audio file attached in the chat (MP3, WAV, M4A, AAC, OGG or FLAC). Speech to text costs 1.2 credits per started minute of audio.
 
     cd chatgpt-app/hansora-audio && zip -r -X ../hansora-audio.zip plugin.json mcp.json assets
+
+# Hansora Photo Animator ChatGPT app package
+
+Upload `hansora-photo-animator.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/photo-animator/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation, and shows only photo animation with HappyWan, Magi 2, Kling 4 and Grok (plus the card's 1080p upscale). ChatGPT asks the user which model to use, with each one's credits. To test it in ChatGPT, add the custom MCP server `https://hansora.co/photo-animator/mcp` and turn Hansora AI off while testing (its tools have the same names).
+
+    cd chatgpt-app/hansora-photo-animator && zip -r -X ../hansora-photo-animator.zip plugin.json mcp.json assets
