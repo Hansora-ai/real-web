@@ -157,3 +157,15 @@ test('MAGI-2 is in the complex-video options at the website price, 1080p only', 
   assert.deepEqual(refs.reference_image_urls, ['https://cdn.test/a.png']);
   assert.throws(() => buildGenerationPayload('magi-2', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', image_urls: ['https://cdn.test/b.png'], audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
 });
+
+test('Kling 4.5: only on request, frames from photos, website price', () => {
+  assert.equal(getModel('kling 4.5').id, 'kling45');
+  assert.equal(getRunner('kling45'), '/.netlify/functions/run-kling-45');
+  const text = buildGenerationPayload('kling45', { prompt: 'a fox in snow', duration: 10, resolution: '480p', aspect_ratio: '9:16' }, 'u', 'r');
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.first_frame_url, text.last_frame_url], [10, '480p', '9:16', undefined, undefined]);
+  const frames = buildGenerationPayload('kling45', { prompt: 'she turns around', image_urls: [img('a'), img('b')] }, 'u', 'r');
+  assert.deepEqual([frames.first_frame_url, frames.last_frame_url], [img('a'), img('b')]);
+  assert.equal(quote('kling45', { duration: 5, resolution: '1080p' }).displayedCredits, 127);
+  assert.equal(quote('kling45', { duration: 10, resolution: '480p' }).displayedCredits, 63);
+  assert.match(getModel('kling45').recommendation || JSON.stringify(getModel('kling45')), /asks for Kling 4.5/);
+});
