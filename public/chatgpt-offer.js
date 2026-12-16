@@ -63,6 +63,58 @@
     return TEXT[value] ? value : "en";
   }
   function T() { return TEXT[lang()]; }
+  // Holiday sale wording (the server sends holiday: true until the sale ends). In Russian and Armenian it is the
+  // New Year sale, the holiday people there celebrate.
+  var XMAS = {
+    en: { pill: "Christmas sale: +{p}% credits", tag: "Christmas sale", strip: "+{p}% FREE credits on one pack", sub: "Your Christmas chance: once per account. When the clock hits zero, it is gone.", popTag: "Christmas gift · one time" },
+    ru: { pill: "Новогодняя скидка: +{p}% кредитов", tag: "Новогодняя распродажа", strip: "+{p}% кредитов В ПОДАРОК на один пакет", sub: "Ваш новогодний шанс: один раз на аккаунт. Когда таймер дойдёт до нуля, он исчезнет.", popTag: "Новогодний подарок · один раз" },
+    hy: { pill: "Ամանորյա զեղչ՝ +{p}% կրեդիտ", tag: "Ամանորյա զեղչ", strip: "+{p}% ԱՆՎՃԱՐ կրեդիտ մեկ փաթեթի վրա", sub: "Ձեր ամանորյա հնարավորությունը՝ մեկ անգամ յուրաքանչյուր հաշվի համար։ Երբ ժամաչափը հասնի զրոյի, այն կվերանա։", popTag: "Ամանորյա նվեր · մեկ անգամ" }
+  };
+  function X() { return XMAS[lang()]; }
+  function festive(data) {
+    if (!data || !data.holiday) return false;
+    document.documentElement.classList.add("cgo-xmas");
+    if (isPricingPage()) startSnow();
+    return true;
+  }
+  // Light snow on the pricing page (and in the pricing popup) during the holiday sale. Never with reduced motion;
+  // it pauses while the tab is hidden and never takes clicks.
+  var snowOn = false;
+  function startSnow() {
+    if (snowOn) return;
+    try { if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (_) {}
+    var canvas = document.createElement("canvas");
+    if (!canvas.getContext || !window.requestAnimationFrame) return;
+    snowOn = true;
+    canvas.className = "cgo-snow";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(canvas);
+    var ctx = canvas.getContext("2d"), ratio = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, flakes = [];
+    function size() { w = window.innerWidth; h = window.innerHeight; canvas.width = w * ratio; canvas.height = h * ratio; ctx.setTransform(ratio, 0, 0, ratio, 0, 0); }
+    size();
+    window.addEventListener("resize", size);
+    var count = w < 600 ? 26 : 46;
+    for (var i = 0; i < count; i++) flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.4, s: 0.35 + Math.random() * 0.9, d: Math.random() * Math.PI * 2 });
+    var last = 0;
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (document.hidden || t - last < 32) return;
+      last = t;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.beginPath();
+      flakes.forEach(function (f) {
+        f.d += 0.012;
+        f.y += f.s;
+        f.x += Math.sin(f.d) * 0.45;
+        if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      });
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
   function fill(text, values) {
     return String(text).replace(/\{(\w+)\}/g, function (_, key) { return values[key] == null ? "" : values[key]; });
   }
@@ -378,7 +430,8 @@
       document.body.appendChild(pill);
     }
     pill.innerHTML = '<span class="cgo-pill-text"></span><span class="cgo-pill-time"><b></b></span>';
-    pill.querySelector(".cgo-pill-text").textContent = "🎁 " + fill(T().pill, { p: data.bonus_percent || 25 });
+    var holiday = festive(data);
+    pill.querySelector(".cgo-pill-text").textContent = holiday ? "🎄 " + fill(X().pill, { p: data.bonus_percent || 25 }) : "🎁 " + fill(T().pill, { p: data.bonus_percent || 25 });
     pill.querySelector(".cgo-pill-time b").textContent = T().pillWaiting + " →";
   }
 
@@ -387,6 +440,7 @@
     offer = data;
     endsAt = Date.parse(data.expires_at);
     addStyles();
+    festive(data);
     render();
     if (!ticker) ticker = setInterval(render, 1000);
     if (isPricingPage()) armStarterPopup();
@@ -400,6 +454,7 @@
     endsAt = 0;
     if (!isPricingPage()) return;
     addStyles();
+    festive(data);
     renderStarterStrip();
     ticker = setInterval(renderStarterStrip, 1000);
     armStarterPopup();
@@ -455,7 +510,7 @@
       pill.innerHTML = '<span class="cgo-pill-text"></span><span class="cgo-pill-time"><span data-cgo-ends></span> <b data-cgo-clock></b></span>';
       document.body.appendChild(pill);
     }
-    pill.querySelector(".cgo-pill-text").textContent = "🎁 " + fill(T().pill, { p: offer.bonus_percent });
+    pill.querySelector(".cgo-pill-text").textContent = offer.holiday ? "🎄 " + fill(X().pill, { p: offer.bonus_percent }) : "🎁 " + fill(T().pill, { p: offer.bonus_percent });
     pill.querySelector("[data-cgo-ends]").textContent = T().ends;
     pill.querySelector("[data-cgo-clock]").textContent = time;
   }
@@ -476,9 +531,9 @@
       trackOnce("welcome_offer_shown");
       strip.querySelector(".cgo-starter-link").addEventListener("click", function () { track("welcome_starter_reopened"); openStarter("link"); });
     }
-    strip.querySelector(".cgo-strip-tag").textContent = "🎁 " + T().stripTag;
-    strip.querySelector(".cgo-strip-text").textContent = fill(T().strip, { p: offer.bonus_percent });
-    strip.querySelector(".cgo-strip-sub").textContent = offer.anonymous ? T().anonSub : T().stripSub;
+    strip.querySelector(".cgo-strip-tag").textContent = offer.holiday ? "🎄 " + X().tag : "🎁 " + T().stripTag;
+    strip.querySelector(".cgo-strip-text").textContent = fill(offer.christmas ? X().strip : T().strip, { p: offer.bonus_percent });
+    strip.querySelector(".cgo-strip-sub").textContent = offer.christmas ? X().sub : offer.anonymous ? T().anonSub : T().stripSub;
     strip.querySelector(".cgo-strip-ends").textContent = T().stripEnds;
     // The starter button is always there while the offer runs.
     var link = strip.querySelector(".cgo-starter-link");
@@ -598,7 +653,7 @@
       '<div class="cgo-pop-card" role="dialog" aria-modal="true" aria-labelledby="cgoPopTitle">' +
       '<button type="button" class="cgo-pop-x" aria-label="' + t.close + '">×</button>' +
       '<div class="cgo-pop-gift" aria-hidden="true">🎁</div>' +
-      '<span class="cgo-pop-tag">' + (offer.starter_only ? t.starterTag : t.popTag) + '</span>' +
+      '<span class="cgo-pop-tag">' + (offer.starter_only ? t.starterTag : offer.holiday ? X().popTag : t.popTag) + '</span>' +
       '<h3 id="cgoPopTitle">' + fill(t.popTitle, values) + '</h3>' +
       '<p class="cgo-pop-text">' + t.popText + '</p>' +
       '<div class="cgo-pop-deal"><div class="cgo-pop-price"><strong>' + values.price + '</strong><span>' + t.popOnce + '</span></div>' +
@@ -823,7 +878,14 @@
       ".cgo-lost-ok.cgo-lost-secondary{margin-top:8px;padding:10px;background:none;color:rgba(226,232,240,.7);font-weight:600;font-size:14px}",
       ".cgo-pop-no{display:block;margin:12px auto 0;border:0;background:none;color:rgba(226,232,240,.55);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}",
       // Phones: a shorter card that fits the screen with room around it, in every language.
-      "@media (max-width:560px){.cgo-pop{padding:40px 22px 18px}.cgo-pop-card{max-width:340px;border-radius:22px;padding:18px 16px 12px}.cgo-pop-gift{width:50px;height:50px;margin:-42px auto 8px;border-radius:16px;font-size:26px}.cgo-pop-tag{padding:5px 10px;font-size:11px}.cgo-pop-card h3{margin-top:10px;font-size:19px}.cgo-pop-text{display:none}.cgo-pop-deal{margin-top:11px;padding:11px 12px;border-radius:15px}.cgo-pop-price strong{font-size:40px}.cgo-pop-price span{font-size:11px;padding-bottom:4px}.cgo-pop-credits{margin-top:4px;font-size:17px}.cgo-pop-timer{margin-top:10px;padding:8px 11px;border-radius:13px}.cgo-pop-timer .cgo-seg b{min-width:36px;padding:4px;font-size:18px;line-height:24px;border-radius:9px}.cgo-pop-timer .cgo-clock em{line-height:32px;font-size:18px}.cgo-pop-timer .cgo-seg i{font-size:9px}.cgo-pop-buy{margin-top:10px;padding:13px 8px;font-size:14.5px;border-radius:13px}.cgo-pop-facts{margin-top:9px;gap:2px 10px}.cgo-pop-facts li{padding:0;border:0;background:none;font-size:10.5px}.cgo-pop-no{margin-top:8px;font-size:12px}.cgo-pop-x{width:30px;height:30px;right:9px;top:8px;font-size:18px}}"
+      "@media (max-width:560px){.cgo-pop{padding:40px 22px 18px}.cgo-pop-card{max-width:340px;border-radius:22px;padding:18px 16px 12px}.cgo-pop-gift{width:50px;height:50px;margin:-42px auto 8px;border-radius:16px;font-size:26px}.cgo-pop-tag{padding:5px 10px;font-size:11px}.cgo-pop-card h3{margin-top:10px;font-size:19px}.cgo-pop-text{display:none}.cgo-pop-deal{margin-top:11px;padding:11px 12px;border-radius:15px}.cgo-pop-price strong{font-size:40px}.cgo-pop-price span{font-size:11px;padding-bottom:4px}.cgo-pop-credits{margin-top:4px;font-size:17px}.cgo-pop-timer{margin-top:10px;padding:8px 11px;border-radius:13px}.cgo-pop-timer .cgo-seg b{min-width:36px;padding:4px;font-size:18px;line-height:24px;border-radius:9px}.cgo-pop-timer .cgo-clock em{line-height:32px;font-size:18px}.cgo-pop-timer .cgo-seg i{font-size:9px}.cgo-pop-buy{margin-top:10px;padding:13px 8px;font-size:14.5px;border-radius:13px}.cgo-pop-facts{margin-top:9px;gap:2px 10px}.cgo-pop-facts li{padding:0;border:0;background:none;font-size:10.5px}.cgo-pop-no{margin-top:8px;font-size:12px}.cgo-pop-x{width:30px;height:30px;right:9px;top:8px;font-size:18px}}",
+      "html.cgo-xmas .cgo-pill{background:linear-gradient(135deg,#b91c1c,#15803d);border-color:rgba(253,224,71,.7);box-shadow:0 14px 40px rgba(185,28,28,.4)}",
+      "html.cgo-xmas .cgo-strip:not(.cgo-strip-starter){border-color:rgba(253,224,71,.65);background:linear-gradient(120deg,rgba(185,28,28,.6),rgba(21,128,61,.45) 55%,rgba(202,138,4,.32));box-shadow:0 24px 70px rgba(185,28,28,.3),inset 0 1px 0 rgba(255,255,255,.14)}",
+      "html.cgo-xmas .cgo-strip-tag{border-color:rgba(253,224,71,.6)}",
+      "html.cgo-xmas .cgo-pop-tag,html.cgo-xmas .cgo-pop-gift{background:linear-gradient(135deg,#dc2626,#16a34a)}",
+      "html.cgo-xmas .cgo-pop-card{border-color:rgba(253,224,71,.55)}",
+      "html.cgo-xmas .cgo-starter-link{border-color:rgba(253,224,71,.65)}",
+      ".cgo-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:55}"
     ].join("\n");
     document.head.appendChild(style);
   }
