@@ -36,3 +36,14 @@ test('the app login screen exists and every login goes there', () => {
   assert.ok(existsSync(join(web, 'app/login.html')));
   assert.match(readFileSync(join(web, 'header.js'), 'utf8'), /location\.href = `\/app\/login\.html\?\$\{target\}`/);
 });
+
+test('pages can always scroll on iPhone: no overscroll-behavior on html or body (App Review 2.1(a))', () => {
+  // Newer iPhone WebKit stops the whole page from scrolling when the root element has overscroll-behavior.
+  const rootRule = /(^|[},\s])(html|body|:root)(\.[\w-]+|\[[^\]]*\])*\s*\{[^}]*overscroll-behavior/m;
+  const sheets = [
+    ...pages.map(n => join(web, n)),
+    ...readdirSync(web).filter(n => n.endsWith('.css')).map(n => join(web, n)),
+    ...readdirSync(join(web, 'app')).filter(n => n.endsWith('.css') || n.endsWith('.html')).map(n => join(web, 'app', n)),
+  ];
+  for (const f of sheets) assert.doesNotMatch(readFileSync(f, 'utf8'), rootRule, f);
+});
