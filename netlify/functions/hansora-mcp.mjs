@@ -9,7 +9,8 @@ import {
   GENERATION_TOOL_META,
   generationAppResource
 } from '../../lib/hansora-mcp/generation-app.mjs';
-import { OPENAI_FILE_PARAMS, normalizeGenerationFiles, openAIFileSchema, storeGenerationFiles } from '../../lib/hansora-mcp/file-inputs.mjs';
+import { OPENAI_FILE_PARAMS, normalizeGenerationFiles, openAIFileSchema, storeGenerationFiles, storeImageBytes } from '../../lib/hansora-mcp/file-inputs.mjs';
+import { VIDEO_SIZES, imageFactorFor, normalizeSize, sizesFor } from '../../lib/hansora-mcp/upscaler.mjs';
 import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
 import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
@@ -629,6 +630,102 @@ async function startVideoUpscale({ origin, token, userId, input }) {
     message: `Upscaling to 1080p for ${credits} credits. This card shows the sharper video when it is ready.`,
     next_step: `Upscaling to 1080p started for ${credits} credits. The card shows the sharper video by itself; tell the user in one short line and do not call get_generation on your own.`
   });
+}
+
+// Hansora Upscaler: the user's own image or video, upscaled by hansora.co's upscaler (run-upscale). That function checks
+// the file, sets the price from the real file and is screened by Creem moderation (a run-* function); a call whose
+// expected_credits does not match the verified price returns that price (409) and charges nothing.
+const MAX_UPSCALE_IMAGE_BYTES = 20 * 1000 * 1000;
+const HANSORA_RUN_REF = 'hansora-run:';
+
+function upscaleProblem(error, message, extra = {}) {
+  const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+
+function uploadPrefix() {
+  const base = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const bucket = encodeURIComponent(String(process.env.SUPABASE_BUCKET || '').trim());
+  return base && bucket ? `${base}/storage/v1/object/public/${bucket}/images/user-uploads/` : '';
+}
+
+async function callRunUpscale(origin, token, body) {
+  const reply = await fetch(`${origin}/.netlify/functions/run-upscale`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(SUBMIT_BUDGET_MS)
+  });
+  return { status: reply.status, data: await reply.json().catch(() => ({})) };
+}
+
+// The file to upscale, as a reference run-upscale accepts: a copy in Hansora's upload folder, or the user's own
+// Hansora video by its run. Returns { ref } or { problem }.
+async function upscaleSource(userId, media, input) {
+  const files = media === 'video' ? input.video_files : input.image_files;
+  if (Array.isArray(files) && files.length) {
+    const stored = await storeGenerationFiles(media === 'video' ? { video_files: files.slice(0, 1) } : { image_files: files.slice(0, 1) }).catch((error) => ({ failed: error }));
+    if (stored.failed) {
+      return { problem: upscaleProblem('file_not_readable', /too_large/.test(String(stored.failed?.message)) ? `This ${media} is too large. ${media === 'video' ? 'Videos can be up to 50 MB and 60 seconds.' : 'Images can be up to 20 MB.'}` : `Hansora could not read the attached ${media}. Ask the user to attach it again.`) };
+    }
+    const url = String((media === 'video' ? stored.video_urls : stored.image_urls)?.[0] || '');
+    const prefix = uploadPrefix();
+    if (!prefix || !url.startsWith(prefix)) return { problem: upscaleProblem('file_not_readable', `Hansora could not save the attached ${media}. Ask the user to attach it again.`) };
+    return { ref: url };
+  }
+  const link = String(input.source_url || '').trim();
+  if (!link) return { problem: upscaleProblem('file_needed', `No ${media} reached Hansora. Ask the user to attach the ${media} in the chat.`) };
+  const own = await getGenerationByResultUrl(userId, link).catch(() => null);
+  const runId = String(own?.meta?.run_id || '');
+  if (!own || own.kind !== media || !runId || !own.result_url) {
+    return { problem: upscaleProblem('file_not_found', `This link is not a ${media} made with Hansora on this account. Ask the user to attach the ${media} in the chat instead.`) };
+  }
+  if (media === 'video') return { ref: `${HANSORA_RUN_REF}${runId}` };
+  // An image made with Hansora: a copy goes to the upload folder, where the upscaler reads images from.
+  try {
+    const download = await fetch(own.result_url, { signal: AbortSignal.timeout(30000) });
+    if (!download.ok) throw new Error(`download_${download.status}`);
+    const bytes = Buffer.from(await download.arrayBuffer());
+    if (bytes.length > MAX_UPSCALE_IMAGE_BYTES) return { problem: upscaleProblem('file_too_large', 'This image is larger than 20 MB, the most the upscaler takes.') };
+    const url = await storeImageBytes(bytes, download.headers.get('content-type'));
+    if (!url) throw new Error('storage_not_configured');
+    return { ref: url };
+  } catch {
+    return { problem: upscaleProblem('file_not_readable', 'Hansora could not read this image right now. Ask the user to attach it in the chat instead.') };
+  }
+}
+
+// What run-upscale needs for one file and size. For an image, the scale comes from its real size (asked from
+// run-upscale first), so the result fits the chosen size. Returns { body, credits, details } or { problem }.
+async function priceUpscale({ origin, token, userId, media, size, ref }) {
+  const base = { uid: userId, run_id: `${userId}-mcpq-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, kind: media, fileName: media === 'video' ? 'upscale.mp4' : 'upscale-image' };
+  if (ref.startsWith(HANSORA_RUN_REF)) base.source_run_id = ref.slice(HANSORA_RUN_REF.length);
+  else if (/^https:\/\//.test(ref)) base.fileUrl = ref;
+  else return { problem: upscaleProblem('file_needed', `Call quote_upscale with the ${media} first and use its file_ref.`) };
+  const failed = (data, status) => {
+    if (status === 422) return upscaleProblem('blocked', String(data.error || 'This file was blocked by the content policy.'));
+    if (data.code === 'already_1080p') return upscaleProblem('already_sharp', 'This video is already 1080p or sharper. Offer 2K or 4K instead.', { sizes: ['2K', '4K'] });
+    return upscaleProblem('upscale_unavailable', String(data.error || 'The upscale could not be prepared. Try again in a moment.'));
+  };
+  if (media === 'video') {
+    const body = { ...base, videoResolution: VIDEO_SIZES[size] };
+    const priced = await callRunUpscale(origin, token, { ...body, expected_credits: -1 });
+    const credits = Number(priced.data.displayed_credits);
+    if (priced.status !== 409 || !Number.isInteger(credits) || credits <= 0) return { problem: failed(priced.data, priced.status) };
+    return { body, credits, details: { duration_seconds: priced.data.duration_seconds ?? null } };
+  }
+  // 1× is accepted for any image the upscaler takes, so this first answer always carries its real size.
+  const probe = await callRunUpscale(origin, token, { ...base, upscale_factor: 1, expected_credits: -1 });
+  const width = Number(probe.data.width), height = Number(probe.data.height);
+  if (probe.status !== 409 || !(width > 0) || !(height > 0)) return { problem: failed(probe.data, probe.status) };
+  const factor = imageFactorFor(width, height, size);
+  if (!factor) {
+    const larger = sizesFor('image').filter((name) => imageFactorFor(width, height, name));
+    return { problem: upscaleProblem('size_too_small', larger.length ? `This image (${width}×${height}) is already larger than ${size}. Offer ${larger.join(' or ')} instead.` : `This image (${width}×${height}) is too large to upscale.`, { width, height, sizes: larger }) };
+  }
+  const body = { ...base, upscale_factor: factor };
+  const priced = await callRunUpscale(origin, token, { ...body, expected_credits: -1 });
+  const credits = Number(priced.data.displayed_credits);
+  if (priced.status !== 409 || !Number.isInteger(credits) || credits <= 0) return { problem: failed(priced.data, priced.status) };
+  return { body, credits, details: { width, height, scale: factor, output_width: width * factor, output_height: height * factor } };
 }
 
 async function submitRun({ origin, token, userId, endpoint, model, prompt, usageMode, payload, timeoutMs = SUBMIT_BUDGET_MS }) {
@@ -1397,6 +1494,77 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     }
   });
 
+  // Hansora Upscaler (only registered in apps that list these tools).
+  const upscaleFields = {
+    media: z.enum(['image', 'video']).describe('What to upscale.'),
+    size: z.string().min(1).max(20).describe('Video: 1080p, 2K or 4K. Image: 2K, 4K or 8K.')
+  };
+  server.registerTool('quote_upscale', {
+    title: 'Check an upscale and its price',
+    description: 'Checks the image or video the user wants upscaled and returns the exact price in credits and the result size, with a file_ref for upscale_media. Nothing is charged. Pass the attached file as image_files or video_files, or a link to an image or video the user made with Hansora as source_url. Video sizes: 1080p, 2K, 4K (up to 60 seconds, 50 MB). Image sizes: 2K, 4K, 8K (up to 20 MB). After it, tell the user the credits and ask before calling upscale_media.',
+    inputSchema: z.object({
+      ...upscaleFields,
+      image_files: z.array(openAIFileSchema).max(1).optional().describe('The image attached by the user in ChatGPT.'),
+      video_files: z.array(openAIFileSchema).max(1).optional().describe('The video attached by the user in ChatGPT.'),
+      source_url: z.string().url().optional().describe('The result link of an image or video the user made with Hansora (from list_generations).')
+    }).strict(),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { 'openai/fileParams': ['image_files', 'video_files'] }
+  }, async (input) => {
+    try {
+      const size = normalizeSize(input.media, input.size);
+      if (!size) return upscaleProblem('size_not_offered', `${input.media === 'video' ? 'Videos' : 'Images'} can be upscaled to ${sizesFor(input.media).join(', ')}. Ask the user which one.`, { sizes: sizesFor(input.media) });
+      const source = await upscaleSource(userId, input.media, input);
+      if (source.problem) return source.problem;
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      const priced = await priceUpscale({ origin, token, userId, media: input.media, size, ref: source.ref });
+      if (priced.problem) return priced.problem;
+      return jsonText({
+        ok: true, media: input.media, size, credits: priced.credits, file_ref: source.ref, ...priced.details, charged: false,
+        next_step: `Nothing was charged yet. Tell the user in one short line that upscaling this ${input.media} to ${size} costs ${priced.credits} credits${priced.details.output_width ? ` (result ${priced.details.output_width}×${priced.details.output_height})` : ''}, and ask if they want to go ahead. When they agree, call upscale_media with media ${input.media}, size ${size}, file_ref exactly as given and credits ${priced.credits}.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('upscale_media', {
+    title: 'Upscale an image or video with Hansora',
+    description: 'Starts the upscale the user agreed to, with the file_ref, media, size and credits from quote_upscale. The card shows the progress and the sharper result with Download.',
+    inputSchema: z.object({
+      ...upscaleFields,
+      file_ref: z.string().min(8).max(2000).describe('The file_ref from quote_upscale, exactly as given.'),
+      credits: z.number().int().positive().describe('The credits from quote_upscale that the user agreed to.')
+    }).strict(),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: generationToolMeta('Starting Hansora upscale…', 'Hansora upscale started')
+  }, async (input) => {
+    try {
+      const size = normalizeSize(input.media, input.size);
+      if (!size) return upscaleProblem('size_not_offered', `${input.media === 'video' ? 'Videos' : 'Images'} can be upscaled to ${sizesFor(input.media).join(', ')}.`, { sizes: sizesFor(input.media) });
+      const ref = String(input.file_ref || '');
+      const prefix = uploadPrefix();
+      if (!ref.startsWith(HANSORA_RUN_REF) && !(prefix && ref.startsWith(prefix))) return upscaleProblem('file_needed', `Call quote_upscale with the ${input.media} first and use its file_ref exactly.`);
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      const priced = await priceUpscale({ origin, token, userId, media: input.media, size, ref });
+      if (priced.problem) return priced.problem;
+      if (priced.credits !== input.credits) {
+        return upscaleProblem('price_changed', `The verified price for this upscale is ${priced.credits} credits, not ${input.credits}. Ask the user again before starting.`, { credits_required: priced.credits });
+      }
+      const runId = `${userId}-mcp-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+      const started = await callRunUpscale(origin, token, { ...priced.body, run_id: runId, expected_credits: priced.credits });
+      if (started.status === 402 || /not enough credits|insufficient/i.test(String(started.data.error || ''))) {
+        return upscaleProblem('insufficient_credits', `This upscale needs ${priced.credits} credits, and the Hansora balance is lower.`, { credits_required: priced.credits });
+      }
+      if (!started.data.submitted) return upscaleProblem('upscale_unavailable', String(started.data.error || 'The upscale could not start. Try again in a moment.'));
+      const name = `${input.media === 'video' ? 'Video' : 'Image'} Upscale · ${size}`;
+      return jsonText({
+        ok: true, generated: true, run_id: runId, status: 'processing', model_id: `${input.media}-upscale`, model_name: name,
+        media_type: input.media, kind: input.media, credits_used: priced.credits, resolution: size,
+        message: `Upscaling to ${size} for ${priced.credits} credits. This card shows the sharper ${input.media} when it is ready.`,
+        next_step: `The upscale to ${size} started for ${priced.credits} credits. The card shows the result by itself; tell the user in one short line and do not call get_generation on your own.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
   server.registerTool('open_image_to_video_upload_card', {
     title: 'Open image-to-video upload card',
     description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
@@ -2082,7 +2250,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         generation = (await getGeneration(userId, run_id)) || generation;
       }
       const presented = presentGeneration(generation, run_id, unavailable);
-      if (presented.status === 'ready' && generation.kind === 'image') {
+      if (presented.status === 'ready' && generation.kind === 'image' && app.id !== 'upscaler' && !/-upscale$/.test(String(generation.meta?.tool_feature || ''))) {
         const automatic = await autoVideoFromPicture({ userId, token, origin, pictureRun: run_id, picture: generation, waitUntil }).catch(() => null);
         if (automatic) return jsonText(slim(automatic));
       }
@@ -2210,6 +2378,7 @@ export default async function hansoraMcp(request, context) {
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
 // /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
-// Hansora Photo Animator and /ads/app/mcp Hansora Ads (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp: their
+// Hansora Photo Animator, /ads/app/mcp Hansora Ads and /upscaler/app/mcp Hansora Upscaler (/music/mcp, /audio/mcp,
+// /photo-animator/mcp, /ads/mcp, /upscaler/mcp: their
 // developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp'] };
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp'] };
