@@ -103,6 +103,21 @@ function toolError(error, kind = 'read') {
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
 
+// Not enough credits for audio (voice, music, sound effects): the same kind of answer as for images and videos, with
+// the balance when it can be read and the plain account line, so the user knows where their balance is.
+async function audioCreditsRefused(userId, model, credits) {
+  const account = await getAccount(userId).catch(() => null);
+  const available = account && Number.isFinite(Number(account.displayed_credits)) ? Number(account.displayed_credits) : null;
+  const required = Number.isFinite(Number(credits)) ? Number(credits) : null;
+  const value = {
+    ok: false, error: 'insufficient_credits', generated: false, credits_used: 0, model_id: model.id, model_name: model.name,
+    credits_required: required, credits_available: available,
+    message: `Not enough credits for ${model.name}.${required !== null ? ` It needs ${required} credits` : ''}${available !== null ? `${required !== null ? ' and' : ' The'} balance is ${available}` : ''}${required !== null || available !== null ? '.' : ''}`,
+    next_step: `Nothing was generated and no credits were used. Do not retry on your own; tell the user in one short line and let them choose how to continue. ${ACCOUNT_LINE}`
+  };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+
 // A run started a moment ago may not have its row yet (slow submit or database); it is starting, not missing.
 function startingRun(runId) {
   const startedAt = Number((String(runId).match(/-mcp-(?:audio-)?(\d{13})-/) || [])[1]);
@@ -521,8 +536,7 @@ async function startSoundEffect({ origin, token, userId, input }) {
   if (!response.ok || !result.submitted) {
     if (/not_enough_credits/i.test(String(result.error || result.message || ''))) {
       const credits = quote('sound-effects', { duration: input.duration }).displayedCredits;
-      const value = { ok: false, error: 'insufficient_credits', generated: false, credits_used: 0, model_id: model.id, model_name: model.name, credits_required: credits, message: `This sound effect needs ${credits} credits, and the balance is lower.`, next_step: `Nothing was charged. Tell the user in one short line that this sound effect needs ${credits} credits.` };
-      return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+      return audioCreditsRefused(userId, model, credits);
     }
     throw new Error(result.message || result.error || `audio_submit_failed_${response.status}`);
   }
@@ -2204,7 +2218,14 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       const raw = await response.text();
       let result;
       try { result = JSON.parse(raw); } catch { result = { message: raw }; }
-      if (!response.ok || !result.submitted) throw new Error(result.message || result.error || `audio_submit_failed_${response.status}`);
+      if (!response.ok || !result.submitted) {
+        if (/not_enough_credits|insufficient_credits/i.test(String(result.error || result.message || ''))) {
+          let credits = null;
+          try { credits = quote(model.id, input).displayedCredits; } catch { credits = null; }
+          return audioCreditsRefused(userId, model, credits);
+        }
+        throw new Error(result.message || result.error || `audio_submit_failed_${response.status}`);
+      }
       return jsonText({
         ok: true,
         run_id: runId,
