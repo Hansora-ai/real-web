@@ -300,3 +300,165 @@ test('a sound effect without enough credits also gives the account line', async 
     } finally { await opened.close(); }
   });
 });
+
+test('Photo Animator requires one photo and submits the selected image to the video runner', async () => {
+  const app = APPS.photoAnimator;
+  for (const path of [app.path, app.testPath]) {
+    const url = 'https://hansora.co' + path;
+    const metadata = await (await oauthMetadata(new Request('https://hansora.co/.well-known/oauth-protected-resource' + path))).json();
+    assert.equal(metadata.resource, url);
+    const surface = await appSurface(url);
+    assert.equal(surface.serverInfo.name, app.name);
+    assert.deepEqual(surface.tools.map(tool => tool.name).sort(), [...app.tools].sort());
+    assert.deepEqual(surface.resources, BEFORE.resources);
+  }
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp('https://hansora.co' + app.path);
+    try {
+      const request = { model_id: 'grok-video', prompt: 'Slow push in', duration: 6, resolution: '720p' };
+      const card = await opened.call('open_image_to_video_upload_card', request);
+      assert.equal(JSON.parse(card.content[0].text).mode, 'image_upload');
+      assert.equal((await opened.call('create_generation', request)).isError, true);
+      assert.equal((await opened.call('get_model', { model_id: 'music' })).isError, true);
+      assert.equal(sent.filter(call => call.url.endsWith('/safe-run')).length, 0);
+      const url = 'https://example.com/test-photo.jpg';
+      const made = await opened.call('create_generation', { ...request, image_urls: [url] });
+      assert.notEqual(made.isError, true, JSON.stringify(made));
+      const run = sent.find(call => call.url.endsWith('/safe-run'));
+      assert.equal(run.body.model_id, 'grok-video');
+      assert.equal(run.body.payload.image_url, url);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each from the photo', async () => {
+  const app = APPS.photoAnimator;
+  assert.deepEqual(app.models, ['happywan', 'magi-2', 'kling40', 'grok-video', 'video-upscale']);
+  for (const name of ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
+  const photo = 'https://example.com/beach.jpg';
+  for (const [model, check] of [
+    ['happywan', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['magi-2', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['kling40', (body) => { assert.deepEqual(body.payload.image_urls, [photo]); assert.match(body.payload.prompt, /@image_1/); }]
+  ]) {
+    await withSafeRun({ submitted: true }, async (sent) => {
+      const opened = await openApp('https://hansora.co' + app.path);
+      try {
+        const made = await opened.call('create_generation', { model_id: model, prompt: 'Gentle waves roll in', duration: 6, image_urls: [photo] });
+        assert.notEqual(made.isError, true, JSON.stringify(made));
+        check(sent.find(call => call.url.endsWith('/safe-run')).body);
+      } finally { await opened.close(); }
+    });
+  }
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp('https://hansora.co' + app.path);
+    try {
+      const other = await opened.call('create_generation', { model_id: 'seedance25', prompt: 'Waves', image_urls: [photo] });
+      assert.equal(other.isError, true);
+      const none = await opened.call('create_generation', { model_id: 'grok-video', prompt: 'Waves', duration: 6 });
+      assert.equal(none.isError, true);
+      assert.match(none.content[0].text, /open_image_to_video_upload_card/);
+      assert.equal(sent.filter(call => call.url.endsWith('/safe-run')).length, 0);
+    } finally { await opened.close(); }
+  });
+});
+
+test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyWan recommended, at one length', async () => {
+  const { photoAnimatorChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  const choice = photoAnimatorChoice();
+  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']);
+  assert.deepEqual(choice.options.map(option => option.duration), [6, 6, 6, 6]);
+  assert.deepEqual(choice.options.map(option => option.resolution), ['720p', '1080p', '720p', '720p']);
+  assert.match(choice.options[0].description, /strongest.*45 seconds.*Recommended/i);
+  assert.match(choice.options[1].description, /affordable.*30 seconds/i);
+  assert.match(choice.options[3].description, /most affordable and reliable/i);
+  for (const option of choice.options) assert.ok(option.credits > 0);
+  assert.deepEqual(photoAnimatorChoice(40).options.map(option => option.name), ['HappyWan']);
+  assert.deepEqual(photoAnimatorChoice(7).options.map(option => option.duration), [7, 7, 7, 8]);
+  const opened = await openApp('https://hansora.co' + APPS.photoAnimator.path);
+  try {
+    const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan' })).content[0].text);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2', 'kling40', 'grok-video']);
+    assert.equal(quoted.simple_video_option, undefined);
+    const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
+    assert.equal(listed.video_selection_guide, undefined);
+    assert.equal(listed.model_choice.options.length, 4);
+    const model = JSON.parse((await opened.call('get_model', { model_id: 'grok-video' })).content[0].text);
+    assert.equal(model.video_selection_guide, undefined);
+  } finally { await opened.close(); }
+});
+
+test('Hansora Ads has its own address and tools, offers its five models first, and takes any other video model by name', async () => {
+  const app = APPS.ads;
+  for (const path of [app.path, app.testPath]) {
+    const url = 'https://hansora.co' + path;
+    const metadata = await (await oauthMetadata(new Request('https://hansora.co/.well-known/oauth-protected-resource' + path))).json();
+    assert.equal(metadata.resource, url);
+    const surface = await appSurface(url);
+    assert.equal(surface.serverInfo.name, 'Hansora Ads');
+    assert.deepEqual(surface.tools.map(tool => tool.name).sort(), [...app.tools].sort());
+  }
+  // The website reader is only in Hansora Ads.
+  assert.ok(!(await appSurface('https://hansora.co/mcp')).tools.some(tool => tool.name === 'read_product_page'));
+  assert.equal(refusedModel(app, { model_id: 'kling45' }), '');
+  assert.equal(refusedModel(app, { model_id: 'seedance25-flash' }), '');
+  for (const outside of ['music', 'motion-studio', 'henshin', 'nano-banana-pro', 'voice']) assert.equal(refusedModel(app, { model_id: outside }), outside);
+
+  const { adsChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  // ChatGPT may answer without calling a tool, so the tool descriptions carry the real-people rule too.
+  const adsSurface = await appSurface('https://hansora.co' + app.path);
+  for (const name of ['list_models', 'create_generation']) assert.match(adsSurface.tools.find(tool => tool.name === name).description, /never shows real people.*even if the user insists.*invented character/);
+  const one = adsChoice();
+  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
+  assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);
+  assert.match(one.options[0].description, /highest quality.*good price.*Recommended/i);
+  assert.match(one.options[1].description, /highest quality.*higher price/i);
+  assert.match(one.options[3].description, /affordable/i);
+  // Grok is not offered in the list but still works when the user names it.
+  assert.equal(refusedModel(app, { model_id: 'grok-video' }), '');
+  assert.match(one.other_models, /Grok/);
+  const three = adsChoice(10, 3);
+  for (const [i, option] of three.options.entries()) {
+    assert.equal(option.ads, 3);
+    assert.equal(option.total_credits, Number((one.options[i].credits * 3).toFixed(2)));
+  }
+  assert.deepEqual(adsChoice(40).options.map(option => option.name), ['HappyWan']);
+  assert.equal(adsChoice(10, 9).options[0].ads, 5);
+  for (const word of ['viral', 'hook', 'funny', 'professional', 'read_product_page', 'real person', 'one by one', 'its own card', 'even if the user insists', 'Do not offer to do the other task']) assert.match(app.instructions, new RegExp(word, 'i'));
+
+  const opened = await openApp('https://hansora.co' + app.path);
+  try {
+    const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan', duration: 10, quantity: 2 })).content[0].text);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
+    assert.equal(quoted.model_choice.options[0].ads, 2);
+    assert.equal(quoted.simple_video_option, undefined);
+    const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
+    assert.equal(listed.video_selection_guide, undefined);
+    assert.ok(listed.models.every(model => model.category === 'video'));
+    assert.ok(listed.models.some(model => model.id === 'kling45'));
+  } finally { await opened.close(); }
+});
+
+test('Hansora Ads makes several ads in a row with the product photo as a reference, not as the first frame', async () => {
+  const photo = 'https://example.com/can.jpg';
+  await withSafeRun({ submitted: true }, async (sent) => {
+    const opened = await openApp('https://hansora.co' + APPS.ads.path);
+    try {
+      for (const prompt of ['A girl drinks the soda from Image 1 while a toy dragon fights a toy robot behind her.', 'Hook: the can from Image 1 lands on a skateboard.']) {
+        const made = await opened.call('create_generation', { model_id: 'happywan', prompt, duration: 10, resolution: '720p', aspect_ratio: '9:16', image_urls: [photo] });
+        assert.notEqual(made.isError, true, JSON.stringify(made));
+      }
+      const runs = sent.filter(call => call.url.endsWith('/safe-run'));
+      assert.equal(runs.length, 2);
+      for (const run of runs) {
+        assert.equal(run.body.model_id, 'happywan');
+        assert.deepEqual(run.body.payload.reference_image_urls, [photo]);
+        assert.equal(run.body.payload.first_frame_url, undefined);
+        assert.equal(run.body.payload.aspect_ratio, '9:16');
+      }
+      // A text-only ad for a business with no photo is allowed.
+      const text = await opened.call('create_generation', { model_id: 'seedance25', prompt: 'A bakery morning ad with fresh bread.', duration: 10, resolution: '720p' });
+      assert.notEqual(text.isError, true, JSON.stringify(text));
+    } finally { await opened.close(); }
+  });
+});

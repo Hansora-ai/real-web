@@ -5,7 +5,13 @@ const APP_RESOURCES = {
   '/.well-known/oauth-protected-resource/music/app/mcp': { resource: 'https://hansora.co/music/app/mcp', name: 'Hansora Music & Sounds MCP' },
   '/.well-known/oauth-protected-resource/music/mcp': { resource: 'https://hansora.co/music/mcp', name: 'Hansora Music & Sounds MCP' },
   '/.well-known/oauth-protected-resource/audio/app/mcp': { resource: 'https://hansora.co/audio/app/mcp', name: 'Hansora Audio MCP' },
-  '/.well-known/oauth-protected-resource/audio/mcp': { resource: 'https://hansora.co/audio/mcp', name: 'Hansora Audio MCP' }
+  '/.well-known/oauth-protected-resource/audio/mcp': { resource: 'https://hansora.co/audio/mcp', name: 'Hansora Audio MCP' },
+  '/.well-known/oauth-protected-resource/photo-animator/app/mcp': { resource: 'https://hansora.co/photo-animator/app/mcp', name: 'Hansora Photo Animator MCP' },
+  '/.well-known/oauth-protected-resource/photo-animator/mcp': { resource: 'https://hansora.co/photo-animator/mcp', name: 'Hansora Photo Animator MCP' },
+  '/.well-known/oauth-protected-resource/ads/app/mcp': { resource: 'https://hansora.co/ads/app/mcp', name: 'Hansora Ads MCP' },
+  '/.well-known/oauth-protected-resource/ads/mcp': { resource: 'https://hansora.co/ads/mcp', name: 'Hansora Ads MCP' },
+  '/.well-known/oauth-protected-resource/upscaler/app/mcp': { resource: 'https://hansora.co/upscaler/app/mcp', name: 'Hansora Upscaler MCP' },
+  '/.well-known/oauth-protected-resource/upscaler/mcp': { resource: 'https://hansora.co/upscaler/mcp', name: 'Hansora Upscaler MCP' }
 };
 
 export default async function oauthMetadata(request) {
@@ -25,5 +31,5 @@ export default async function oauthMetadata(request) {
 }
 
 export const config = {
-  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/music/app/mcp', '/.well-known/oauth-protected-resource/music/mcp', '/.well-known/oauth-protected-resource/audio/app/mcp', '/.well-known/oauth-protected-resource/audio/mcp']
+  path: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/music/app/mcp', '/.well-known/oauth-protected-resource/music/mcp', '/.well-known/oauth-protected-resource/audio/app/mcp', '/.well-known/oauth-protected-resource/audio/mcp', '/.well-known/oauth-protected-resource/photo-animator/app/mcp', '/.well-known/oauth-protected-resource/photo-animator/mcp', '/.well-known/oauth-protected-resource/ads/app/mcp', '/.well-known/oauth-protected-resource/ads/mcp', '/.well-known/oauth-protected-resource/upscaler/app/mcp', '/.well-known/oauth-protected-resource/upscaler/mcp']
 };

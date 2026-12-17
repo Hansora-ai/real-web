@@ -29,3 +29,24 @@ The server it points to is `https://hansora.co/audio/app/mcp`. It runs on the Ha
 Speech to text and voice cleaning need an audio file attached in the chat (MP3, WAV, M4A, AAC, OGG or FLAC). Speech to text costs 1.2 credits per started minute of audio.
 
     cd chatgpt-app/hansora-audio && zip -r -X ../hansora-audio.zip plugin.json mcp.json assets
+
+# Hansora Photo Animator ChatGPT app package
+
+Upload `hansora-photo-animator.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/photo-animator/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation, and shows only photo animation with HappyWan, Magi 2, Kling 4 and Grok (plus the card's 1080p upscale). ChatGPT asks the user which model to use, with each one's credits. To test it in ChatGPT, add the custom MCP server `https://hansora.co/photo-animator/mcp` and turn Hansora AI off while testing (its tools have the same names).
+
+    cd chatgpt-app/hansora-photo-animator && zip -r -X ../hansora-photo-animator.zip plugin.json mcp.json assets
+
+# Hansora Ads ChatGPT app package
+
+Upload `hansora-ads.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/ads/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation. It makes video ads from a product photo, a website link (`read_product_page`, public pages only) or a short description, one to five at a time. ChatGPT offers HappyWan (recommended), Seedance 2.5, Kling 4 and Magi 2 with the credits of each; any other video model (for example Grok) works when the user names it. To test it in ChatGPT, add the custom MCP server `https://hansora.co/ads/mcp` and turn Hansora AI off while testing (its tools have the same names).
+
+    cd chatgpt-app/hansora-ads && zip -r -X ../hansora-ads.zip plugin.json mcp.json assets
+
+# Hansora Upscaler ChatGPT app package
+
+Upload `hansora-upscaler.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/upscaler/app/mcp`. It runs on the Hansora AI server with the same login and credits, and starts every upscale through the website's `run-upscale` (Creem moderation, the verified price and the credit charge are all there). Videos go to 1080p, 2K or 4K (up to 60 seconds, 50 MB), images to 2K, 4K or 8K (up to 20 MB). `quote_upscale` checks the file and returns the price without charging; `upscale_media` starts it only at that price. To test it in ChatGPT, add the custom MCP server `https://hansora.co/upscaler/mcp`.
+
+    cd chatgpt-app/hansora-upscaler && zip -r -X ../hansora-upscaler.zip plugin.json mcp.json assets

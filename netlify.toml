@@ -54,6 +54,10 @@
 [functions."run-kling-motion-control"]
   timeout = 60
 
+# Kling 4.5 (KIE) waits for KIE to accept the task before charging; 60 s like the other video functions.
+[functions."run-kling-45"]
+  timeout = 60
+
 [functions."kling4-check"]
   timeout = 60
 
@@ -451,4 +455,10 @@ function = "link-preview"
 [[redirects]]
   from = "/media/generated-audio/*"
   to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/audio/generated/:splat"
+  status = 200
+
+# Finished videos and pictures from Hansora's results, served from hansora.co for the same reason. Read-only.
+[[redirects]]
+  from = "/media/generation-history/*"
+  to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/:splat"
   status = 200

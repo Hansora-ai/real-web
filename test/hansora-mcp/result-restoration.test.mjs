@@ -328,3 +328,23 @@ test('the card says when a video was made with another model, while it is made a
   await flush();
   assert.equal(plain.nodes.get('readyNote').classList.contains('hidden'), true);
 });
+
+test('a Hansora Upscaler card says the size it upscales to while working and when ready', async () => {
+  const started = { run_id: 'up-1', status: 'processing', kind: 'video', media_type: 'video', model_name: 'Video Upscale · 2K', resolution: '2K' };
+  let done = false;
+  const card = host({ output: started, get: () => envelope(done
+    ? { ...complete('video', 'up-1'), model_name: 'Video Upscale', meta: { run_id: 'up-1', resolution: '2K', tool_feature: 'video-upscale' } }
+    : { run_id: 'up-1', status: 'processing', kind: 'video', model_name: 'Video Upscale', meta: { run_id: 'up-1', status: 'processing', resolution: '2K' } }) });
+  await flush();
+  assert.equal(card.section(), 'processing');
+  assert.equal(card.nodes.get('processingTitle').textContent, 'Upscaling to 2K');
+  assert.match(card.nodes.get('processingText').textContent, /sharper 2K copy of your video/);
+  done = true; await card.tick(10000);
+  assert.equal(card.section(), 'ready');
+  assert.equal(card.nodes.get('readyTitle').textContent, 'Upscaled to 2K');
+  // An image upscale from its first answer (only the name carries the size).
+  const image = host({ output: { run_id: 'up-2', status: 'processing', kind: 'image', media_type: 'image', model_name: 'Image Upscale · 8K' }, get: () => new Promise(() => {}) });
+  await flush();
+  assert.equal(image.nodes.get('processingTitle').textContent, 'Upscaling to 8K');
+  assert.match(image.nodes.get('processingText').textContent, /sharper 8K copy of your image/);
+});
