@@ -85,10 +85,10 @@
               "expected_behavior": "With a picture attached, asks in one short line which size the user wants (2K, 4K or 8K). After the user picks one, it says what it takes, and after the user agrees, the card shows the sharper image."
             },
             {
-              "description": "Upscale a video made with Hansora",
+              "description": "Upscale an attached video to 4K",
               "prompt": "Upscale my latest Hansora video to 4K.",
-              "tools_triggered": "list_generations, quote_upscale, upscale_media",
-              "expected_behavior": "Finds the latest video in the Hansora account, says what the 4K upscale takes and asks to go ahead. After the user agrees, the card plays the 4K video when it is ready."
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With the video attached, says what the 4K upscale takes and asks to go ahead. After the user agrees, the card plays the 4K video when it is ready."
             }
           ],
           "negative": [
