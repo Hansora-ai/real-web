@@ -50,3 +50,10 @@ Upload `hansora-upscaler.zip` at https://platform.openai.com/plugins ("Upload ne
 The server it points to is `https://hansora.co/upscaler/app/mcp`. It runs on the Hansora AI server with the same login and credits, and starts every upscale through the website's `run-upscale` (Creem moderation, the verified price and the credit charge are all there). Videos go to 1080p, 2K or 4K (up to 60 seconds, 50 MB), images to 2K, 4K or 8K (up to 20 MB). `quote_upscale` checks the file and returns the price without charging; `upscale_media` starts it only at that price. To test it in ChatGPT, add the custom MCP server `https://hansora.co/upscaler/mcp`.
 
     cd chatgpt-app/hansora-upscaler && zip -r -X ../hansora-upscaler.zip plugin.json mcp.json assets
+
+# Hansora UGC Avatar ChatGPT app package
+
+Upload `hansora-ugc-avatar.zip` at https://platform.openai.com/plugins ("Upload new or existing plugin").
+The server it points to is `https://hansora.co/ugc/app/mcp`. It runs on the Hansora AI server with the same login, credits and Creem moderation. An invented presenter talks to the camera about the user's product (from a photo, a website link through `read_product_page`, or a description), one to five videos at a time. For English or Chinese speech ChatGPT offers HappyWan (recommended), Seedance 2.5, Kling 4 and Magi 2; for any other language only Gemini Omni 1.2 Flash (up to 15 seconds per video; longer scripts are split into parts). Presenters are always invented people: no real people and no photo of a real person as the presenter. To test it in ChatGPT, add the custom MCP server `https://hansora.co/ugc/mcp`.
+
+    cd chatgpt-app/hansora-ugc-avatar && zip -r -X ../hansora-ugc-avatar.zip plugin.json mcp.json assets

@@ -57,7 +57,7 @@ test('Netlify bundles all endpoints on API v2 with routes, background jobs and s
     assert.equal(get('dispatch-unlimited-queue').schedule, '* * * * *');
     assert.equal(get('automation-flow-jobs').schedule, '* * * * *');
     assert.ok(JSON.stringify(get('hansora-mcp').routes).includes('/mcp'));
-    assert.match(await readFile(join(root, 'netlify/runtime-functions/hansora-mcp.mjs'), 'utf8'), /path: \['\/mcp', '\/music\/app\/mcp', '\/music\/mcp', '\/audio\/app\/mcp', '\/audio\/mcp', '\/photo-animator\/app\/mcp', '\/photo-animator\/mcp', '\/ads\/app\/mcp', '\/ads\/mcp', '\/upscaler\/app\/mcp', '\/upscaler\/mcp'\]/);
+    assert.match(await readFile(join(root, 'netlify/runtime-functions/hansora-mcp.mjs'), 'utf8'), /path: \['\/mcp', '\/music\/app\/mcp', '\/music\/mcp', '\/audio\/app\/mcp', '\/audio\/mcp', '\/photo-animator\/app\/mcp', '\/photo-animator\/mcp', '\/ads\/app\/mcp', '\/ads\/mcp', '\/upscaler\/app\/mcp', '\/upscaler\/mcp', '\/ugc\/app\/mcp', '\/ugc\/mcp'\]/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

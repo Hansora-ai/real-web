@@ -1240,8 +1240,8 @@ const PHOTO_ANIMATOR_CHOICES = [
 ];
 
 // Apps that offer their own model list instead of the main app's model advice and steering.
-const OWN_CHOICE_APPS = new Set(['photo-animator', 'ads']);
-const ownChoice = (app, duration, count) => (app.id === 'ads' ? adsChoice(duration, count) : photoAnimatorChoice(duration));
+const OWN_CHOICE_APPS = new Set(['photo-animator', 'ads', 'ugc']);
+const ownChoice = (app, duration, count) => (app.id === 'ads' ? adsChoice(duration, count) : app.id === 'ugc' ? ugcChoice(duration, count) : photoAnimatorChoice(duration));
 
 // The balance alone: the main app's model advice (cheapest first, first and last video) would make ChatGPT pick Grok.
 const balanceOnly = ({ credits, credits_note, subscription }) => ({ credits, credits_note, subscription });
@@ -1283,6 +1283,30 @@ export function adsChoice(duration, count) {
     next_step: options.length > 1
       ? 'Unless the user already named a model, show these options exactly in this order, each as: name, its description, then duration, resolution and credits per ad (and the total for all ads). HappyWan is the recommended one: do not recommend another and do not reorder them. Ask which one to use and wait for the answer.'
       : 'Only HappyWan makes an ad this long. Tell the user its credits and start once they agree.'
+  };
+}
+
+// Hansora UGC Avatar: the Ads models for English or Chinese speech, and Gemini Omni 1.2 Flash for any other
+// language (the only one of them that speaks it), each priced at the same length and for the number of videos.
+const UGC_OTHER_LANGUAGE = { model_id: 'gemini-omni-flash-1-2', name: 'Gemini Omni 1.2', about: 'Speaks any language. 720p, vertical or horizontal, up to 15 seconds per video.', resolution: '720p', min: 3, max: 15, refer: 'the reference image' };
+export function ugcChoice(duration, count) {
+  const videos = Math.max(1, Math.min(5, Math.round(Number(count) || 1)));
+  const asked = Math.round(Number(duration) || 10);
+  const label = (options) => options.map(({ ads, ...option }) => (ads ? { ...option, videos: ads } : option));
+  const english = label(choiceOptions(ADS_CHOICES, asked, videos));
+  const parts = Math.ceil(asked / UGC_OTHER_LANGUAGE.max);
+  const perPart = Math.ceil(asked / parts);
+  const other = label(choiceOptions([UGC_OTHER_LANGUAGE], perPart, videos));
+  return {
+    english_or_chinese: english,
+    other_languages: other.map((option) => ({ ...option, ...(parts > 1 ? { parts_per_video: parts, seconds_per_part: perPart, credits_per_video: Number((option.credits * parts).toFixed(2)) } : {}) })),
+    next_step: [
+      'Use the group that matches the language the presenter speaks.',
+      'English or Chinese: unless the user already named a model, show english_or_chinese exactly in this order, each as: name, its description, then duration, resolution and credits per video (and the total for all videos). HappyWan is the recommended one: do not recommend another and do not reorder them. Ask which one to use and wait for the answer.',
+      parts > 1
+        ? `Any other language: only Gemini Omni 1.2 speaks it, up to 15 seconds per video. This length needs ${parts} parts of ${perPart} seconds per video: tell the user the credits per part and per video and start only after they agree, one part per create_generation.`
+        : 'Any other language: only Gemini Omni 1.2 speaks it. Tell the user its credits and ask to go ahead. Do not offer the other models for this language.'
+    ].join(' ')
   };
 }
 
@@ -1920,7 +1944,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
         return await startVideoUpscale({ origin, token, userId, input: requested });
       }
-      if (app.id === 'ads') {
+      if (app.id === 'ads' || app.id === 'ugc') {
         const waiting = await oneAdAtATime(userId, requested.separate_ticket);
         if (waiting) return waiting;
       }
@@ -2399,7 +2423,7 @@ export default async function hansoraMcp(request, context) {
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
 // /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
-// Hansora Photo Animator, /ads/app/mcp Hansora Ads and /upscaler/app/mcp Hansora Upscaler (/music/mcp, /audio/mcp,
-// /photo-animator/mcp, /ads/mcp, /upscaler/mcp: their
+// Hansora Photo Animator, /ads/app/mcp Hansora Ads, /upscaler/app/mcp Hansora Upscaler and /ugc/app/mcp Hansora UGC Avatar
+// (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp: their
 // developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp'] };
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp'] };
