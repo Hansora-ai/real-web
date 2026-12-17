@@ -35,12 +35,13 @@
       "interface": {
         "displayName": "Hansora UGC Avatar",
         "shortDescription": "AI video UGC avatars",
-        "longDescription": "Make UGC-style videos where an AI presenter talks about your product.\n\nShare a product photo, a link to your website or a few words about your product. Choose the presenter, the place (a kitchen, a car, a bedroom, a gym), the language they speak, the format and how many videos to make, from one to five.\n\nHansora UGC Avatar writes a short script for each video, with a hook in the first sentence, your product in the presenter's hands and a call to action at the end. You approve the script and choose the video model by quality, then the presenter speaks it to the camera like a real creator.\n\nPresenters are AI characters, not real people. They can speak English, Chinese and many other languages.\n\nEach video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "longDescription": "Make UGC-style videos where an AI presenter talks about your product.\n\nShare a product photo, a link to your website or a few words about your product. Choose the style (casual, funny, professional, excited, a short story or an unboxing), the presenter, the place (a kitchen, a car, a bedroom, a gym), the language they speak, the format and how many videos to make, from one to five.\n\nHansora UGC Avatar writes a short script for each video, with a hook in the first sentence, your product in the presenter's hands and a call to action at the end. You approve the script and choose the video model by quality, then the presenter speaks it to the camera like a real creator.\n\nPresenters are AI characters, not real people. They can speak English, Chinese and many other languages.\n\nEach video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
         "category": "Creativity",
         "capabilities": [
           "Makes UGC videos where an AI presenter talks about your product",
           "Writes the script with a hook and a call to action",
+          "Casual, funny, professional, excited, story or unboxing styles",
           "Presenters speak English, Chinese and many other languages",
           "Works from a product photo, a website link or a short description",
           "Plays each finished video in the chat, ready to download"
@@ -69,9 +70,9 @@
             },
             {
               "description": "A UGC video from a website link",
-              "prompt": "Here is my website: https://hansora.co. Make one UGC video where a guy recommends it.",
+              "prompt": "Here is my website: https://hansora.co. Make one funny UGC video where a guy recommends it.",
               "tools_triggered": "read_product_page, quote_generation, create_generation",
-              "expected_behavior": "Reads the page, writes a short script from it for an invented presenter, shows the models with their cost, and starts the video after the user picks one. The card plays it when it is ready."
+              "expected_behavior": "Reads the page, writes a short funny script from it for an invented presenter (for example a comic interruption), shows the models with their cost, and starts the video after the user picks one. The card plays it when it is ready."
             },
             {
               "description": "A presenter speaking another language",

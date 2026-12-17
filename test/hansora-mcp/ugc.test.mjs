@@ -24,7 +24,7 @@ test('Hansora UGC Avatar has its own address and tools; the rules are in the too
     // ChatGPT may answer without calling a tool, so the descriptions carry the presenter and language rules.
     for (const name of ['list_models', 'create_generation']) assert.match(surface.tools.find((tool) => tool.name === name).description, RULE);
   }
-  for (const word of ['invented', 'real person', 'photo of a real person', 'English or Chinese', 'Gemini Omni 1.2', '15 seconds', 'split', 'Never drop or shorten the speech', 'one by one', 'its own card', 'read_product_page', 'Do not offer to do the other task']) {
+  for (const word of ['casual', 'funny', 'interrupted', 'professional', 'excited', 'story', 'unboxing', 'their own style', 'invented', 'real person', 'photo of a real person', 'English or Chinese', 'Gemini Omni 1.2', '15 seconds', 'split', 'Never drop or shorten the speech', 'one by one', 'its own card', 'read_product_page', 'Do not offer to do the other task']) {
     assert.match(app.instructions, new RegExp(word, 'i'), word);
   }
   assert.equal(refusedModel(app, { model_id: 'gemini-omni-flash-1-2' }), '');
