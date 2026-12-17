@@ -3837,6 +3837,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
     })();
   </script>
 
+<script defer src="/creem-buy.js?v=20261217"></script>
 <script id="hansora-home-payg-checkout">
 (() => {
   const SUPABASE_URL = 'https://qmaealblegvcwodlmeht.supabase.co';
@@ -3881,6 +3882,14 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       if (user.email) url.searchParams.set('email', user.email);
       url.searchParams.set('label', `hansora_web|${credits}|${user.id}|${String(user.email || '').replace(/\|/g, '')}`);
     } else {
+      // Creem first (the merchant of record for credit packs); Dodo opens as before when Creem cannot sell it.
+      if (button.dataset.opening === '1') return;
+      button.dataset.opening = '1';
+      button.style.opacity = '.6';
+      const creemUrl = window.hansoraCreemCheckout ? await window.hansoraCreemCheckout({ credits, returnUrl: '/pricing_ru.html' }) : '';
+      if (creemUrl) { window.location.href = creemUrl; return; }
+      button.dataset.opening = '';
+      button.style.opacity = '';
       if (!url.searchParams.has('quantity')) url.searchParams.set('quantity', '1');
       url.searchParams.set('minimalAddress', 'true');
       url.searchParams.set('metadata_uid', user.id);

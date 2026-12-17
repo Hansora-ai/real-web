@@ -77,7 +77,7 @@
     if (isPricingPage()) startSnow();
     return true;
   }
-  // Light snow on the pricing page (and in the pricing popup) during the holiday sale. Never with reduced motion;
+  // Light snow on the pricing page during the holiday season (for everyone, see load()). Never with reduced motion;
   // it pauses while the tab is hidden and never takes clicks.
   var snowOn = false;
   function startSnow() {
@@ -87,6 +87,7 @@
     if (!canvas.getContext || !window.requestAnimationFrame) return;
     snowOn = true;
     canvas.className = "cgo-snow";
+    canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:55";
     canvas.setAttribute("aria-hidden", "true");
     document.body.appendChild(canvas);
     var ctx = canvas.getContext("2d"), ratio = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, flakes = [];
@@ -221,7 +222,10 @@
   var PENDING_MS = 15 * 60 * 1000;
   var accountRequest = null;
 
+  // Snow on the pricing page for every visitor until the holiday season ends (8 Jan 00:00 in Armenia), offer or not.
+  var SNOW_UNTIL = Date.parse("2027-01-07T20:00:00Z");
   function load() {
+    try { if (isPricingPage() && Date.now() < SNOW_UNTIL) startSnow(); } catch (_) {}
     var session = storedSession();
     if (session) loadAccount(session); else loadAnonymous();
   }
