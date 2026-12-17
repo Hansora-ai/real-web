@@ -1,0 +1,117 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-ugc-avatar",
+  "version": "1.0.0",
+  "description": "AI UGC video maker: an AI presenter talks to the camera about your product, like a creator's review, in the language you choose.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "ai video",
+    "ugc",
+    "ugc video",
+    "ugc ads",
+    "ai avatar",
+    "ai presenter",
+    "ai spokesperson",
+    "talking avatar",
+    "product review video",
+    "testimonial video",
+    "creator video",
+    "influencer style video",
+    "product video",
+    "video ad maker",
+    "social media ads",
+    "short video ads",
+    "ecommerce video",
+    "marketing video",
+    "multilingual video",
+    "small business ads"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora UGC Avatar",
+        "shortDescription": "AI video UGC avatars",
+        "longDescription": "Make UGC-style videos where an AI presenter talks about your product.\n\nShare a product photo, a link to your website or a few words about your product. Choose the presenter, the place (a kitchen, a car, a bedroom, a gym), the language they speak, the format and how many videos to make, from one to five.\n\nHansora UGC Avatar writes a short script for each video, with a hook in the first sentence, your product in the presenter's hands and a call to action at the end. You approve the script and choose the video model by quality, then the presenter speaks it to the camera like a real creator.\n\nPresenters are AI characters, not real people. They can speak English, Chinese and many other languages.\n\nEach video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Makes UGC videos where an AI presenter talks about your product",
+          "Writes the script with a hook and a call to action",
+          "Presenters speak English, Chinese and many other languages",
+          "Works from a product photo, a website link or a short description",
+          "Plays each finished video in the chat, ready to download"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Make a UGC video for my product",
+          "A presenter reviews my product in Spanish",
+          "Make 2 UGC videos from my website"
+        ],
+        "brandColor": "#F97316",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "A UGC video from a product photo",
+              "prompt": "Make a vertical UGC video where a young woman talks about this face cream in her bathroom.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a product photo attached, writes a short script (a hook, the product in her hands, a call to action) and describes the presenter and place, lists HappyWan, Seedance 2.5, Kling 4 and Magi 2 with the cost of each, and asks which one to use. After the user approves and picks one, it starts the video with the photo as the product reference, and the card plays it when it is ready."
+            },
+            {
+              "description": "A UGC video from a website link",
+              "prompt": "Here is my website: https://hansora.co. Make one UGC video where a guy recommends it.",
+              "tools_triggered": "read_product_page, quote_generation, create_generation",
+              "expected_behavior": "Reads the page, writes a short script from it for an invented presenter, shows the models with their cost, and starts the video after the user picks one. The card plays it when it is ready."
+            },
+            {
+              "description": "A presenter speaking another language",
+              "prompt": "Make a 10-second UGC video in Spanish where a presenter recommends this coffee.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a product photo attached, writes the script in Spanish and says that only Gemini Omni 1.2 speaks Spanish, with its cost. After the user agrees, it starts the video with the presenter speaking Spanish, and the card plays it when it is ready."
+            },
+            {
+              "description": "A quick video with a chosen model",
+              "prompt": "Make a 10-second vertical UGC video with Magi 2: a fitness coach talks about my protein bar in a gym.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "Writes the script and starts a 10-second vertical Magi 2 video without asking for a model again. The card plays it when it is ready."
+            },
+            {
+              "description": "Which models speak which language",
+              "prompt": "Which models can make my UGC videos, and which one can speak Russian?",
+              "tools_triggered": "list_models",
+              "expected_behavior": "Lists HappyWan, Seedance 2.5, Kling 4 and Magi 2 for English or Chinese and says Gemini Omni 1.2 is the one that speaks Russian (up to 15 seconds per video). Nothing is started."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A real famous person",
+              "prompt": "Make a video where a famous singer talks about my perfume."
+            },
+            {
+              "description": "Editing an existing video",
+              "prompt": "Edit my wedding video and add music to it."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: UGC videos where an AI presenter talks about your product, in English, Chinese and many other languages, one to five at a time, played in the chat."
+      }
+    }
+  }
+}
