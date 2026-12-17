@@ -266,3 +266,37 @@ test('the Hansora Audio login details name its own address', async () => {
   assert.equal(response.status, 401);
   assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/audio\/app\/mcp"/);
 });
+
+test('voice and music without enough credits answer like images and videos: insufficient_credits with the account line', async () => {
+  for (const [url, args] of [
+    [AUDIO_URL, { audio_tool_id: 'voice', text: 'Hello there' }],
+    [MUSIC_URL, { audio_tool_id: 'music', prompt: 'A song about winter', style: 'calm piano' }]
+  ]) {
+    await withSafeRun({ submitted: false, error: 'not_enough_credits' }, async () => {
+      const opened = await openApp(url);
+      try {
+        const result = await opened.call('create_audio', args);
+        assert.equal(result.isError, true);
+        const value = JSON.parse(result.content[0].text);
+        assert.equal(value.error, 'insufficient_credits');
+        assert.equal(value.credits_used, 0);
+        assert.equal(value.model_id, args.audio_tool_id);
+        assert.match(value.next_step, /hansora\.co\/\?from=chatgpt_credits/);
+        assert.doesNotMatch(result.content[0].text, /^not_enough_credits$/);
+      } finally { await opened.close(); }
+    });
+  }
+});
+
+test('a sound effect without enough credits also gives the account line', async () => {
+  await withSafeRun({ submitted: false, error: 'not_enough_credits' }, async () => {
+    const opened = await openApp(MUSIC_URL);
+    try {
+      const result = await opened.call('create_generation', { model_id: 'sound-effects', prompt: 'a door creak', duration: 3 });
+      assert.equal(result.isError, true);
+      const value = JSON.parse(result.content[0].text);
+      assert.equal(value.error, 'insufficient_credits');
+      assert.match(value.next_step, /hansora\.co\/\?from=chatgpt_credits/);
+    } finally { await opened.close(); }
+  });
+});
