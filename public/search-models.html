@@ -4328,6 +4328,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
   <script src="/magi-pricing.js?v=20261125"></script>
   <script src="/happywan-pricing.js?v=20261209"></script>
   <script src="/kling45-pricing.js?v=20261216"></script>
+  <script src="/muse2-pricing.js?v=20261217"></script>
   <script src="/gemini-omni-12-pricing.js?v=20261110"></script>
   <script src="/seedance-pricing.js?v=20261025-prices"></script>
   <script src="/video-upscale-ui.js?v=20261130"></script>
@@ -6862,7 +6863,7 @@ function createResultCard(data) {
     }
 
     function checkerForCurrentModel(model, endpoint) {
-      return ['seedance25', 'seedance20', 'wan-3', 'magi-2', 'happywan'].includes(model?.id) ? 'reapi-check' : 'kie-check';
+      return ['seedance25', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'muse-video-2'].includes(model?.id) ? 'reapi-check' : 'kie-check';
     }
 
     function directResultUrlFromCheck(js) {
@@ -7766,6 +7767,15 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         resolutionOptions: ['480p','1080p'], defaultResolution: '1080p',
         durations: Array.from({length:43},(_,i)=>i+3), defaultDuration: 5, costLabel: '', minCredits: 1.9, isNew: true
       },
+      {
+        id: 'muse-video-2', name: 'Muse Video 2', emoji: 'MV2', subtitle: 'Text / Photos → Video', category: 'video',
+        description: 'Muse Video 2 by Meta: 720p videos of 4–30 seconds with sound, from a prompt alone or with up to 10 photos (the first photo opens the video, the others are references).',
+        endpoint: '/.netlify/functions/run-muse-video-2', needsImage: false, maxFiles: 10,
+        uploadMaxMB: 11, acceptTypes: 'image/jpeg,image/png,image/webp',
+        aspectOptions: ['auto','16:9','9:16','1:1','4:3','3:4','3:2','2:3','21:9'], defaultAspect: 'auto',
+        resolutionOptions: ['720p'], defaultResolution: '720p',
+        durations: Array.from({length:27},(_,i)=>i+4), defaultDuration: 10, costLabel: '', minCredits: 0.7, isNew: true
+      },
       { id:'henshin', name:'Henshin', emoji:'H', category:'video', subtitle:'Transform the scene. Keep the motion.', __navTo:'/henshin.html', isTop:true },
       { id:'motion-studio', name:'Motion Studio', emoji:'M', category:'video', subtitle:'AI adds animations to your talking video', __navTo:'/motion-studio.html', isNew:true },
       {
@@ -8093,7 +8103,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
     // Models that should APPEND images when user uploads again (multi-image support)
 	    const __MULTI_APPEND_IMAGE_MODELS = new Set(['nano-banana-3', 'nano-banana-2-1', 'seedream-5-5', 'flux-3-klein', 'seedream-5-flash', 'nano-banana-pro', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana', 'gpt-image-1', 'gpt-image-1.5', 'gpt-image-2-6', 'gpt-image-2-5', 'gpt-image-2', 'seedream-4-5', 'seedream-5-lite', 'seedream-5-pro', 'grok-image', 'wan-2-7-image', 'qwen-2']);
 	    const IMAGE_MODEL_ORDER = ['nano-banana-3', 'nano-banana-2-1', 'gpt-image-2-6', 'seedream-5-5', 'gpt-image-2-5', 'gpt-image-2', 'nano-banana-2', 'nano-banana-2-lite', 'nano-banana-pro', 'seedream-5-flash', 'seedream-5-pro', 'seedream-5-lite', 'flux-3-klein', 'grok-image'];
-    const VIDEO_MODEL_ORDER = ['seedance25', 'seedance25-flash', 'happywan', 'magi-2', 'kling45', 'kling40-flash', 'kling40', 'henshin', 'motion-studio', 'gemini-omni-flash-1-2', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
+    const VIDEO_MODEL_ORDER = ['seedance25', 'seedance25-flash', 'happywan', 'magi-2', 'kling45', 'muse-video-2', 'kling40-flash', 'kling40', 'henshin', 'motion-studio', 'gemini-omni-flash-1-2', 'gemini-omni-flash-1-1', 'wan-3', 'seedance20', 'kling30', 'seedance20-mini', 'kling3-turbo', 'gemini-omni-video', 'happyhorse10', 'veo31-lite', 'veo31-fast', 'grok-video', 'kling26', 'wan27-video'];
 
     function normalizeUnlimitedValue(value) {
       return String(value || '').trim().toLowerCase();
@@ -8263,6 +8273,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id.includes('seedance20')) return 'S2';
       if (id.includes('gemini-omni')) return 'GO';
       if (id === 'kling45') return 'K45';
+      if (id === 'muse-video-2') return 'MV2';
       if (id === 'kling3-turbo') return 'KT';
       if (id.includes('kling30')) return 'K3';
       if (id.includes('kling')) return 'K';
@@ -9419,6 +9430,9 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
           'kling-4.5': 'kling45',
           'kling-4-5': 'kling45',
           'kling-4.5-preview': 'kling45',
+          'muse-2': 'muse-video-2',
+          'muse2': 'muse-video-2',
+          'muse-video2': 'muse-video-2',
           'magi2': 'magi-2',
           'happy-wan': 'happywan',
           'nanobanana2lite': 'nano-banana-2-lite',
@@ -9665,6 +9679,10 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (model.id === 'magi-2') {
         // $0.08/s at 1080p; references are free, so only the length sets the price.
         try { return window.MagiPricing.quote({ duration: Number(currentDuration || 5) }).internalCredits; } catch { return null; }
+      }
+      if (model.id === 'muse-video-2') {
+        // reAPI $0.012 per second at 720p, 30% margin; photos are free and sound is included.
+        try { return window.Muse2Pricing.quote({ duration: Number(currentDuration || 10) }).internalCredits; } catch { return null; }
       }
       if (model.id === 'kling45') {
         // KIE $0.044 / $0.177 per second at 480p / 1080p, 30% margin; sound is included.
@@ -13432,6 +13450,18 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
             image_url: urls && urls[0] ? urls[0] : undefined,
             run_id: runId
           };
+        case 'muse-video-2':
+          // Photos in the order they were added: the first opens the video, the others are references.
+          return {
+            uid,
+            user_id: uid,
+            prompt,
+            aspect_ratio: aspect || 'auto',
+            duration: duration ? Number(duration) : 10,
+            resolution: '720p',
+            image_urls: (urls || []).filter(Boolean).slice(0, 10),
+            run_id: runId
+          };
         case 'kling45':
           return {
             uid,
@@ -13563,7 +13593,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
     }
 
     function persistGenerationInputUrlsInBackground(details) {
-      if (['seedance20','seedance25','wan-3','magi-2','happywan','kling40','kling40-flash'].includes(details?.model?.id)) return; // Metadata is server-owned for reAPI jobs.
+      if (['seedance20','seedance25','wan-3','magi-2','happywan','muse-video-2','kling40','kling40-flash'].includes(details?.model?.id)) return; // Metadata is server-owned for reAPI jobs.
       const uid = String(details && details.uid || '').trim();
       const runId = String(details && details.runId || '').trim();
       const inputUrls = Array.isArray(details && details.urls)
@@ -13721,6 +13751,17 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         else if (![...videoDurations, ...audioDurations].every(Number.isFinite)) happyError = 'Could not read a reference duration. Please upload a valid video or audio file.';
         else if ([...videoDurations, ...audioDurations].some(value => value < 2 || value > 45) || total(videoDurations) > 45.0001 || total(audioDurations) > 45.0001) happyError = 'HappyWan: your video and each audio file must be 2–45 seconds, with at most 45 seconds of audio in total.';
         if (happyError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(happyError, 'error'); return; }
+      }
+
+      if (currentModel.id === 'muse-video-2') {
+        const photos = (uploadedFiles || []).filter(Boolean);
+        let museError = '';
+        if (!prompt) museError = 'Muse Video 2: enter a prompt.';
+        else if (prompt.length > 20000) museError = 'Muse Video 2: the prompt can be up to 20,000 characters.';
+        else if (photos.length > 10) museError = 'Muse Video 2: add up to 10 photos.';
+        else if (photos.some(file => !/^image\/(jpeg|png|webp)$/i.test(file.type || ''))) museError = 'Muse Video 2: photos must be JPG, PNG or WebP.';
+        else if (photos.reduce((sum, file) => sum + (file.size || 0), 0) > 11 * 1024 * 1024) museError = 'Muse Video 2: all photos together can be up to 11 MB. Remove a photo or use smaller ones.';
+        if (museError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(museError, 'error'); return; }
       }
 
       if (currentModel.id === 'kling45') {
@@ -13922,7 +13963,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
           soraQuality: __soraQuality,
           resolution: currentResolution
         });
-        if (['seedance20','seedance25','wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id)) {
+        if (['seedance20','seedance25','wan-3','magi-2','happywan','muse-video-2','kling40','kling40-flash'].includes(currentModel.id)) {
           const unitCredits = getModelUnitCreditValue();
           if (!Number.isFinite(unitCredits)) throw new Error('Please check the reference durations and output length before generating.');
           body.expected_credits = Math.round(unitCredits * 10);
@@ -14382,6 +14423,7 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
         'grokvideo': 'grok-video',
         'magi 2': 'magi-2', 'magi2': 'magi-2', 'magi-2': 'magi-2',
         'happywan': 'happywan', 'happy wan': 'happywan', 'happy-wan': 'happywan',
+        'muse 2': 'muse-video-2', 'muse video 2': 'muse-video-2', 'muse-video-2': 'muse-video-2', 'muse2': 'muse-video-2',
         'kling 4.5': 'kling45', 'kling45': 'kling45', 'kling 4.5 preview': 'kling45', 'kling-4.5': 'kling45',
         'kling 4.0 flash': 'kling40-flash', 'kling40flash': 'kling40-flash', 'kling40-flash': 'kling40-flash',
         'kling 4.0': 'kling40', 'kling-4': 'kling40', 'kling40': 'kling40',

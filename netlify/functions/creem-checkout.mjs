@@ -45,9 +45,9 @@ export default async function handler(request) {
   try {
     const user = await authenticateRequest({ headers: Object.fromEntries(request.headers) }).catch(() => null);
     if (!user?.id) return json(401, { error: "Please sign in first." });
-    // Creem checkout is paused (Creem paused payments on the account): every Buy button then opens Dodo, as before.
-    // Set CREEM_CHECKOUT=on in Netlify to send purchases to Creem again.
-    if (String(process.env.CREEM_CHECKOUT || "").toLowerCase() !== "on") return json(403, { error: "creem_checkout_unavailable" });
+    // Creem sells every pack and plan. Emergency switch: CREEM_CHECKOUT=off in Netlify pauses it, and every Buy
+    // button then opens Dodo, as before.
+    if (String(process.env.CREEM_CHECKOUT || "").trim().toLowerCase() === "off") return json(403, { error: "creem_checkout_unavailable" });
     if (!creemCreditsEnabledFor(user.id) || !process.env.CREEM_API_KEY || !storeConfigured()) return json(403, { error: "creem_checkout_unavailable" });
     if (!user.email) return json(400, { error: "Your account needs an email address to pay." });
     const body = await request.json().catch(() => ({}));

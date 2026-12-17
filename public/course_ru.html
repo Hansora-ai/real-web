@@ -1006,7 +1006,7 @@ Return only the final ready-to-use image-editing prompt.`,
       button.removeAttribute('aria-busy');
     }
     window.addEventListener('pageshow',()=>document.querySelectorAll('.is-opening-checkout').forEach(endCheckoutOpening));
-    function checkout(button){
+    async function checkout(button){
       if(!requireUser())return;
       if(!beginCheckoutOpening(button))return;
       try{
@@ -1022,6 +1022,9 @@ Return only the final ready-to-use image-editing prompt.`,
           location.href=url.toString();
           return;
         }
+        // Creem first (the merchant of record for credit packs); Dodo opens as before when Creem cannot sell it.
+        const creemUrl=window.hansoraCreemCheckout?await window.hansoraCreemCheckout({credits:button.dataset.credits,accessToken:session?.access_token,returnUrl:location.pathname+'?checkout=success'}):'';
+        if(creemUrl){location.href=creemUrl;return}
         const url=new URL(button.dataset.product);
         url.searchParams.set('quantity','1');
         url.searchParams.set('forceLanguage','ru');
@@ -1073,5 +1076,6 @@ Return only the final ready-to-use image-editing prompt.`,
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   })();
   </script>
+<script defer src="/creem-buy.js?v=20261217"></script>
 </body>
 </html>

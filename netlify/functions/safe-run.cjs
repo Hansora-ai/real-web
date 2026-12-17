@@ -416,6 +416,7 @@ const ALLOWED_RUN_ENDPOINTS = new Set([
   '/.netlify/functions/run-kling-45',
   '/.netlify/functions/run-kling-motion-control',
   '/.netlify/functions/run-magi-2',
+  '/.netlify/functions/run-muse-video-2',
   '/.netlify/functions/run-happywan',
   '/.netlify/functions/run-kling21',
   '/.netlify/functions/run-midjourney',
