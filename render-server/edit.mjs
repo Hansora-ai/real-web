@@ -125,7 +125,7 @@ export function cleanPlan(plan, infos) {
     segments.push({
       clip, from: r3(from), to: r3(to), speed: num(raw.speed, 0.25, 4, 1), zoom, zoom_to: num(raw.zoom_to, 1, 2.5, zoom),
       focus_x: num(raw.focus_x, 0, 1, 0.5), focus_y: num(raw.focus_y, 0, 1, 0.5), fit: raw.fit === "blur" ? "blur" : "crop",
-      color: Object.hasOwn(COLORS, raw.color) ? raw.color : "none", volume: num(raw.volume, 0, 2, 1), mute: raw.mute === true,
+      color: Object.hasOwn(COLORS, raw.color) ? raw.color : "none", volume: num(raw.volume, 0, 2, 1), mute: raw.mute === true, stabilize: raw.stabilize === true,
       transition: TRANSITIONS.includes(raw.transition) ? raw.transition : "cut", transition_seconds: num(raw.transition_seconds, 0.2, 1.5, 0.5),
     });
   }
@@ -275,9 +275,15 @@ export function buildAss({ texts = [], words = [], captions = { style: "none" },
 const TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 
 // One part of the plan, drawn at the output size: [v] picture and [a] sound (input 1 is silence for clips without sound).
-export function segmentGraph(seg, info, out) {
+// The picture before framing: HDR made normal, the part's speed, 30 frames a second.
+export const prepChain = (seg, info) => [info.hdr ? TONEMAP : "", `setpts=(PTS-STARTPTS)/${seg.speed}`, `fps=${LIMITS.fps}`].filter(Boolean).join(",");
+// Every part's sound fades in and out over 12 ms, so cuts (also inside a sentence) don't click.
+export const EDGE_FADE = 0.012;
+
+// stab: the shake measurements of this part (from a first pass), when it is stabilised.
+export function segmentGraph(seg, info, out, { stab = "" } = {}) {
   const { width: W, height: H } = out;
-  const pre = [info.hdr ? TONEMAP : "", `setpts=(PTS-STARTPTS)/${seg.speed}`, `fps=${LIMITS.fps}`].filter(Boolean).join(",");
+  const pre = prepChain(seg, info) + (stab ? `,vidstabtransform=input=${stab}:smoothing=15:optzoom=1:interpol=bicubic` : "");
   const color = COLORS[seg.color] ? `,${COLORS[seg.color]}` : "";
   let video;
   if (seg.fit === "blur" && Math.abs(info.width / info.height - W / H) > 0.01) {
@@ -297,7 +303,8 @@ export function segmentGraph(seg, info, out) {
     video = `[0:v]${pre},${frame}${color},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1[v]`;
   }
   const sound = info.has_audio && !seg.mute
-    ? `[0:a]asetpts=PTS-STARTPTS,${[...atempo(seg.speed), "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo", `volume=${seg.volume}`, "apad"].join(",")}[a]`
+    ? `[0:a]asetpts=PTS-STARTPTS,${[...atempo(seg.speed), "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo", `volume=${seg.volume}`,
+      `afade=t=in:d=${EDGE_FADE}`, `afade=t=out:st=${sec(Math.max(0, (seg.duration ?? (seg.to - seg.from) / seg.speed) - EDGE_FADE))}:d=${EDGE_FADE}`, "apad"].join(",")}[a]`
     : "[1:a]anull[a]";
   return `${video};${sound}`;
 }
@@ -357,8 +364,15 @@ export async function renderEdit({ clips, plan, upload_url }, { fetchImpl = fetc
     if (length > LIMITS.outputSeconds + 0.5) throw Object.assign(Error("too_long"), { status: 400 });
     for (const [i, p] of parts.entries()) {
       const info = infos[p.clip];
-      await run("ffmpeg", ["-v", "error", "-y", "-ss", String(p.from), "-t", String(r3(p.to - p.from)), ...inputArgs(info.file),
-        "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex", segmentGraph(p, info, out), "-map", "[v]", "-map", "[a]",
+      const cut = ["-ss", String(p.from), "-t", String(r3(p.to - p.from)), ...inputArgs(info.file)];
+      let stab = "";
+      if (p.stabilize) {
+        // Shaky footage: first measure the shake of this part, then even it out (with a small zoom so no edges show).
+        stab = `stab${i}.trf`;
+        await run("ffmpeg", ["-v", "error", "-y", ...cut, "-an", "-vf", `${prepChain(p, info)},vidstabdetect=shakiness=6:accuracy=9:result=${stab}`, "-f", "null", "-"], { cwd: dir });
+      }
+      await run("ffmpeg", ["-v", "error", "-y", ...cut,
+        "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex", segmentGraph(p, info, out, { stab }), "-map", "[v]", "-map", "[a]",
         "-t", sec(p.duration), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", `part${i}.mov`], { cwd: dir });
     }
     // The downloaded clips are no longer needed (Cloud Run keeps files in memory).
@@ -432,6 +446,76 @@ async function scenesAndSilences(file, info) {
   return { scenes, silences };
 }
 
+// Per-second numbers for judging shots, measured on a small copy: blur (higher = blurrier), light (0-100),
+// motion (picture change between frames), shake (camera jitter in pixels, steady pans don't count) and sound
+// loudness (dB, -90 = silent); plus frozen and black stretches.
+export function shakeBySecond(trf, fps) {
+  const motion = [];
+  for (const line of String(trf).split("\n")) {
+    const m = line.match(/^Frame (\d+) \(List \d+ \[(.*)\]\)/);
+    if (!m) continue;
+    const vecs = [...m[2].matchAll(/\(LM (-?\d+) (-?\d+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+    const med = (k) => { const v = vecs.map((x) => x[k]).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0; };
+    motion[Number(m[1]) - 1] = [med(0), med(1)];
+  }
+  const out = [];
+  const half = Math.round(fps / 2);
+  for (let i = 0; i < motion.length; i++) {
+    if (!motion[i]) continue;
+    let sx = 0, sy = 0, n = 0;
+    for (let k = Math.max(0, i - half); k <= Math.min(motion.length - 1, i + half); k++) if (motion[k]) { sx += motion[k][0]; sy += motion[k][1]; n++; }
+    const jitter = Math.hypot(motion[i][0] - sx / n, motion[i][1] - sy / n);
+    const sec = Math.floor(i / fps);
+    (out[sec] ||= []).push(jitter);
+  }
+  return out.map((v) => (v?.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : 0));
+}
+
+const perSecond = (text, keys) => {
+  const rows = [];
+  let t = 0;
+  for (const line of String(text).split("\n")) {
+    const time = line.match(/pts_time:([-\d.]+)/);
+    if (time) { t = Math.max(0, Number(time[1])); continue; }
+    const eq = line.indexOf("=");
+    const key = keys[line.slice(0, eq)];
+    if (!key) continue;
+    const value = Number(line.slice(eq + 1));
+    const row = (rows[Math.floor(t)] ||= {});
+    (row[key] ||= []).push(Number.isFinite(value) ? value : -90);
+  }
+  return rows.map((row) => Object.fromEntries(Object.entries(row || {}).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length])));
+};
+const ranges = (err, startKey, endKey, d) => {
+  const starts = [...err.matchAll(new RegExp(`${startKey}:\\s*([\\d.]+)`, "g"))].map((m) => Number(m[1]));
+  const ends = [...err.matchAll(new RegExp(`${endKey}:\\s*([\\d.]+)`, "g"))].map((m) => Number(m[1]));
+  return starts.map((st, k) => [r3(st), r3(ends[k] ?? d)]).slice(0, 100);
+};
+
+export async function shotQuality(file, info, dir, i) {
+  const fps = 15;
+  const outputs = ["-map", "[q]", "-f", "null", "-", "-map", "[s]", "-f", "null", "-"];
+  let graph = `[0:v]fps=${fps},scale=480:-2,split=2[q0][s0];[q0]fps=5,blurdetect=block_width=32:block_height=32,signalstats,freezedetect=n=0.003:d=1,blackdetect=d=0.5:pix_th=0.1,metadata=print:file=q${i}.txt[q];[s0]vidstabdetect=shakiness=6:result=s${i}.trf[s]`;
+  if (info.has_audio) {
+    graph += `;[0:a]aresample=48000,asetnsamples=n=4800,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=l${i}.txt[l]`;
+    outputs.push("-map", "[l]", "-f", "null", "-");
+  }
+  const { err } = await run("ffmpeg", ["-v", "info", "-hide_banner", ...inputArgs(file), "-filter_complex", graph, ...outputs], { cwd: dir });
+  const pictures = perSecond(await readFile(join(dir, `q${i}.txt`), "utf8"), { "lavfi.blur": "blur", "lavfi.signalstats.YAVG": "light", "lavfi.signalstats.YDIF": "motion" });
+  const sound = info.has_audio ? perSecond(await readFile(join(dir, `l${i}.txt`), "utf8"), { "lavfi.astats.Overall.RMS_level": "loud" }) : [];
+  const shake = shakeBySecond(await readFile(join(dir, `s${i}.trf`), "utf8"), fps);
+  const seconds = Math.ceil(info.duration);
+  const per_second = [];
+  for (let t = 0; t < seconds; t++) {
+    const p = pictures[t] || {}, a = sound[t] || {};
+    per_second.push({
+      t, blur: Math.round((p.blur ?? 0) * 10) / 10, light: Math.round(((p.light ?? 0) / 255) * 100), motion: Math.round((p.motion ?? 0) * 10) / 10,
+      shake: shake[t] ?? 0, loud: info.has_audio ? Math.max(-90, Math.round(a.loud ?? -90)) : null,
+    });
+  }
+  return { per_second, frozen: ranges(err, "freeze_start", "freeze_end", info.duration), black: ranges(err, "black_start", "black_end", info.duration) };
+}
+
 // All clips' sound in one file (a second of silence between clips), sent once to ElevenLabs; words go back to their clip.
 async function transcribeAll(infos, dir, token, fetchImpl) {
   const inputs = [], graph = [], offsets = [];
@@ -485,7 +569,7 @@ export async function analyzeClips({ clips, speech_token }, { fetchImpl = fetch 
     for (const [i, info] of infos.entries()) {
       out.push({
         duration: r3(info.duration), width: info.width, height: info.height, has_audio: info.has_audio,
-        sheets: await contactSheets(info.file, info, dir, i), ...(await scenesAndSilences(info.file, info)), words: speech.words[i],
+        sheets: await contactSheets(info.file, info, dir, i), ...(await scenesAndSilences(info.file, info)), quality: await shotQuality(info.file, info, dir, i), words: speech.words[i],
       });
     }
     return { clips: out, language: speech.language };

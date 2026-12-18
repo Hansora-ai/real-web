@@ -194,3 +194,57 @@ test('parts that meet with cuts are joined as one run', async () => {
   ] }, [info()]).segments).parts;
   assert.deepEqual(runsOf(parts).map((r) => [r.parts, r.duration, r.transition]), [[[0, 1], 4, 'fade'], [[2, 3], 4, 'cut']]);
 });
+
+// A steady tone cut at odd places: without soft edges every cut is a jump in the sound wave (a click).
+test('cuts inside speech do not click, and shaky parts can be stabilised', { skip: !hasFfmpeg && 'ffmpeg is not installed', timeout: 240000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 've-click-'));
+  try {
+    const ff = (args, opts = {}) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: dir, ...opts }); assert.equal(r.status, 0, String(r.stderr)); return r; };
+    ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=8', '-f', 'lavfi', '-i', 'sine=f=440:d=8', '-vf', "crop=600:330:x='20+16*sin(n*1.7)':y='15+10*cos(n*2.3)',scale=640:360",
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'tone.mp4']);
+    let uploaded;
+    const fetchImpl = async (url, opts = {}) => (opts.method === 'PUT' ? ((uploaded = opts.body), new Response('{}')) : new Response(await readFile(join(dir, 'tone.mp4'))));
+    const edit = async (segments) => { await renderEdit({ clips: [{ url: 'https://files.test/tone.mp4' }], plan: { aspect: '16:9', resolution: 720, segments }, upload_url: 'https://files.test/u' }, { fetchImpl }); return uploaded; };
+    await writeFile(join(dir, 'cut.mp4'), await edit([0.37, 1.91, 3.03, 4.66, 6.12].map((from) => ({ clip: 0, from, to: from + 0.71 }))));
+    const pcm = ff(['-i', 'cut.mp4', '-vn', '-ac', '1', '-f', 's16le', '-'], { maxBuffer: 64 * 1024 * 1024 }).stdout;
+    let peak = 0, jump = 0;
+    for (let i = 1; i < pcm.length / 2; i++) {
+      const a = pcm.readInt16LE((i - 1) * 2), b = pcm.readInt16LE(i * 2);
+      peak = Math.max(peak, Math.abs(b));
+      jump = Math.max(jump, Math.abs(b - a));
+    }
+    // A clean 440 Hz wave moves at most 2π·440/48000 ≈ 0.058 of its height between two samples.
+    assert.ok(jump / peak < 0.12, `sound jumps ${(jump / peak).toFixed(3)} of its height at a cut`);
+    const ydif = async (file) => {
+      ff(['-i', file, '-an', '-vf', 'signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=ydif.txt', '-f', 'null', '-']);
+      const v = (await readFile(join(dir, 'ydif.txt'), 'utf8')).split('\n').filter((l) => l.includes('YDIF')).map((l) => Number(l.split('=')[1]));
+      return v.reduce((n, x) => n + x, 0) / v.length;
+    };
+    await writeFile(join(dir, 'shaky.mp4'), await edit([{ clip: 0, from: 0, to: 4 }]));
+    await writeFile(join(dir, 'steady.mp4'), await edit([{ clip: 0, from: 0, to: 4, stabilize: true }]));
+    const before = await ydif('shaky.mp4'), after = await ydif('steady.mp4');
+    assert.ok(after < before * 0.6, `shake ${before.toFixed(1)} -> ${after.toFixed(1)}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('shot scores tell steady, shaky, blurry, dark and quiet seconds apart', { skip: !hasFfmpeg && 'ffmpeg is not installed', timeout: 240000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 've-quality-'));
+  try {
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', "sine=f=440:d=6,volume='if(lt(t,4),1,0.01)':eval=frame",
+      '-filter_complex', "[0:v]split=3[a][b][c];[a]trim=0:2,setpts=PTS-STARTPTS[a1];[b]trim=2:4,setpts=PTS-STARTPTS,crop=600:330:x='20+16*sin(n*1.7)':y='15+10*cos(n*2.3)',scale=640:360,setsar=1[b1];[c]trim=4:6,setpts=PTS-STARTPTS,boxblur=8,eq=brightness=-0.4[c1];[a1][b1][c1]concat=n=3:v=1:a=0[v]",
+      '-map', '[v]', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'mix.mp4'], { cwd: dir });
+    assert.equal(r.status, 0, String(r.stderr));
+    const fetchImpl = async () => new Response(await readFile(join(dir, 'mix.mp4')));
+    const { clips } = await analyzeClips({ clips: [{ url: 'https://files.test/mix.mp4' }] }, { fetchImpl });
+    const s = clips[0].quality.per_second;
+    assert.equal(s.length, 6);
+    assert.ok(s[3].shake > 3 * Math.max(1, s[0].shake), `shaky ${s[3].shake} vs steady ${s[0].shake}`);
+    assert.ok(s[5].blur > s[0].blur * 1.4, `blurry ${s[5].blur} vs sharp ${s[0].blur}`);
+    assert.ok(s[5].light < s[0].light - 15, `dark ${s[5].light} vs normal ${s[0].light}`);
+    assert.ok(s[5].loud < s[0].loud - 20, `quiet ${s[5].loud} vs normal ${s[0].loud}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
