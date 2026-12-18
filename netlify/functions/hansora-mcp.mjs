@@ -29,9 +29,9 @@ const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\
 const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
-const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that refuse any request without the quoted price, even without video input.
-const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'happywan']);
+const PRICE_CHECKED_MODELS = new Set(['henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'muse-video-2', 'happywan']);
 // ChatGPT gives up on a tool call after roughly a minute; answer well before that.
 const SUBMIT_BUDGET_MS = 25000;
 const PUBLIC_GENERATION_FAILURE = 'Generation failed. Please try again and make sure your prompt and image do not violate any policy.';
@@ -255,7 +255,7 @@ function temporaryIssueResult(model, price, unavailable, reason = '') {
 
 // reAPI runs a limited number of tasks at once for the whole account (150, shared by images and videos). Each
 // user may have up to 50 running per engine, so no single user or runaway series can take them all.
-const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', happywan: 'happywan', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
+const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', 'muse-video-2': 'muse-video-2', happywan: 'happywan', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
 const MAX_RUNNING_PER_USER = 50;
 function busyResult(model, { running = null, provider = false } = {}) {
   const value = {
@@ -914,7 +914,7 @@ async function veoRestSwitch(input) {
 const FIRST_VIDEO_STEERED = ['first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
 
 // A user who bought credits (more than the 30 free credits) and has no video yet is not given a cheap model
-// on their first paid video: ChatGPT asks one plain question (best Seedance 2.5, newest HappyWan, Kling 4.0, in
+// on their first paid video: ChatGPT asks one plain question (best Seedance 2.5, newest HappyWan, Muse Video 2, in
 // the owner's order of the video guide's step 4) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
 // speak a language other than English), it goes through.
 const FREE_CREDITS_INTERNAL = 3;
@@ -922,7 +922,7 @@ const CHEAP_FIRST_MODELS = new Set(['grok-video', ...VEO_MODELS, 'gemini-omni-vi
 const PAID_FIRST_CHOICES = [
   { model_id: 'seedance25', label: 'Our best, cinema quality' },
   { model_id: 'happywan', label: 'Newest model, great quality, low price' },
-  { model_id: 'kling40', label: 'High quality, smooth motion' }
+  { model_id: 'muse-video-2', label: 'Great quality, low price' }
 ];
 // The first-video plan shown with the account: only for a user with no video yet, still on the free credits.
 function firstVideoFor(userId, account, lastVideo) {
