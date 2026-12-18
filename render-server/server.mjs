@@ -6,6 +6,10 @@
 import http from "node:http";
 import { chromium } from "playwright";
 import { allowedOrigin } from "./origin.mjs";
+import { renderEdit, analyzeClips, measureClips } from "./edit.mjs";
+
+// Video Editor jobs run ffmpeg directly (no browser).
+const EDITOR_JOBS = { edit: renderEdit, analyze: analyzeClips, measure: measureClips };
 
 const SECRET = process.env.RENDER_SECRET || "";
 const PORT = Number(process.env.PORT) || 8080;
@@ -49,7 +53,7 @@ function send(res, status, data) {
 export function createServer(hooks = {}) {
   return http.createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
-    const kind = req.method === "POST" && { "/prepare": "prepare", "/render": "render" }[req.url];
+    const kind = req.method === "POST" && { "/prepare": "prepare", "/render": "render", "/edit": "edit", "/analyze": "analyze", "/measure": "measure" }[req.url];
     if (!kind) return send(res, 404, { error: "not_found" });
     if (!SECRET || req.headers.authorization !== `Bearer ${SECRET}`) return send(res, 401, { error: "unauthorized" });
     let body = "";
@@ -58,7 +62,7 @@ export function createServer(hooks = {}) {
     try { job = JSON.parse(body); } catch { return send(res, 400, { error: "bad_json" }); }
     const started = Date.now();
     try {
-      const result = await runJob(kind, job, hooks);
+      const result = EDITOR_JOBS[kind] ? await EDITOR_JOBS[kind](job?.args || {}) : await runJob(kind, job, hooks);
       console.log(JSON.stringify({ kind, ok: true, ms: Date.now() - started }));
       send(res, 200, { ok: true, result });
     } catch (error) {
