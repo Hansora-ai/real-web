@@ -216,7 +216,8 @@ export function captionLines(words, style) {
   for (const w of words) {
     const prev = line[line.length - 1];
     const chars = line.reduce((n, x) => n + x[0].length + 1, 0) + w[0].length;
-    if (line.length && (line.length >= maxWords || chars > maxChars || w[1] - prev[2] > 0.6)) { lines.push(line); line = []; }
+    // A new line after a pause or at the end of a sentence, so a line never runs into the next sentence.
+    if (line.length && (line.length >= maxWords || chars > maxChars || w[1] - prev[2] > 0.6 || /[.!?…]["')\]]*$/.test(prev[0]))) { lines.push(line); line = []; }
     line.push(w);
   }
   if (line.length) lines.push(line);
@@ -254,7 +255,8 @@ export function buildAss({ texts = [], words = [], captions = { style: "none" },
   if (cs && cs !== "none" && words.length) {
     const name = { bold: "CapBold", box: "CapBox", minimal: "CapMin" }[cs];
     const an = captions.position === "center" ? "{\\an5}" : "";
-    const say = (w) => assText(captions.uppercase ? w[0].toUpperCase() : w[0]);
+    // Captions without commas and full stops (a cut can leave one behind: "so, beautiful"); ? and ! stay.
+    const say = (w) => assText((captions.uppercase ? w[0].toUpperCase() : w[0]).replace(/[,.;:…]+(?=["')\]]*$)/u, ""));
     const groups = captionLines(words, cs);
     groups.forEach((g, gi) => {
       const nextStart = groups[gi + 1]?.[0]?.[1] ?? length;
@@ -404,6 +406,33 @@ export async function renderEdit({ clips, plan, upload_url }, { fetchImpl = fetc
     const put = await fetchImpl(upload_url, { method: "PUT", headers: { "Content-Type": "video/mp4", "x-upsert": "true" }, body: await readFile(final), signal: AbortSignal.timeout(10 * 60 * 1000) });
     if (!put.ok) throw Error(`upload ${put.status}`);
     return result;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// Clips attached in ChatGPT live behind short-lived links: each is downloaded here, checked to be a real video and
+// uploaded to Hansora's storage with a single-use upload link (no storage key lives here). Returns their size.
+export async function intakeClips({ clips }, { fetchImpl = fetch } = {}) {
+  if (!Array.isArray(clips) || !clips.length || clips.length > LIMITS.clips) throw Object.assign(Error("bad_clips"), { status: 400 });
+  const dir = await mkdtemp(join(tmpdir(), "intake-"));
+  try {
+    const out = [];
+    let total = 0;
+    for (const [i, c] of clips.entries()) {
+      if (!/^https:\/\//i.test(String(c?.upload_url || ""))) throw Object.assign(Error("bad_link"), { status: 400 });
+      const file = join(dir, `in${i}`);
+      const bytes = await download(String(c?.url || ""), file, { fetchImpl });
+      total += bytes;
+      if (total > LIMITS.totalBytes) throw Object.assign(Error("files_too_large"), { status: 400 });
+      const info = await probe(file).catch(() => null);
+      if (!info?.video || !(info.duration > 0)) throw Object.assign(Error(`clip_${i + 1}_not_video`), { status: 400 });
+      const put = await fetchImpl(c.upload_url, { method: "PUT", headers: { "Content-Type": "video/mp4", "x-upsert": "true" }, body: await readFile(file), signal: AbortSignal.timeout(10 * 60 * 1000) });
+      if (!put.ok) throw Error(`upload ${put.status}`);
+      await rm(file, { force: true });
+      out.push({ duration: r3(info.duration), width: info.width, height: info.height, has_audio: info.has_audio, bytes });
+    }
+    return { clips: out };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

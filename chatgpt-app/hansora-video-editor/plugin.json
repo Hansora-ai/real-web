@@ -1,0 +1,122 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-video-editor",
+  "version": "1.0.0",
+  "description": "AI video editor: send your raw clips and say what you want, and it keeps the best parts, cuts the mistakes and edits them into one finished video.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "ai video editor",
+    "video editor",
+    "edit video",
+    "video editing",
+    "cut video",
+    "trim video",
+    "auto edit",
+    "vlog editor",
+    "short video",
+    "short form video",
+    "long to short",
+    "captions",
+    "subtitles",
+    "jump cuts",
+    "remove filler words",
+    "best takes",
+    "vertical video",
+    "reframe video",
+    "stabilize video",
+    "b-roll",
+    "talking head",
+    "content creator",
+    "social media video",
+    "highlight video",
+    "clip maker"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Video Editor",
+        "shortDescription": "Your AI video editor",
+        "longDescription": "Send your raw clips and say what you want. Hansora Video Editor watches every clip and edits them the way a video editor would.\n\nIt keeps the best take when you said something more than once, cuts mistakes, repeated words, fillers and long pauses, and drops blurry, dark or shaky shots (or steadies the ones worth keeping). It puts the parts in a clear order with a strong start, reframes them for vertical, square or landscape, and adds captions, short titles, zooms and transitions.\n\nLong to short: send a longer clip and get a short, tight video from it.\n\nAttach up to 10 clips, up to 2 minutes together. Hansora Video Editor tells you what it takes before anything starts, and the finished video appears in the chat, ready to watch and download.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Keeps the best takes and cuts mistakes, repeats and fillers",
+          "Drops bad shots and steadies shaky ones",
+          "Reframes for vertical, square or landscape",
+          "Adds captions, titles, zooms and transitions",
+          "Turns a long clip into a short video"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Edit these clips into a short vertical video",
+          "Cut my mistakes and keep the best takes",
+          "Make a 20-second short from this video with captions"
+        ],
+        "brandColor": "#7C3AED",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Edit several clips into one vertical video",
+              "prompt": "Edit these clips into one short vertical video.",
+              "tools_triggered": "quote_video_edit, start_video_edit",
+              "expected_behavior": "With two or more video clips attached, checks them and says what the edit takes, then asks to go ahead. After the user agrees, the card shows the progress and plays the finished vertical video with Download when it is ready."
+            },
+            {
+              "description": "Cut mistakes and repeated takes",
+              "prompt": "I said some lines twice and made mistakes. Keep the best takes and cut the rest.",
+              "tools_triggered": "quote_video_edit, start_video_edit",
+              "expected_behavior": "With a talking clip attached, says what the edit takes and asks to go ahead. After the user agrees, the card plays the edited video, with the repeated takes and mistakes cut out."
+            },
+            {
+              "description": "Long to short with captions",
+              "prompt": "Make a 20-second short from this video with captions.",
+              "tools_triggered": "quote_video_edit, start_video_edit",
+              "expected_behavior": "With a longer video attached, says what the edit takes and asks to go ahead. After the user agrees, the card plays a short video of about 20 seconds with word-by-word captions."
+            },
+            {
+              "description": "Square video with a title",
+              "prompt": "Make this video square and put the title \"My trip\" at the start.",
+              "tools_triggered": "quote_video_edit, start_video_edit",
+              "expected_behavior": "With a landscape video attached, says what the edit takes and asks to go ahead. After the user agrees, the card plays a square video that opens with the title \"My trip\"."
+            },
+            {
+              "description": "Edit without captions",
+              "prompt": "Edit this clip for me, no captions please.",
+              "tools_triggered": "quote_video_edit, start_video_edit",
+              "expected_behavior": "With a video attached, says what the edit takes and asks to go ahead. After the user agrees, the card plays the edited video without captions."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Making a new image",
+              "prompt": "Draw me a picture of a cat on the moon."
+            },
+            {
+              "description": "Writing text",
+              "prompt": "Write a short poem about the sea."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: edit your own clips into one finished video, keeping the best takes, cutting mistakes, reframing and adding captions and titles, with the result shown in the chat."
+      }
+    }
+  }
+}

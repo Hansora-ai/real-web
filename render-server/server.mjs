@@ -6,10 +6,10 @@
 import http from "node:http";
 import { chromium } from "playwright";
 import { allowedOrigin } from "./origin.mjs";
-import { renderEdit, analyzeClips, measureClips } from "./edit.mjs";
+import { renderEdit, analyzeClips, measureClips, intakeClips } from "./edit.mjs";
 
 // Video Editor jobs run ffmpeg directly (no browser).
-const EDITOR_JOBS = { edit: renderEdit, analyze: analyzeClips, measure: measureClips };
+const EDITOR_JOBS = { edit: renderEdit, analyze: analyzeClips, measure: measureClips, intake: intakeClips };
 
 const SECRET = process.env.RENDER_SECRET || "";
 const PORT = Number(process.env.PORT) || 8080;
@@ -53,7 +53,7 @@ function send(res, status, data) {
 export function createServer(hooks = {}) {
   return http.createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
-    const kind = req.method === "POST" && { "/prepare": "prepare", "/render": "render", "/edit": "edit", "/analyze": "analyze", "/measure": "measure" }[req.url];
+    const kind = req.method === "POST" && { "/prepare": "prepare", "/render": "render", "/edit": "edit", "/analyze": "analyze", "/measure": "measure", "/intake": "intake" }[req.url];
     if (!kind) return send(res, 404, { error: "not_found" });
     if (!SECRET || req.headers.authorization !== `Bearer ${SECRET}`) return send(res, 401, { error: "unauthorized" });
     let body = "";

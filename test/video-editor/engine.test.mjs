@@ -248,3 +248,10 @@ test('shot scores tell steady, shaky, blurry, dark and quiet seconds apart', { s
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('caption lines end with their sentence and drop commas and full stops', () => {
+  const words = [['to', 0, 0.2], ['Paris.', 0.2, 0.5], ['And', 0.55, 0.7], ['so,', 0.8, 0.9], ['beautiful.', 1, 1.3], ['Really?', 1.4, 1.6]];
+  assert.deepEqual(captionLines(words, 'bold').map((l) => l.map((w) => w[0]).join(' ')), ['to Paris.', 'And so, beautiful.', 'Really?']);
+  const lines = buildAss({ words, captions: { style: 'box' }, width: 1080, height: 1920, length: 2 }).split('\n').filter((l) => l.startsWith('Dialogue')).map((l) => l.split(',,0,0,0,,')[1]);
+  assert.deepEqual(lines, ['to Paris', 'And so beautiful', 'Really?']);
+});
