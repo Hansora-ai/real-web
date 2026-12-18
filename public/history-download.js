@@ -1,8 +1,12 @@
 // History: the Download buttons show a spinner ("Downloading…") until the file is ready, so a slow download (a long
 // video) never looks like a button that does nothing. The file is fetched, then saved; if that fails for any reason,
 // the browser opens the download link the old way.
+// iPhone and iPad (Safari and Chrome there are both WebKit) do not reliably save a file made in the page, and
+// loading a whole video into memory first is slow on a phone: there the link downloads the file itself, as before,
+// and the spinner only shows that the tap worked.
 (function () {
   "use strict";
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var LABEL = /_ru\.html$/.test(location.pathname) ? "Скачивание…" : /_arm\.html$/.test(location.pathname) ? "Ներբեռնվում է…" : "Downloading…";
   var SELECTOR = "a.download-btn[download], a.preview-action.download";
 
@@ -55,8 +59,22 @@
     if (!link || !link.href || !window.fetch || !window.URL || !URL.createObjectURL) return;
     // Ctrl/Cmd-click or middle-click: leave it to the browser.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.classList.contains("is-downloading")) { event.preventDefault(); return; }
+    if (IOS) {
+      // The browser follows the link (no preventDefault); the spinner shows for a few seconds or until iOS
+      // shows its download prompt.
+      var stop = busy(link), timer = setTimeout(finish, 6000);
+      function finish() {
+        clearTimeout(timer);
+        window.removeEventListener("blur", finish);
+        document.removeEventListener("visibilitychange", finish);
+        stop();
+      }
+      window.addEventListener("blur", finish);
+      document.addEventListener("visibilitychange", finish);
+      return;
+    }
     event.preventDefault();
-    if (link.classList.contains("is-downloading")) return;
     var done = busy(link);
     var href = link.href;
     fetch(href, { credentials: "omit" }).then(function (response) {
