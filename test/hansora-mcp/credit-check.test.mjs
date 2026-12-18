@@ -381,7 +381,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   // the user's last video comes first, so "ok" keeps the price they already know.
   assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Great quality, low price: Muse Video 2, 720p \(up to 30 seconds and 10 photos; it takes no reference videos or audio, so leave it out when the request has them\)\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Great quality, low price: Muse Video 2, 720p \(up to 30 seconds\)\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
   // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
   assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
   assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);

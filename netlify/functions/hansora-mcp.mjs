@@ -28,7 +28,7 @@ import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, im
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 // Models that add a reference video's length to the price (on every platform that offers them).
-const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const REFERENCE_VIDEO_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'muse-video-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
 const MEASURED_CHARGE_MODELS = new Set(['seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);

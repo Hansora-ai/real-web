@@ -6796,7 +6796,7 @@ function createResultCard(data) {
     }
 
     function checkerForCurrentModel(model, endpoint) {
-      return ['seedance25', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'muse-video-2'].includes(model?.id) ? 'reapi-check' : 'kie-check';
+      return ['seedance25', 'seedance20', 'wan-3', 'magi-2', 'happywan'].includes(model?.id) ? 'reapi-check' : 'kie-check';
     }
 
     function directResultUrlFromCheck(js) {
@@ -7693,13 +7693,13 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         durations: Array.from({length:43},(_,i)=>i+3), defaultDuration: 5, costLabel: '', minCredits: 1.9, isNew: true
       },
       {
-        id: 'muse-video-2', name: 'Muse Video 2', emoji: 'MV2', subtitle: 'Text / Photos → Video', category: 'video',
-        description: 'Muse Video 2 by Meta: 720p videos of 4–30 seconds with sound, from a prompt alone or with up to 10 photos (the first photo opens the video, the others are references).',
-        endpoint: '/.netlify/functions/run-muse-video-2', needsImage: false, maxFiles: 10,
-        uploadMaxMB: 11, acceptTypes: 'image/jpeg,image/png,image/webp',
-        aspectOptions: ['auto','16:9','9:16','1:1','4:3','3:4','3:2','2:3','21:9'], defaultAspect: 'auto',
+        id: 'muse-video-2', name: 'Muse Video 2', emoji: 'MV2', subtitle: 'Text / Image / Video / Audio → Video', category: 'video',
+        description: 'Muse Video 2: 720p videos of 4–30 seconds with sound, from a prompt with up to 20 images, 5 videos (30 seconds together) and 5 audio clips. Name them in the prompt as @Image1, @Video1, @Audio1, for example "use @Image1 as the first frame" or "restyle @Video1 as anime".',
+        endpoint: '/.netlify/functions/run-muse-video-2', needsImage: false, maxFiles: 0,
+        uploadMaxMB: 50, uploadLimitsMB: { image: 50, video: 50, audio: 50 }, specificUpload: 'kling40',
+        aspectOptions: ['auto','16:9','9:16','1:1','4:3','3:4','21:9'], defaultAspect: 'auto',
         resolutionOptions: ['720p'], defaultResolution: '720p',
-        durations: Array.from({length:27},(_,i)=>i+4), defaultDuration: 10, costLabel: '', minCredits: 0.7, isNew: true
+        durations: Array.from({length:27},(_,i)=>i+4), defaultDuration: 10, costLabel: '', minCredits: 1.8, isNew: true
       },
       { id:'henshin', name:'Henshin', emoji:'H', category:'video', subtitle:'Transform the scene. Keep the motion.', __navTo:'/henshin_ru.html', isTop:true },
       { id:'motion-studio', name:'Motion Studio', emoji:'M', category:'video', subtitle:'ИИ добавит анимации в ваше видео с речью', __navTo:'/motion-studio_ru.html', isNew:true },
@@ -8424,10 +8424,10 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         kling30ElementsThumbs: { inputId: 'kling30ElementsInput', kind: 'image', max: 4 }
       };
       if (id === 'videoRefVideosThumbs') {
-        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3 };
+        return { inputId: 'videoRefVideosInput', kind: 'video', max: currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash','muse-video-2'].includes(currentModel.id) ? 5 : 3 };
       }
       if (id === 'videoRefAudioThumbs') {
-        return { inputId: 'videoRefAudioInput', kind: 'audio', max: currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan'].includes(currentModel.id) ? 5 : 1) };
+        return { inputId: 'videoRefAudioInput', kind: 'audio', max: currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan','muse-video-2'].includes(currentModel.id) ? 5 : 1) };
       }
       if (id === 'seedanceImageRefsThumbs') {
         return { inputId: 'seedanceImageRefsInput', kind: 'image', max: getSeedanceReferenceLimit('image') };
@@ -8441,7 +8441,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       if (id === 'videoRefImagesThumbs') {
         const max = currentModel && currentModel.id === 'grok-video'
           ? getGrokVideoImageLimit()
-          : (currentModel && currentModel.id.startsWith('gemini-omni') ? 7 : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9));
+          : (currentModel && currentModel.id.startsWith('gemini-omni') ? 7 : (currentModel && currentModel.id === 'muse-video-2' ? 20 : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9)));
         return { inputId: 'videoRefImagesInput', kind: 'image', max };
       }
       return byId[id] || null;
@@ -8683,6 +8683,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 
 	    function getPromptMentionImageItems() {
           if(['kling40','kling40-flash'].includes(currentModel?.id)) return videoRefImageFiles.map((file,index)=>({file,key:getPromptMentionFileKey(file),label:'image_'+(index+1),url:getPromptMentionPreviewUrl(file)}));
+          if(currentModel?.id==='muse-video-2') return videoRefImageFiles.map((file,index)=>({file,key:getPromptMentionFileKey(file),label:'Image'+(index+1),url:getPromptMentionPreviewUrl(file)}));
 	      const files = [];
 	      const seen = new Set();
 	      const addFile = (file) => {
@@ -9287,7 +9288,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
       const shouldPreserveUploads = options.preserveUploads !== false;
       const reusableImages = shouldPreserveUploads ? collectReusableImageFiles() : [];
       currentModel = next;
-      if (next.id === 'kling40') { videoFirstFrameFile = null; videoLastFrameFile = null; videoSourceFile = null; }
+      if (next.id === 'kling40' || next.id === 'muse-video-2') { videoFirstFrameFile = null; videoLastFrameFile = null; videoSourceFile = null; }
       if (next.id === 'kling40-flash') { videoLastFrameFile = null; videoSourceFile = null; }
       currentMode = next.category === 'video' ? 'video' : 'image';
       const btnImage = document.getElementById('btnModeImage');
@@ -9606,7 +9607,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         try { return window.MagiPricing.quote({ duration: Number(currentDuration || 5) }).internalCredits; } catch { return null; }
       }
       if (model.id === 'muse-video-2') {
-        // reAPI $0.012 per second at 720p, 30% margin; photos are free and sound is included.
+        // KIE $0.03 per second at 720p, 30% margin; references and sound are included.
         try { return window.Muse2Pricing.quote({ duration: Number(currentDuration || 10) }).internalCredits; } catch { return null; }
       }
       if (model.id === 'kling45') {
@@ -11997,7 +11998,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         showStatus('Удалите кадры перед добавлением референсов изображений.', 'error');
         return;
       }
-      const max = currentModel && currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : (currentModel && currentModel.id.startsWith('gemini-omni') ? (videoSourceFile ? 5 : (currentModel.id === 'gemini-omni-flash-1-2' ? 6 : 7)) : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9));
+      const max = currentModel && currentModel.id === 'grok-video' ? getGrokVideoImageLimit() : (currentModel && currentModel.id.startsWith('gemini-omni') ? (videoSourceFile ? 5 : (currentModel.id === 'gemini-omni-flash-1-2' ? 6 : 7)) : (currentModel && currentModel.id === 'muse-video-2' ? 20 : (currentModel && ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 10 : 9)));
       videoRefImageFiles = appendFilesWithLimit(videoRefImageFiles, e.target.files, max, 'image/*');
       e.target.value = '';
       renderFileListThumbs(videoRefImageFiles, document.getElementById('videoRefImagesThumbs'), (index) => {
@@ -12018,7 +12019,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         showStatus('Удалите кадры перед добавлением референсов видео.', 'error');
         return;
       }
-      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash'].includes(currentModel.id) ? 5 : 3);
+      videoRefVideoFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'happywan' ? 1 : ['wan-3','magi-2','happywan','kling40','kling40-flash','muse-video-2'].includes(currentModel.id) ? 5 : 3);
       renderFileListThumbs(videoRefVideoFiles, document.getElementById('videoRefVideosThumbs'), (index) => {
         videoRefVideoFiles.splice(index, 1);
         document.getElementById('videoRefVideosInput').value = '';
@@ -12036,7 +12037,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
 	        showStatus('Удалите кадры перед добавлением аудиореференсов.', 'error');
 	        return;
 	      }
-	      videoRefAudioFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan'].includes(currentModel.id) ? 5 : 1));
+	      videoRefAudioFiles = Array.from(e.target.files || []).filter(Boolean).slice(0, currentModel && currentModel.id === 'kling40' ? 3 : (currentModel && ['wan-3','magi-2','happywan','muse-video-2'].includes(currentModel.id) ? 5 : 1));
 	      renderFileListThumbs(videoRefAudioFiles, document.getElementById('videoRefAudioThumbs'), (index) => {
 	        videoRefAudioFiles.splice(index, 1);
 	        document.getElementById('videoRefAudioInput').value = '';
@@ -13340,18 +13341,13 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
             image_url: urls && urls[0] ? urls[0] : undefined,
             run_id: runId
           };
-        case 'muse-video-2':
-          // Photos in the order they were added: the first opens the video, the others are references.
-          return {
-            uid,
-            user_id: uid,
-            prompt,
-            aspect_ratio: aspect || 'auto',
-            duration: duration ? Number(duration) : 10,
-            resolution: '720p',
-            image_urls: (urls || []).filter(Boolean).slice(0, 10),
-            run_id: runId
-          };
+        case 'muse-video-2': {
+          // Upload order: images, videos, audio (the prompt names them @Image1, @Video1, @Audio1).
+          const images=(urls||[]).slice(0,videoRefImageFiles.length), start=images.length;
+          const videos=(urls||[]).slice(start,start+videoRefVideoFiles.length);
+          const audio=(urls||[]).slice(start+videoRefVideoFiles.length,start+videoRefVideoFiles.length+videoRefAudioFiles.length);
+          return {uid,user_id:uid,prompt,duration:Number(duration||10),resolution:'720p',aspect_ratio:aspect||'auto',reference_image_urls:images,reference_video_urls:videos,reference_audio_urls:audio,run_id:runId};
+        }
         case 'kling45':
           return {
             uid,
@@ -13644,13 +13640,14 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
       }
 
       if (currentModel.id === 'muse-video-2') {
-        const photos = (uploadedFiles || []).filter(Boolean);
-        let museError = '';
-        if (!prompt) museError = 'Muse Video 2: enter a prompt.';
-        else if (prompt.length > 20000) museError = 'Muse Video 2: the prompt can be up to 20,000 characters.';
-        else if (photos.length > 10) museError = 'Muse Video 2: add up to 10 photos.';
-        else if (photos.some(file => !/^image\/(jpeg|png|webp)$/i.test(file.type || ''))) museError = 'Muse Video 2: photos must be JPG, PNG or WebP.';
-        else if (photos.reduce((sum, file) => sum + (file.size || 0), 0) > 11 * 1024 * 1024) museError = 'Muse Video 2: all photos together can be up to 11 MB. Remove a photo or use smaller ones.';
+        const durations=await Promise.all(videoRefVideoFiles.map(readWan3VideoDuration));
+        const total=durations.reduce((sum,value)=>sum+value,0);
+        let museError='';
+        if (!prompt || prompt.length>32000) museError='Muse Video 2: enter a prompt of up to 32,000 characters.';
+        else if (videoRefImageFiles.length>20 || videoRefVideoFiles.length>5 || videoRefAudioFiles.length>5) museError='Muse Video 2: use up to 20 images, 5 videos and 5 audio clips.';
+        else if (videoRefImageFiles.some(file=>!/^image\/(jpeg|png|webp)$/i.test(file.type||''))) museError='Muse Video 2: images must be JPG, PNG or WebP.';
+        else if (durations.some(value=>!Number.isFinite(value)) || total>30.0001) museError='Muse Video 2: reference videos can be 30 seconds long together.';
+        else if ([...videoRefImageFiles,...videoRefVideoFiles,...videoRefAudioFiles].some(file=>(file.size||0)>50*1024*1024)) museError='Muse Video 2: each file can be up to 50 MB.';
         if (museError) { removeClientRequestPlaceholder(initialRequestContext); showStatus(museError, 'error'); return; }
       }
 

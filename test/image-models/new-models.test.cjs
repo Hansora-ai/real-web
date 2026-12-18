@@ -233,7 +233,7 @@ test('HappyWan is listed as NEW (3rd video model) on Search Models, the header a
   sandbox.videoRefVideoFiles=[];
   sandbox.currentResolution='1080p';sandbox.currentDuration=45;sandbox.wan3InputSeconds=()=>0;assert.equal(sandbox.getModelUnitCreditValue(m),109.3);
   assert.match(html,/currentModel\.id === 'happywan' \? 1 :/);assert.match(html,/HappyWan will edit this video/);
-  assert.match(html,/happywan-pricing\.js\?v=/);assert.match(html,/'wan-3', 'magi-2', 'happywan', 'muse-video-2'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
+  assert.match(html,/happywan-pricing\.js\?v=/);assert.match(html,/'wan-3', 'magi-2', 'happywan'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
  }
  assert.match(fs.readFileSync(path.join(root,'public/header.js'),'utf8'),/id: 'happywan'.*badge: 'NEW'/);
  assert.match(fs.readFileSync(path.join(root,'netlify/functions/safe-run.cjs'),'utf8'),/run-happywan/);

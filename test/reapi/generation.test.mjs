@@ -541,38 +541,3 @@ test('HappyWan edits an uploaded video: measured on the server, charged as its l
  assert.equal(Math.round((1000-await balance())*10),quoted.displayed_credits);
 });
 
-const launchMuse=require('../../netlify/functions/run-muse-video-2.js').handler;
-const musePricing=require('../../public/muse2-pricing.js');
-const buildMuse=require('../../lib/reapi/muse2-request.cjs').build;
-
-test('Muse Video 2 price: $0.012 per second at 720p with a 30% margin, shown ×10, photos free',()=>{
- for(const [seconds,shown] of [[4,7],[5,9],[10,18],[15,26],[30,52]]){
-  const q=musePricing.quote({duration:seconds});assert.equal(q.displayedCredits,shown);assert.equal(q.internalCredits,shown/10);
- }
- for(let seconds=4;seconds<=30;seconds++){const q=musePricing.quote({duration:seconds});assert.ok(q.providerCostUSD/(q.displayedCredits/100)<=0.7+1e-9);}
- assert.throws(()=>musePricing.quote({duration:3}));assert.throws(()=>musePricing.quote({duration:31}));assert.throws(()=>musePricing.quote({duration:5,resolution:'1080p'}));
-});
-
-test('Muse Video 2 sends only documented fields, with the content filter on',()=>{
- const text=buildMuse({prompt:'A dog on a beach',duration:5,aspect_ratio:'9:16'}).payload;
- assert.deepEqual(text,{model:'muse-video-2',prompt:'A dog on a beach',aspect_ratio:'9:16',duration:5,resolution:'720p',content_filter:true});
- const photos=buildMuse({prompt:'Push in',duration:8,image_urls:[source+'.png',source+'2.png']}).payload;
- assert.deepEqual(photos.image_urls,[source+'.png',source+'2.png']);assert.equal(photos.aspect_ratio,'auto');assert.equal('generation_type' in photos,false);
- assert.throws(()=>buildMuse({duration:5}),/prompt/);
- assert.throws(()=>buildMuse({prompt:'x',image_urls:Array(11).fill(source+'.png')}),/10 photos/);
- assert.throws(()=>buildMuse({prompt:'x',reference_video_urls:[source]}),/photos only/);
- assert.throws(()=>buildMuse({prompt:'x',aspect_ratio:'2:1'}));assert.throws(()=>buildMuse({prompt:'x'.repeat(20001)}));
-});
-
-test('Muse Video 2 requires the shown price, debits it once and completes through the reAPI checker',async()=>{
- assert.equal((await launchMuse(event({resolution:'720p'}))).statusCode,409);
- const stale=await launchMuse(event({resolution:'720p',duration:10,expected_credits:20}));assert.equal(stale.statusCode,409);assert.equal(JSON.parse(stale.body).displayed_credits,18);
- assert.equal(posts.length,0);assert.equal(await balance(),1000);
- const request=event({resolution:'720p',duration:10,aspect_ratio:'1:1',image_urls:[source+'.png'],expected_credits:18});
- const results=await Promise.all([launchMuse(request),launchMuse(request)]);assert.ok(results.every(r=>[200,201].includes(r.statusCode)),JSON.stringify(results));
- assert.equal(posts.length,1);assert.equal(await balance(),998.2);assert.equal(posts[0].model,'muse-video-2');assert.deepEqual(posts[0].image_urls,[source+'.png']);
- const row=(await saved())[0];assert.equal(row.provider,'Muse Video 2');assert.equal(row.meta.model_id,'muse-video-2');assert.equal(row.meta.checker,'reapi-check');assert.equal(row.meta.resolution,'720p');
- const task=tasks.get(row.meta.task_id);task.status='completed';task.output={video_urls:['https://cdn.reapi.ai/muse.mp4']};
- const out=JSON.parse((await checker(polling(row))).body);assert.equal(out.status,'done');assert.match(out.result_url,/generation-history/);
- reject=true;assert.equal((await launchMuse(event({resolution:'720p',duration:5,expected_credits:9}))).statusCode,422);assert.equal(await balance(),998.2);
-});
