@@ -12,6 +12,8 @@ import {
 import { OPENAI_FILE_PARAMS, normalizeGenerationFiles, openAIFileSchema, storeGenerationFiles, storeImageBytes } from '../../lib/hansora-mcp/file-inputs.mjs';
 import { VIDEO_SIZES, imageFactorFor, normalizeSize, sizesFor } from '../../lib/hansora-mcp/upscaler.mjs';
 import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
+import { quoteEdit, startEdit, editorConfigured, refundIfStuck as editRefundIfStuck, WORK_FIELDS as EDIT_WORK_FIELDS, ASPECT_CHOICES as EDIT_ASPECTS, SOURCE as EDIT_SOURCE, MODEL_ID as EDIT_MODEL_ID, MODEL_NAME as EDIT_MODEL_NAME } from '../../lib/video-editor/remote.mjs';
+import { MAX_INPUT_SECONDS as EDIT_MAX_SECONDS, MAX_CLIPS as EDIT_MAX_CLIPS } from '../../lib/video-editor/plan.mjs';
 import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
 import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
@@ -154,9 +156,10 @@ function creditFailureMessage(meta) {
 // Only for what is sent out: rows written back to the database keep their full meta.
 const MOTION_WORK_FIELDS = ['code', 'face', 'words', 'frames', 'transcript', 'usage', 'images', 'provider'];
 export function publicGeneration(generation) {
-  if (generation?.meta?.source !== 'motion-studio') return generation;
+  const source = generation?.meta?.source;
+  if (source !== 'motion-studio' && source !== EDIT_SOURCE) return generation;
   const meta = { ...generation.meta };
-  for (const key of MOTION_WORK_FIELDS) delete meta[key];
+  for (const key of source === EDIT_SOURCE ? EDIT_WORK_FIELDS : MOTION_WORK_FIELDS) delete meta[key];
   return { ...generation, meta };
 }
 
@@ -651,6 +654,29 @@ async function startVideoUpscale({ origin, token, userId, input }) {
 // expected_credits does not match the verified price returns that price (409) and charges nothing.
 const MAX_UPSCALE_IMAGE_BYTES = 20 * 1000 * 1000;
 const HANSORA_RUN_REF = 'hansora-run:';
+
+// Video Editor answers that nothing was charged (or that the credits were given back).
+function editProblem(error, message, extra = {}) {
+  const { ok, moderation, ...rest } = extra || {};
+  const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} ${rest.refunded ? 'The credits were given back.' : 'Nothing was charged.'} Tell the user this in one short line.`, ...rest, error };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+function editMessage({ error, seconds, credits, max_clips: maxClips, clip }) {
+  switch (error) {
+    case 'video_missing': case 'file_needed': return 'No clips reached Hansora. Ask the user to attach the video clips and call quote_video_edit again.';
+    case 'too_many_clips': return `Up to ${maxClips || EDIT_MAX_CLIPS} clips can be edited at once.`;
+    case 'too_long': return `The clips are ${seconds} seconds together; the editor takes up to ${EDIT_MAX_SECONDS / 60} minutes of footage. Ask the user to send fewer or shorter clips.`;
+    case 'files_too_large': return 'These files are too large. Ask the user to send them at 1080p (or fewer clips at once).';
+    case 'intake_slow': return 'The clips took too long to upload to Hansora. Ask the user to try again, or to send fewer clips or 1080p versions.';
+    case 'not_video': return clip ? `Clip ${clip} is not a video Hansora can read. Ask the user to send MP4 or MOV clips.` : 'Hansora could not read these clips. Ask the user to send MP4 or MOV clips.';
+    case 'price_changed': return `The verified price for this edit is ${credits} credits. Ask the user again before starting.`;
+    case 'insufficient_credits': return `This edit needs ${credits} credits, and the Hansora balance is lower. ${ACCOUNT_LINE}`;
+    case 'moderation_blocked': return 'This request can not be made with Hansora.';
+    case 'editor_unavailable': return 'The video editor is not available right now. Try again later.';
+    case 'busy': return 'The video editor is busy right now. Try again in a minute.';
+    default: return 'Hansora could not read these clips. Ask the user to send MP4 or MOV clips and try again.';
+  }
+}
 
 function upscaleProblem(error, message, extra = {}) {
   const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
@@ -1603,6 +1629,54 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     } catch (error) { return toolError(error, 'create'); }
   });
 
+  // Hansora Video Editor (lib/video-editor/remote.mjs): the user's clips are saved and measured for the price, then
+  // edited in the background (analysis, Claude's edit plan, render). Creem moderation runs before the charge.
+  server.registerTool('quote_video_edit', {
+    title: 'Check clips for a video edit and its price',
+    description: `Saves and measures the video clips the user attached (1 to ${EDIT_MAX_CLIPS}, up to ${EDIT_MAX_SECONDS / 60} minutes together) and returns the exact price in credits and a file_ref for start_video_edit. Nothing is charged. Pass every attached clip as video_files. After it, tell the user the credits and ask before calling start_video_edit.`,
+    inputSchema: z.object({
+      video_files: z.array(openAIFileSchema).min(1).max(EDIT_MAX_CLIPS).describe('All video clips the user attached in ChatGPT, in the order they were attached.')
+    }).strict(),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { 'openai/fileParams': ['video_files'] }
+  }, async (input) => {
+    try {
+      if (!editorConfigured()) return editProblem('editor_unavailable', 'The video editor is not available right now. Try again later.');
+      let links;
+      try { links = normalizeGenerationFiles({ video_files: input.video_files }).video_urls; } catch { return editProblem('not_video', 'Only video files can be edited. Ask the user to attach video clips.'); }
+      const quoted = await quoteEdit({ userId, links });
+      if (!quoted.ok) return editProblem(quoted.error, editMessage(quoted), quoted);
+      return jsonText({
+        ok: true, charged: false, file_ref: quoted.file_ref, clips: quoted.clip_seconds.length, seconds: quoted.seconds, clip_seconds: quoted.clip_seconds, credits: quoted.credits,
+        next_step: `Nothing was charged yet. Tell the user in one short line that editing these ${quoted.clip_seconds.length > 1 ? `${quoted.clip_seconds.length} clips` : 'clip'} (${quoted.seconds} seconds of footage) costs ${quoted.credits} credits, and ask if they want to go ahead. When they agree, call start_video_edit with file_ref exactly as given, credits ${quoted.credits}, the user's wishes in request and the shape in aspect.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('start_video_edit', {
+    title: 'Edit the clips with Hansora',
+    description: 'Starts the edit the user agreed to, with the file_ref and credits from quote_video_edit. The AI editor keeps the best takes, cuts mistakes, repeats, fillers and bad shots, orders the parts, reframes and adds captions and titles, then renders one video. The card shows the progress and the finished video with Download (a few minutes).',
+    inputSchema: z.object({
+      file_ref: z.string().min(8).max(200).describe('The file_ref from quote_video_edit, exactly as given.'),
+      credits: z.number().int().positive().describe('The credits from quote_video_edit that the user agreed to.'),
+      request: z.string().max(2000).optional().describe("The user's wishes in their own words: platform, length, style, captions, what to keep or cut. Empty for the editor's best short edit."),
+      aspect: z.enum(EDIT_ASPECTS).optional().describe('Shape of the finished video: 9:16 (Reels, TikTok, Shorts), 16:9 (YouTube), 1:1, 4:5, source (as filmed) or auto (the editor decides from the request).')
+    }).strict(),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: generationToolMeta('Starting Hansora video edit…', 'Hansora video edit started')
+  }, async (input) => {
+    try {
+      const started = await startEdit({ userId, ref: input.file_ref, request: input.request || '', aspect: input.aspect || 'auto', credits: input.credits });
+      if (!started.ok) return editProblem(started.error, editMessage(started), started);
+      return jsonText({
+        ok: true, generated: true, run_id: started.run_id, status: 'processing', model_id: EDIT_MODEL_ID, model_name: EDIT_MODEL_NAME,
+        media_type: 'video', kind: 'video', credits_used: started.credits_used, seconds: started.seconds,
+        message: `The edit started for ${started.credits_used} credits. Hansora watches the clips, picks the best parts and renders the video; this takes a few minutes.`,
+        next_step: `The edit started (${started.credits_used} credits). The card shows the finished video by itself in a few minutes; tell the user in one short line and do not call get_generation on your own.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
   server.registerTool('open_image_to_video_upload_card', {
     title: 'Open image-to-video upload card',
     description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
@@ -2275,6 +2349,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     try {
       let generation = await getGeneration(userId, run_id);
       if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
+      if (generation?.meta?.source === EDIT_SOURCE && await editRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
@@ -2423,7 +2498,7 @@ export default async function hansoraMcp(request, context) {
 
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
 // /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
-// Hansora Photo Animator, /ads/app/mcp Hansora Ads, /upscaler/app/mcp Hansora Upscaler and /ugc/app/mcp Hansora UGC Avatar
-// (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp: their
-// developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp'] };
+// Hansora Photo Animator, /ads/app/mcp Hansora Ads, /upscaler/app/mcp Hansora Upscaler, /ugc/app/mcp Hansora UGC Avatar
+// and /video-editor/app/mcp Hansora Video Editor (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp, /upscaler/mcp,
+// /ugc/mcp, /video-editor/mcp: their developer-mode test connectors).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp'] };
