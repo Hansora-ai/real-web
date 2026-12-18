@@ -381,14 +381,14 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   // the user's last video comes first, so "ok" keeps the price they already know.
   assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - High quality, smooth motion: Kling 4\.0, 720p\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.5, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Great quality, low price: Muse Video 2, 720p \(up to 30 seconds and 10 photos; it takes no reference videos or audio, so leave it out when the request has them\)\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   List them in this order\./);
   // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
   assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
   assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);
   // HappyWan is the only model for 31 to 45 seconds.
   assert.match(guide, /31 to 45 seconds: only HappyWan makes this in one video\./);
   assert.match(guide, /   - 31 to 45 seconds: HappyWan, 720p\./);
-  assert.match(guide, /If the last model is Seedance 2\.5, HappyWan, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
+  assert.match(guide, /If the last model is Seedance 2\.5, HappyWan, Muse Video 2, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
   assert.match(guide, /1080p \(sharpest, only when the user asks for 1080p or the best possible quality; never pick it on your own\)/);
   assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, MAGI-2 30 seconds, HappyWan 45 seconds/);
   assert.match(guide, /Gemini Omni uses only the first 10 seconds of a video/);
@@ -1296,9 +1296,9 @@ test('a user who bought credits and has no video yet is asked once, in plain wor
     assert.equal(asked.submitted.length, 0, model_id);
     const value = asked.result.structuredContent;
     assert.equal(value.error, 'first_paid_video_choice', model_id);
-    assert.deepEqual(value.options.map((option) => option.model_id), ['seedance25', 'happywan', 'kling40']);
+    assert.deepEqual(value.options.map((option) => option.model_id), ['seedance25', 'happywan', 'muse-video-2']);
     assert.match(value.next_step, /^Nothing was generated or charged\. This user bought credits and this is their first video/);
-    assert.match(value.next_step, /Our best, cinema quality \(Seedance 2\.5, \d+ credits\); Newest model, great quality, low price \(HappyWan, \d+ credits\); High quality, smooth motion \(Kling 4\.0, \d+ credits\)\./);
+    assert.match(value.next_step, /Our best, cinema quality \(Seedance 2\.5, \d+ credits\); Newest model, great quality, low price \(HappyWan, \d+ credits\); Great quality, low price \(Muse Video 2, \d+ credits\)\./);
   }
   // Asked once: sent again (the user chose it), it starts.
   const again = await callTool('create_generation', { model_id: 'grok-video', prompt: 'The van drives along the square', duration: 6, resolution: '720p' }, {
