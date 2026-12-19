@@ -49,10 +49,10 @@ const { APPS, appForUrl, toolAllowed } = await import('../../lib/hansora-mcp/app
 const clipInfo = (o = {}) => ({ duration: 30, width: 1920, height: 1080, has_audio: true, ...o });
 
 test('the price keeps a margin over the measured cost and grows with the footage', () => {
-  assert.deepEqual([10, 60, 120].map((s) => editCost(s) * 10), [90, 110, 140]);
+  assert.deepEqual([10, 60, 120].map((s) => editCost(s) * 10), [20, 40, 70]);
   assert.equal(editCost(500), editCost(MAX_INPUT_SECONDS), 'never more than the 2-minute price');
-  // Cost estimate: $0.45 + $0.003/s; a credit is about $0.09 net; at least 30% margin.
-  for (const s of [5, 30, 90, 120]) assert.ok(editCost(s) * 0.09 * 0.7 >= 0.45 + 0.003 * s, `${s}s`);
+  // Cost estimate: $0.08 + $0.0025/s; a credit is about $0.09 net; at least 30% margin.
+  for (const s of [5, 30, 90, 120]) assert.ok(editCost(s) * 0.09 * 0.7 >= 0.08 + 0.0025 * s, `${s}s`);
 });
 
 test("Claude's plan becomes the render server's plan; titles stay on their part", () => {
@@ -165,6 +165,7 @@ test('a full run: charged once, analysed, planned by Claude, rendered and finish
   assert.deepEqual(editArgs.clips.map((c) => c.words), [[['hello', 1, 1.4]], [['hello', 1, 1.4]]]);
   const row = db.rows.get(background);
   assert.equal(row.meta.status, 'done');
+  assert.equal(row.meta.resolution, '1080p', 'the card does not offer an upscale of a 1080p edit');
   assert.match(row.result_url, /edit-final\.mp4$/);
   assert.equal(row.meta.summary, 'Best take kept.');
   assert.equal(db.credits.get(uid), 100 - cost, 'no refund for a finished edit');
@@ -202,12 +203,12 @@ test('any failure gives the credits back once', async () => {
 
 test('no charge when the balance is too low, the worker can not start, or the run gets stuck', async () => {
   const uid = crypto.randomUUID();
-  db.credits.set(uid, 3);
+  db.credits.set(uid, 1);
   const render = fakeRender([]);
   const q = await quoteEdit({ userId: uid, links: ['https://f.test/a'] }, { render });
   const poor = await startEdit({ userId: uid, ref: q.file_ref, credits: q.credits }, { render, startBackground: async () => true });
   assert.equal(poor.error, 'insufficient_credits');
-  assert.equal(db.credits.get(uid), 3);
+  assert.equal(db.credits.get(uid), 1);
   db.credits.set(uid, 100);
   const busy = await startEdit({ userId: uid, ref: q.file_ref, credits: q.credits }, { render, startBackground: async () => false });
   assert.deepEqual([busy.error, busy.refunded], ['busy', true]);

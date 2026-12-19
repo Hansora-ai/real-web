@@ -6,6 +6,8 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 COPY server.mjs origin.mjs edit.mjs ./
+# Title and caption fonts (Poppins, SIL Open Font License, see fonts/OFL.txt).
+COPY fonts ./fonts
 ENV NODE_ENV=production
 USER pwuser
 CMD ["node", "server.mjs"]
