@@ -185,6 +185,7 @@
   // element_id = the detail):
   //   welcome_offer_shown           the banner with the clock appeared on the pricing page (once per visit)
   //   welcome_offer_pill_clicked    the pill on another page was clicked
+  //   welcome_offer_pill_closed     its X was clicked (hidden for 24 hours)
   //   welcome_starter_shown         the $4.99 popup appeared (details: waited / leaving / returned / link)
   //   welcome_starter_closed        it was closed (details: x / no_thanks / outside)
   //   welcome_starter_reopened      the small "Starter pack" button was clicked
@@ -214,6 +215,28 @@
   var user = null;
   var ticker = null;
   var pill = null, strip = null, popup = null;
+
+  // The pill has an X. Closing it hides it on every page for 24 hours; the offer itself stays on the pricing page.
+  var PILL_CLOSED_KEY = "hansora:cgoffer:pill_closed_at";
+  function pillClosed() {
+    try { return Date.now() - Number(localStorage.getItem(PILL_CLOSED_KEY) || 0) < 24 * 3600 * 1000; } catch (_) { return false; }
+  }
+  function addPillClose(el) {
+    var x = document.createElement("button");
+    x.type = "button";
+    x.className = "cgo-pill-x";
+    x.setAttribute("aria-label", T().close);
+    x.textContent = "\u00d7";
+    x.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      try { localStorage.setItem(PILL_CLOSED_KEY, String(Date.now())); } catch (_) {}
+      track("welcome_offer_pill_closed", el.getAttribute("data-cgo"));
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (pill === el) pill = null;
+    });
+    el.appendChild(x);
+  }
   var popupTimer = null;
 
   var ANON_KEY = "hansora:cgoffer:anon";
@@ -425,6 +448,7 @@
   // The timer has not started yet: the pill only says an offer is waiting on the pricing page.
   function showWaiting(data) {
     addStyles();
+    if (pillClosed()) return;
     if (!pill) {
       pill = document.createElement("a");
       pill.className = "cgo-pill";
@@ -437,6 +461,7 @@
     var holiday = festive(data);
     pill.querySelector(".cgo-pill-text").textContent = holiday ? "🎄 " + fill(X().pill, { p: data.bonus_percent || 25 }) : "🎁 " + fill(T().pill, { p: data.bonus_percent || 25 });
     pill.querySelector(".cgo-pill-time b").textContent = T().pillWaiting + " →";
+    addPillClose(pill);
   }
 
   function start(data) {
@@ -505,6 +530,7 @@
 
   // ---------- every page: floating pill ----------
   function renderPill(time) {
+    if (!pill && pillClosed()) return;
     if (!pill) {
       pill = document.createElement("a");
       pill.className = "cgo-pill";
@@ -512,6 +538,7 @@
       pill.setAttribute("data-cgo", "pill");
       pill.addEventListener("click", function () { track("welcome_offer_pill_clicked", "running"); });
       pill.innerHTML = '<span class="cgo-pill-text"></span><span class="cgo-pill-time"><span data-cgo-ends></span> <b data-cgo-clock></b></span>';
+      addPillClose(pill);
       document.body.appendChild(pill);
     }
     pill.querySelector(".cgo-pill-text").textContent = offer.holiday ? "🎄 " + fill(X().pill, { p: offer.bonus_percent }) : "🎁 " + fill(T().pill, { p: offer.bonus_percent });
@@ -813,8 +840,10 @@
       ".cgo-pill{position:fixed;left:16px;bottom:20px;z-index:60;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:999px;text-decoration:none;color:#fff;font:700 13px/1.2 Inter,system-ui,sans-serif;background:linear-gradient(90deg,#a855f7,#6366f1 60%,#0ea5e9);box-shadow:0 12px 34px rgba(99,102,241,.45);border:1px solid rgba(255,255,255,.18)}",
       ".cgo-pill-time{white-space:nowrap;padding:4px 9px;border-radius:999px;background:rgba(11,13,19,.45);font-weight:600}",
       ".cgo-pill-time b{font-variant-numeric:tabular-nums;font-weight:800}",
+      ".cgo-pill-x{flex:0 0 auto;width:26px;height:26px;margin:-4px -6px -4px 0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:rgba(11,13,19,.45);color:#fff;font:700 18px/1 Inter,system-ui,sans-serif;cursor:pointer;padding:0}",
+      ".cgo-pill-x:hover{background:rgba(11,13,19,.7)}",
       // On phones the chat bubble sits bottom-right and the menu bar at the bottom: leave room for both.
-      "@media (max-width:767px){.cgo-pill{left:12px;right:92px;bottom:calc(86px + env(safe-area-inset-bottom,0px));justify-content:space-between;max-width:none;padding:9px 10px 9px 14px}.cgo-pill [data-cgo-ends]{display:none}}",
+      "@media (max-width:767px){.cgo-pill{left:12px;right:92px;bottom:calc(86px + env(safe-area-inset-bottom,0px));justify-content:space-between;max-width:none;padding:9px 10px 9px 14px}.cgo-pill [data-cgo-ends]{display:none}body:has(.hs-bottom-nav) .cgo-pill{bottom:calc(136px + env(safe-area-inset-bottom,0px))}}",
       ".cgo-clock{display:inline-flex;align-items:flex-start;gap:6px;font-variant-numeric:tabular-nums}",
       ".cgo-clock em{font-style:normal;font-weight:900;font-size:22px;line-height:44px;color:rgba(255,255,255,.55)}",
       ".cgo-seg{display:flex;flex-direction:column;align-items:center;gap:3px}",
