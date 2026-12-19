@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  cleanPlan, timeline, mapWords, cropBox, outputSize, captionLines, buildAss, assText, segmentGraph, joinGraph, probe, renderEdit, analyzeClips, measureClips,
+  cleanPlan, timeline, mapWords, cropBox, outputSize, captionLines, buildAss, assText, titleEvents, textWidth, roundRect, segmentGraph, joinGraph, probe, renderEdit, analyzeClips, measureClips,
 } from '../../render-server/edit.mjs';
 
 const info = (o = {}) => ({ duration: 10, width: 1920, height: 1080, has_audio: true, hdr: false, video: true, ...o });
@@ -49,7 +49,7 @@ test('the plan is clamped to the clips and to safe values', () => {
   assert.equal(plan.segments[1].transition_seconds, 1, 'a transition is at most half of the shorter part');
   assert.equal(plan.segments[1].color, 'none');
   assert.equal(plan.segments[2].transition, 'cut', 'the last part has no transition');
-  assert.deepEqual(plan.texts, [{ text: 'Hi', start: 1, end: 3, position: 'center', size: 'm', style: 'plain' }]);
+  assert.deepEqual(plan.texts, [{ text: 'Hi', start: 1, end: 3, position: 'center', size: 'm', style: 'pop', color: 'yellow', subtitle: '' }]);
   assert.equal(plan.captions.style, 'none');
   assert.equal(plan.music, null, 'music only from https links');
   assert.throws(() => cleanPlan({ segments: [] }, [info()]), /empty_plan/);
@@ -81,9 +81,32 @@ test('captions come a few words at a time, and text can not break the subtitle f
   assert.equal(assText('a{\\b1}b\\N\nc'), 'a/b1b/N\\Nc');
   const ass = buildAss({ texts: [{ text: 'Title', start: 0, end: 2, position: 'top', size: 'l', style: 'box' }], words, captions: { style: 'bold', uppercase: true }, width: 1080, height: 1920, length: 4 });
   assert.match(ass, /PlayResX: 1080/);
-  assert.match(ass, /TextBox_l,,0,0,0,,\{\\an8\\fad\(150,150\)\}Title/);
+  // An old "box" title becomes a card: a rounded drawing behind the text.
+  assert.match(ass, /,Title,,0,0,0,,\{\\an5\\move\([^}]*\\p1\}m /);
+  assert.match(ass, /\\fnPoppins SemiBold[^}]*\}Title/);
   assert.match(ass, /\{\\c&H00E6FF&\}ONE\{\\c&HFFFFFF&\} TWO THREE/);
   assert.equal(buildAss({ words, captions: { style: 'none' }, width: 1080, height: 1920, length: 4 }).includes('Dialogue'), false);
+});
+
+test('titles are designed, fit the frame and keep their style, colour and subtitle', () => {
+  const plan = cleanPlan({ segments: [{ clip: 0, from: 0, to: 2 }], texts: [
+    { text: 'My trip', start: 0, end: 2, style: 'pop', color: 'pink', subtitle: 'Paris 2026' },
+    { text: 'Old box', start: 0, end: 2, style: 'box' }, { text: 'Odd', start: 0, end: 2, style: 'neon', color: 'gold' },
+  ] }, [info()]);
+  assert.deepEqual(plan.texts.map((t) => [t.style, t.color, t.subtitle]), [['pop', 'pink', 'Paris 2026'], ['card', 'yellow', ''], ['pop', 'yellow', '']]);
+  // A long title is split into two balanced lines and every line fits inside the frame.
+  const long = 'Three things I loved about this beautiful city';
+  for (const [width, height] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+    const ev = titleEvents({ text: long, start: 0, end: 2, position: 'top', size: 'l', style: 'pop', color: 'yellow', subtitle: '' }, { width, height, length: 3 });
+    const main = ev.find((l) => l.startsWith('Dialogue: 1') && !l.includes('\\p1'));
+    const size = Number(main.match(/\\fs(\d+)/)[1]), lines = main.split('}')[1].split('\\N');
+    assert.equal(lines.length, 2, `${width}x${height}`);
+    for (const l of lines) assert.ok(textWidth(l, 'Poppins ExtraBold', size / 1.762) <= width * 0.86 + 1, `${width}x${height}: ${l}`);
+  }
+  // The accent bar takes the title's colour (pink, written BGR).
+  const pop = titleEvents({ text: 'Hi', start: 0, end: 2, position: 'center', size: 'm', style: 'pop', color: 'pink', subtitle: '' }, { width: 1080, height: 1920, length: 3 });
+  assert.ok(pop.some((l) => l.includes('\\1c&H9E4DFF&') && l.includes('\\p1')));
+  assert.match(roundRect(100, 40, 10), /^m 10 0 l 90 0 b /);
 });
 
 test('the filter graphs use the right inputs', () => {

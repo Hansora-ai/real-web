@@ -10,6 +10,7 @@ import { createWriteStream } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -28,6 +29,9 @@ export const COLORS = {
   bw: "hue=s=0,eq=contrast=1.1",
 };
 export const CAPTION_STYLES = ["none", "bold", "box", "minimal"];
+// Titles: "pop" (big bold title that pops in, with an accent bar), "card" (title on a rounded dark card), "plain".
+export const TEXT_STYLES = ["pop", "card", "plain"];
+export const ACCENTS = { yellow: "0AD6FF", white: "FFFFFF", pink: "9E4DFF", blue: "FF9A2E", green: "7ADB3A", orange: "1E8CFF", red: "4A4AFF" }; // BGR
 
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
@@ -144,7 +148,9 @@ export function cleanPlan(plan, infos) {
     texts: (Array.isArray(p.texts) ? p.texts : []).slice(0, LIMITS.texts).map((t) => ({
       text: String(t?.text || "").slice(0, 200), start: num(t?.start, 0, LIMITS.outputSeconds, 0), end: num(t?.end, 0, LIMITS.outputSeconds, 0),
       position: ["top", "center", "bottom"].includes(t?.position) ? t.position : "center", size: ["s", "m", "l"].includes(t?.size) ? t.size : "m",
-      style: ["plain", "box"].includes(t?.style) ? t.style : "plain",
+      style: TEXT_STYLES.includes(t?.style) ? t.style : t?.style === "box" ? "card" : "pop",
+      color: Object.hasOwn(ACCENTS, t?.color) ? t.color : "yellow",
+      subtitle: String(t?.subtitle || "").slice(0, 80),
     })).filter((t) => t.text.trim() && t.end - t.start >= 0.2),
     captions: { style: CAPTION_STYLES.includes(captions.style) ? captions.style : "none", uppercase: captions.uppercase === true, position: ["center", "bottom"].includes(captions.position) ? captions.position : "bottom" },
     music: music ? { url: String(music.url), volume: num(music.volume, 0, 1, 0.25), duck: music.duck !== false } : null,
@@ -224,32 +230,115 @@ export function captionLines(words, style) {
   return lines;
 }
 
+// Fonts shipped with the server (Poppins, SIL Open Font License); other scripts fall back to the Noto fonts.
+export const FONTS_DIR = fileURLToPath(new URL("./fonts/", import.meta.url));
+const TITLE_FONT = "Poppins ExtraBold", SUB_FONT = "Poppins SemiBold";
+// libass sizes a font by its full line height: one em of Poppins is Fontsize / 1.762.
+const EM = 1 / 1.762;
+// Advance widths (in em) of the printable ASCII characters, measured from the font files, to size cards and bars.
+const WIDTHS = {
+  [TITLE_FONT]: [0.191,0.423,0.451,0.919,0.661,0.904,0.814,0.243,0.47,0.47,0.548,0.589,0.314,0.578,0.301,0.426,0.657,0.387,0.569,0.61,0.691,0.655,0.635,0.523,0.653,0.606,0.302,0.366,0.524,0.661,0.519,0.538,1.104,0.755,0.671,0.758,0.735,0.548,0.561,0.757,0.743,0.308,0.584,0.726,0.491,0.935,0.765,0.787,0.636,0.788,0.661,0.62,0.604,0.712,0.747,1.076,0.739,0.701,0.613,0.522,0.84,0.521,0.733,0.772,0.307,0.68,0.68,0.607,0.68,0.616,0.373,0.68,0.686,0.308,0.307,0.647,0.308,1.067,0.686,0.636,0.68,0.68,0.447,0.568,0.421,0.686,0.649,0.885,0.628,0.655,0.507,0.492,0.277,0.492,0.674],
+  [SUB_FONT]: [0.238,0.354,0.364,0.887,0.654,0.829,0.778,0.195,0.485,0.485,0.518,0.674,0.254,0.583,0.26,0.486,0.646,0.362,0.574,0.599,0.661,0.644,0.64,0.548,0.643,0.626,0.263,0.324,0.584,0.738,0.567,0.538,1.051,0.716,0.643,0.768,0.717,0.532,0.53,0.768,0.717,0.278,0.57,0.663,0.459,0.899,0.735,0.785,0.608,0.787,0.641,0.609,0.577,0.697,0.711,1.024,0.686,0.636,0.576,0.497,0.756,0.496,0.68,0.79,0.271,0.678,0.678,0.602,0.678,0.617,0.345,0.678,0.661,0.278,0.278,0.584,0.278,1.048,0.661,0.638,0.678,0.678,0.404,0.545,0.388,0.661,0.599,0.844,0.54,0.605,0.483,0.508,0.309,0.508,0.592],
+};
+export const textWidth = (text, font, em) => [...String(text)].reduce((w, ch) => {
+  const c = ch.codePointAt(0);
+  return w + (c >= 32 && c <= 126 ? WIDTHS[font][c - 32] : c > 0x2e80 ? 1 : 0.64);
+}, 0) * em;
+
+// A title in one or two lines that fit the frame (the longest line shortest).
+export function titleLines(text, font, em, maxWidth) {
+  const words = String(text).trim().split(/\s+/);
+  if (words.length < 2 || textWidth(words.join(" "), font, em) <= maxWidth) return [words.join(" ")];
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const pair = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+    const w = Math.max(...pair.map((l) => textWidth(l, font, em)));
+    if (!best || w < best.w) best = { pair, w };
+  }
+  return best.pair;
+}
+
+// A rounded rectangle as a libass drawing (w × h, corner r), drawn around its centre with \an5.
+export function roundRect(w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  const k = r * 0.4477, n = (x) => Math.round(x * 10) / 10;
+  return [`m ${n(r)} 0 l ${n(w - r)} 0 b ${n(w - k)} 0 ${n(w)} ${n(k)} ${n(w)} ${n(r)}`, `l ${n(w)} ${n(h - r)} b ${n(w)} ${n(h - k)} ${n(w - k)} ${n(h)} ${n(w - r)} ${n(h)}`,
+    `l ${n(r)} ${n(h)} b ${n(k)} ${n(h)} 0 ${n(h - k)} 0 ${n(h - r)}`, `l 0 ${n(r)} b 0 ${n(k)} ${n(k)} 0 ${n(r)} 0`].join(" ");
+}
+
+// One title as subtitle events: a soft shadow, the text (and accent bar or card) with a short entrance animation.
+export function titleEvents(t, { width, height, length }) {
+  const short = Math.min(width, height);
+  const font = t.style === "card" ? SUB_FONT : TITLE_FONT;
+  let em = short * { s: 0.05, m: 0.072, l: 0.1 }[t.size] * (t.style === "card" ? 0.85 : 1);
+  const maxWidth = width * (t.style === "card" ? 0.78 : 0.86);
+  let lines = titleLines(t.text, font, em, maxWidth);
+  const widest = () => Math.max(...lines.map((l) => textWidth(l, font, em)));
+  if (widest() > maxWidth) { em *= Math.max(0.55, maxWidth / widest()); lines = titleLines(t.text, font, em, maxWidth); }
+  const size = Math.round(em / EM), lineH = em * 1.2, textW = Math.min(maxWidth, widest());
+  const sub = t.subtitle ? { em: em * 0.42, text: t.subtitle } : null;
+  const blockH = lines.length * lineH + (t.style === "pop" ? em * 0.3 : 0) + (sub ? sub.em * 1.6 : 0);
+  const cx = Math.round(width / 2);
+  const cy = Math.round({ top: height * (height > width ? 0.16 : 0.14) + blockH / 2, center: height / 2, bottom: height * (height > width ? 0.68 : 0.8) - blockH / 2 }[t.position]);
+  const from = assTime(t.start), to = assTime(Math.min(length, t.end));
+  const accent = ACCENTS[t.color] || ACCENTS.yellow;
+  const out = [];
+  const ev = (layer, tags, body) => out.push(`Dialogue: ${layer},${from},${to},Title,,0,0,0,,{\\an5${tags}}${body}`);
+  const rise = Math.round(em * 0.35), fade = "\\fad(200,250)";
+  const textY = cy - blockH / 2 + (lines.length * lineH) / 2;
+  const text = lines.map(assText).join("\\N");
+  const move = (y, dy = rise, ms = 320) => `\\move(${cx},${Math.round(y + dy)},${cx},${Math.round(y)},0,${ms})`;
+  if (t.style === "card") {
+    const padX = em * 0.75, padY = em * 0.45, w = textW + padX * 2, h = lines.length * lineH + padY * 2 + (sub ? sub.em * 1.6 : 0);
+    const shape = roundRect(w, h, Math.min(h / 2, em * 0.55));
+    ev(0, `${move(cy + em * 0.12)}${fade}\\bord0\\shad0\\blur${Math.round(em * 0.35)}\\1c&H000000&\\1a&H80&\\p1`, shape);
+    ev(1, `${move(cy)}${fade}\\bord0\\shad0\\1c&H141414&\\1a&H26&\\fscx94\\fscy94\\t(0,320,0.6,\\fscx100\\fscy100)\\p1`, shape);
+    ev(3, `${move(cy - (sub ? sub.em * 0.8 : 0))}${fade}\\fn${font}\\fs${size}\\bord0\\shad0\\1c&HFFFFFF&`, text);
+    if (sub) ev(3, `${move(cy + (lines.length * lineH) / 2 - sub.em * 0.1, rise, 380)}\\fad(350,250)\\fn${SUB_FONT}\\fs${Math.round(sub.em / EM)}\\bord0\\shad0\\1c&HFFFFFF&\\1a&H30&`, assText(sub.text));
+    return out;
+  }
+  // pop and plain: white text with a soft shadow.
+  const pop = t.style === "pop";
+  const grow = pop ? "\\fscx86\\fscy86\\t(0,300,0.5,\\fscx100\\fscy100)" : "";
+  ev(0, `${move(textY + em * 0.06)}${fade}${grow}\\fn${font}\\fs${size}\\bord${Math.max(1, Math.round(em * 0.06))}\\shad0\\blur${Math.max(3, Math.round(em * 0.28))}\\1c&H000000&\\3c&H000000&\\1a&H40&\\3a&H40&`, text);
+  ev(1, `${move(textY)}${fade}${grow}\\fn${font}\\fs${size}\\bord0\\shad0\\1c&HFFFFFF&`, text);
+  let y = textY + (lines.length * lineH) / 2;
+  if (pop) {
+    y += em * 0.25;
+    const bar = roundRect(Math.max(em * 1.2, textW * 0.32), em * 0.13, em * 0.065);
+    ev(1, `${move(y, rise, 320)}\\fad(200,250)\\bord0\\shad0\\1c&H${accent}&\\fscx0\\t(150,520,0.5,\\fscx100)\\p1`, bar);
+    y += em * 0.13;
+  }
+  if (sub) {
+    const sy = y + sub.em * 0.95;
+    ev(0, `${move(sy + em * 0.05, rise, 420)}\\alpha&HFF&\\t(200,450,\\alpha&H50&)\\fad(0,250)\\fn${SUB_FONT}\\fs${Math.round(sub.em / EM)}\\bord0\\shad0\\bord${Math.max(1, Math.round(sub.em * 0.08))}\\blur${Math.max(3, Math.round(em * 0.18))}\\1c&H000000&\\3c&H000000&`, assText(sub.text));
+    ev(1, `${move(sy, rise, 420)}\\alpha&HFF&\\t(200,450,\\alpha&H00&)\\fad(0,250)\\fn${SUB_FONT}\\fs${Math.round(sub.em / EM)}\\bord0\\shad0\\1c&HFFFFFF&`, assText(sub.text));
+  }
+  return out;
+}
+
 // Text and captions as one subtitle file (drawn by libass), sized for the output frame.
 export function buildAss({ texts = [], words = [], captions = { style: "none" }, width, height, length }) {
   const short = Math.min(width, height);
   const fs = (k) => Math.round(short * k);
-  const font = "Noto Sans";
-  const style = (name, size, { box = false, align = 2, marginV = 0, outline } = {}) =>
-    `Style: ${name},${font},${size},&H00FFFFFF,&H0000FFFF,${box ? "&H66000000" : "&H00000000"},&H80000000,-1,0,0,0,100,100,0,0,${box ? 3 : 1},${outline ?? (box ? Math.round(size * 0.25) : Math.max(2, Math.round(size * 0.07)))},${box ? 0 : 1},${align},${Math.round(width * 0.06)},${Math.round(width * 0.06)},${marginV},1`;
+  // Captions in Poppins ExtraBold (Noto for other scripts); sizes are full line heights.
+  const style = (name, size, { box = false, align = 2, marginV = 0, outline, font = TITLE_FONT } = {}) =>
+    `Style: ${name},${font},${size},&H00FFFFFF,&H0000FFFF,${box ? "&H40000000" : "&H00000000"},&H80000000,0,0,0,0,100,100,0,0,${box ? 3 : 1},${outline ?? (box ? Math.round(size * 0.18) : Math.max(2, Math.round(size * 0.055)))},${box ? 0 : Math.max(1, Math.round(size * 0.02))},${align},${Math.round(width * 0.06)},${Math.round(width * 0.06)},${marginV},1`;
   const capBottom = Math.round(height * (height > width ? 0.2 : 0.08));
   const lines = [
     "[Script Info]", "ScriptType: v4.00+", `PlayResX: ${width}`, `PlayResY: ${height}`, "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    style("CapBold", fs(0.1), { marginV: capBottom }),
-    style("CapBox", fs(0.07), { box: true, marginV: capBottom }),
-    style("CapMin", fs(0.058), { marginV: capBottom, outline: Math.max(2, fs(0.004)) }),
-    ...["s", "m", "l"].flatMap((k) => {
-      const size = fs({ s: 0.055, m: 0.08, l: 0.12 }[k]);
-      return [style(`Text_${k}`, size, { marginV: Math.round(height * 0.1) }), style(`TextBox_${k}`, size, { box: true, marginV: Math.round(height * 0.1) })];
-    }),
+    style("CapBold", fs(0.125), { marginV: capBottom }),
+    style("CapBox", fs(0.085), { box: true, marginV: capBottom, font: SUB_FONT }),
+    style("CapMin", fs(0.072), { marginV: capBottom, outline: Math.max(2, fs(0.004)), font: SUB_FONT }),
+    style("Title", fs(0.1), { outline: 0 }),
     "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
   const end = (t) => Math.min(length, t);
   for (const t of texts) {
     if (t.start >= length) continue;
-    const an = { top: 8, center: 5, bottom: 2 }[t.position];
-    lines.push(`Dialogue: 1,${assTime(t.start)},${assTime(end(t.end))},${t.style === "box" ? "TextBox" : "Text"}_${t.size},,0,0,0,,{\\an${an}\\fad(150,150)}${assText(t.text)}`);
+    lines.push(...titleEvents({ style: "pop", size: "m", position: "center", color: "yellow", subtitle: "", ...t, ...(t.style === "box" ? { style: "card" } : {}) }, { width, height, length }));
   }
   const cs = captions.style;
   if (cs && cs !== "none" && words.length) {
@@ -328,7 +417,7 @@ export function joinGraph(parts, { subtitles = false, music = null, keepAudio = 
     }
     v = `vj${i}`; a = `aj${i}`;
   }
-  let vf = [subtitles ? "ass=subs.ass" : "", fadeOut ? `fade=t=out:st=${r3(Math.max(0, length - 0.6))}:d=0.6` : ""].filter(Boolean).join(",");
+  let vf = [subtitles ? `ass=subs.ass:fontsdir=${FONTS_DIR}` : "", fadeOut ? `fade=t=out:st=${r3(Math.max(0, length - 0.6))}:d=0.6` : ""].filter(Boolean).join(",");
   g.push(`[${v}]${vf || "null"}[vout]`);
   let mix = a;
   if (music) {
