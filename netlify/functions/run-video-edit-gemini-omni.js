@@ -221,7 +221,7 @@ exports.handler = async (event) => {
       duration: String(duration),
       aspect_ratio: aspectRatio,
       resolution,
-      video_list: [videoWindow],
+      video_list: [{ ...videoWindow, url: await require('../../lib/henshin/server-media.cjs').normalizeUpload(videoWindow.url, uid) }],
       ...(imageUrls.length ? { image_urls: imageUrls } : {}),
     };
     const callback = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(runId)}`;

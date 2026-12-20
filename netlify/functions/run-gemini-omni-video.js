@@ -313,7 +313,7 @@ exports.handler = async (event) => {
       aspect_ratio: aspectRatio,
       resolution,
       ...(imageUrls.length ? { image_urls: imageUrls } : {}),
-      ...(videoUrl ? { video_list: [{ url: videoUrl, start: videoWindow.start, ends: videoWindow.ends }] } : {}),
+      ...(videoUrl ? { video_list: [{ url: await require('../../lib/henshin/server-media.cjs').normalizeUpload(videoUrl, uid), start: videoWindow.start, ends: videoWindow.ends }] } : {}),
       ...(audioIds.length ? { audio_ids: audioIds } : {}),
     };
     const callback = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(runId)}`;

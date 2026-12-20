@@ -232,7 +232,7 @@ exports.handler = async (event) => {
       ...(firstFrameUrl ? { first_frame_url: firstFrameUrl } : {}),
       ...(lastFrameUrl ? { last_frame_url: lastFrameUrl } : {}),
       ...(!hasFrameMode && referenceImageUrls.length ? { reference_image_urls: referenceImageUrls.slice(0, 9) } : {}),
-      ...(!hasFrameMode && referenceVideoUrls.length ? { reference_video_urls: referenceVideoUrls.slice(0, 3) } : {}),
+      ...(!hasFrameMode && referenceVideoUrls.length ? { reference_video_urls: await require('../../lib/henshin/server-media.cjs').normalizeUploads(referenceVideoUrls.slice(0, 3), uid) } : {}),
       ...(!hasFrameMode && referenceAudioUrls.length ? { reference_audio_urls: referenceAudioUrls.slice(0, 3) } : {}),
     };
     const callback = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(runId)}`;
