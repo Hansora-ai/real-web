@@ -52,6 +52,7 @@
 # Kling Motion Control: Creem moderation + KIE submission can take longer than the 10 s default; when cut off,
 # the run hung on "processing" without starting.
 [functions."run-kling-motion-control"]
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
   timeout = 60
 
 # Kling 4.5 (KIE) waits for KIE to accept the task before charging; 60 s like the other video functions.
@@ -113,7 +114,36 @@
   timeout = 60
 
 [functions."run-gemini-omni-flash-1-1"]
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
   timeout = 45
+
+[functions."run-aleph"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-kling-30"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-wan-27-video"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-seedance-2-mini"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-gemini-omni-flash-1-2"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-gemini-omni-video"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-video-edit-gemini-omni"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 
 [functions."sales-chat"]
   timeout = 60

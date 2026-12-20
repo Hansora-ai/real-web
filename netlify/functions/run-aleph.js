@@ -76,6 +76,7 @@ exports.handler = async (event) => {
     // For Aleph we poll via GET /aleph-check (no server-side callback push)
     const callBackUrl = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(run_id)}`;
 
+    const providerVideo = await require('../../lib/henshin/server-media.cjs').normalizeUpload(videoUrl, uid);
     // Seed / update placeholder row in user_generations (charged is false until after submit+debit)
     let ugId = existing ? existing.id : null;
     const baseMeta = {
@@ -91,7 +92,7 @@ exports.handler = async (event) => {
     ugId = await upsertPlaceholder(uid, prompt, baseMeta, ugId);
 
     // Build KIE payload
-    const kiePayload = { prompt, aspectRatio, videoUrl, callBackUrl };
+    const kiePayload = { prompt, aspectRatio, videoUrl: providerVideo, callBackUrl };
     if (imageUrl) {
       kiePayload.imageUrl = imageUrl;
       kiePayload.referenceImageUrl = imageUrl;

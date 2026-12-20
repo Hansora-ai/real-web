@@ -84,6 +84,7 @@ exports.handler = async (event) => {
        // Results are delivered via the same video-kie-callback → Supabase flow used elsewhere
     const callBackUrl = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(run_id)}`;
 
+    const providerVideo = await require('../../lib/henshin/server-media.cjs').normalizeUpload(videoUrl, uid);
     // Seed / update placeholder row in user_generations (charged is false until after submit+debit)
     let ugId = existing ? existing.id : null;
     const baseMeta = {
@@ -114,7 +115,7 @@ exports.handler = async (event) => {
         aspect_ratio: aspectRatio,
         mode,
         character_orientation: "image",
-        video_urls: [videoUrl],
+        video_urls: [providerVideo],
         input_urls: [imageUrl]
       },
       meta: {
