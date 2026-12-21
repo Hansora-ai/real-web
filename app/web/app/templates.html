@@ -13,46 +13,100 @@
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
-<div class="wrap">
-  <div class="bar"><button class="back" id="back" type="button" aria-label="Back">‹</button><b id="barTitle">Video templates</b></div>
 
-  <!-- 1. Choose a template -->
-  <section id="gallery">
-    <header class="t-hero">
-      <h1>Video templates.<br><span>Your photos, epic edits.</span></h1>
-      <p>Pick a template, swap in your photos or videos, change the words and save a ready video with music for Reels, TikTok or Stories.</p>
-    </header>
-    <div class="chips" id="chips" role="tablist" aria-label="Categories"></div>
-    <div class="grid" id="grid"></div>
-  </section>
-
-  <!-- 2. Edit -->
-  <section id="editor" hidden>
-    <div class="stage">
-      <canvas id="canvas" width="720" height="1280" aria-label="Template preview"></canvas>
-      <button class="play" id="play" type="button" aria-label="Pause preview">❚❚</button>
-      <div class="scrub"><i id="scrub"></i></div>
-    </div>
-    <div class="sect"><b>Your photos &amp; videos</b><button class="link" id="addAll" type="button">Add several</button></div>
-    <p class="hint" id="hint">Tap a picture to replace the sample with yours.</p>
-    <div class="slots" id="slots"></div>
-    <div class="sect"><b>Text</b></div>
-    <div class="fields" id="fields"></div>
-    <button class="watch" id="make" type="button"><span>Save video</span></button>
-    <p class="note">Made on your phone. Your photos and videos are not uploaded.</p>
-  </section>
-
-  <!-- 3. Result -->
-  <section id="result" hidden>
-    <video id="video" playsinline controls loop></video>
-    <a class="watch" id="save" download="hansora-template.mp4"><span>Save to gallery</span></a>
-    <button class="pill wide" id="again" type="button">Edit again</button>
-  </section>
-
-  <div class="busy" id="busy" hidden><div><b>Making your video…</b><div class="meter"><i id="bar"></i></div><small id="pct">0%</small><button class="pill" id="cancel" type="button">Cancel</button></div></div>
-  <input type="file" id="file" accept="image/*,video/*" hidden>
-  <input type="file" id="files" accept="image/*,video/*" multiple hidden>
+<!-- 1. Gallery -->
+<div class="wrap" id="gallery">
+  <div class="bar"><button class="back" id="back" type="button" aria-label="Back">‹</button><b>Video templates</b></div>
+  <header class="t-hero">
+    <h1>Video templates.<br><span>Your clips, a pro edit.</span></h1>
+    <p>Pick a template, choose your photos or videos and it edits them for you. Then fine-tune and save.</p>
+  </header>
+  <div class="chips" id="chips" role="tablist" aria-label="Categories"></div>
+  <div class="grid" id="grid"></div>
 </div>
+
+<!-- 2. Template preview -->
+<section class="view" id="preview" hidden>
+  <video id="pv" playsinline loop></video>
+  <button class="x" id="pvClose" type="button" aria-label="Close">✕</button>
+  <button class="sound" id="pvSound" type="button" aria-label="Sound on or off">🔊</button>
+  <div class="pv-panel">
+    <small id="pvCat"></small>
+    <h2 id="pvName"></h2>
+    <p id="pvInfo"></p>
+    <button class="watch" id="useBtn" type="button"><span>Use template</span></button>
+    <button class="link" id="sampleBtn" type="button">Try it with the sample clips</button>
+  </div>
+</section>
+
+<!-- 3. Choose clips -->
+<section class="view" id="pick" hidden>
+  <div class="vbar"><button class="back" id="pickBack" type="button" aria-label="Back">‹</button><b>Your clips</b><span id="pickCount"></span></div>
+  <p class="pick-hint" id="pickHint"></p>
+  <div class="pick-grid" id="pickGrid"></div>
+  <div class="pick-foot">
+    <button class="watch" id="genBtn" type="button" disabled><span>Generate</span></button>
+  </div>
+</section>
+
+<!-- 4. Making the edit -->
+<section class="view" id="loading" hidden>
+  <div class="ld">
+    <div class="ld-ring"><div class="ld-pics" id="ldPics"></div></div>
+    <b id="ldText">Matching your clips to the beat</b>
+    <div class="ld-bar"><i id="ldBar"></i></div>
+  </div>
+</section>
+
+<!-- 5. Editor -->
+<section class="view" id="editor" hidden>
+  <div class="vbar ed-top"><button class="back" id="edBack" type="button" aria-label="Close editor">✕</button><b id="edName"></b><button class="dl" id="dlBtn" type="button">Export</button></div>
+  <div class="ed-stage"><canvas id="canvas" width="540" height="960" aria-label="Video preview"></canvas></div>
+  <div class="ed-play">
+    <button class="pp" id="pp" type="button" aria-label="Play">▶</button>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position">
+    <span id="time">0:00 / 0:00</span>
+  </div>
+  <div class="tl" id="tl"><div class="tl-in" id="tlIn"></div></div>
+  <div class="ed-panel" id="adjust" hidden>
+    <label><span id="adjLabel">Length</span><b id="adjVal"></b></label>
+    <input type="range" id="adjRange" min="0" max="100" step="1">
+  </div>
+  <div class="tools" id="toolsMain">
+    <button type="button" id="tText"><i>T</i><span>Text</span></button>
+    <button type="button" id="tAdd"><i>＋</i><span>Add clip</span></button>
+    <button type="button" id="tMusic"><i>♫</i><span id="tMusicL">Music on</span></button>
+  </div>
+  <div class="tools" id="toolsShot" hidden>
+    <button type="button" id="sReplace"><i>⇄</i><span>Replace</span></button>
+    <button type="button" id="sLength"><i>⏱</i><span>Length</span></button>
+    <button type="button" id="sStart"><i>✂</i><span>Start</span></button>
+    <button type="button" id="sLeft"><i>◀</i><span>Move</span></button>
+    <button type="button" id="sRight"><i>▶</i><span>Move</span></button>
+    <button type="button" id="sCopy"><i>⧉</i><span>Copy</span></button>
+    <button type="button" id="sDelete"><i>✕</i><span>Delete</span></button>
+    <button type="button" id="sDone"><i>✓</i><span>Done</span></button>
+  </div>
+  <div class="sheet" id="textSheet" hidden>
+    <div class="sheet-top"><b>Text</b><button type="button" class="link" id="textDone">Done</button></div>
+    <div class="fields" id="fields"></div>
+  </div>
+</section>
+
+<!-- 6. Result -->
+<section class="view" id="result" hidden>
+  <div class="vbar"><button class="back" id="resBack" type="button" aria-label="Back to editor">‹</button><b>Your video</b></div>
+  <video id="video" playsinline controls loop></video>
+  <div class="res-actions">
+    <a class="watch" id="save" download="hansora-template.mp4"><span>Save to gallery</span></a>
+    <button class="pill wide" id="again" type="button">Make another</button>
+  </div>
+</section>
+
+<div class="busy" id="busy" hidden><div><b>Making your video…</b><div class="meter"><i id="bar"></i></div><small id="pct">0%</small><button class="pill" id="cancel" type="button">Cancel</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="files" accept="image/*,video/*" multiple hidden>
+<input type="file" id="file" accept="image/*,video/*" hidden>
 <script type="module" src="/app/templates.js"></script>
 </body>
 </html>

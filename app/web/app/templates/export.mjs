@@ -1,9 +1,10 @@
-// Makes the MP4 on the phone: every frame is drawn by engine.mjs and encoded with the device's own H.264
+// Makes the MP4 on the phone: every frame is drawn by the template's design and encoded with the device's own H.264
 // encoder (WebCodecs), the template's music is encoded to AAC and both are muxed with mp4-muxer.
 // Phones without an AAC encoder get the sound added by FFmpeg (the same fallback Caption Studio uses).
 import { Muxer, ArrayBufferTarget } from '/vendor/mp4-muxer/mp4-muxer.mjs';
-import { W, H, FPS, drawFrame } from './engine.mjs';
-import { MEDIA_BASE } from './library.mjs';
+import { W, H, FPS } from './engine.mjs';
+import { MEDIA_BASE, drawFrame } from './library.mjs';
+import { frameInfo, timing } from './project.mjs';
 import { exportSource } from './media.mjs';
 
 const RATE = 48000;
@@ -27,17 +28,17 @@ async function aacSupported() {
 }
 
 // The template's music, cut to the video's length with a short fade at the end.
-async function music(tpl) {
+async function music(tpl, seconds) {
   if (!tpl.music) return null;
   try {
-    const ctx = new OfflineAudioContext(2, Math.ceil(tpl.duration * RATE), RATE);
+    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
     const buffer = await ctx.decodeAudioData(await (await fetch(MEDIA_BASE + tpl.music)).arrayBuffer());
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = buffer; src.loop = true; src.connect(gain).connect(ctx.destination);
     gain.gain.setValueAtTime(0.9, 0);
-    gain.gain.setValueAtTime(0.9, Math.max(0, tpl.duration - 0.7));
-    gain.gain.linearRampToValueAtTime(0, tpl.duration);
-    src.start(0, tpl.musicStart || 0);
+    gain.gain.setValueAtTime(0.9, Math.max(0, seconds - 0.8));
+    gain.gain.linearRampToValueAtTime(0, seconds);
+    src.start(0);
     return await ctx.startRendering();
   } catch { return null; }
 }
@@ -70,14 +71,15 @@ function wav(buffer) {
   return new Blob([out], { type: 'audio/wav' });
 }
 
-// items: slotId -> media item (media.mjs). onProgress(0..1). opts.scale renders a smaller video (gallery previews).
-export async function exportTemplate(tpl, items, values, onProgress = () => {}, opts = {}) {
+// project: see project.mjs. onProgress(0..1). opts.scale renders a smaller video (gallery previews), opts.silent no music.
+export async function exportProject(project, onProgress = () => {}, opts = {}) {
   cancelled = false;
+  const tpl = project.tpl, tm = timing(project), seconds = tm.total;
   const scale = opts.scale || 1, width = Math.round(W * scale / 2) * 2, height = Math.round(H * scale / 2) * 2;
   const config = await videoConfig(width, height);
   if (!config) throw Error('This phone cannot make videos here. Please update Android System WebView (or Chrome) and try again.');
   await document.fonts.ready;
-  const sound = opts.silent ? null : await music(tpl);
+  const sound = opts.silent || project.music === false ? null : await music(tpl, seconds);
   const nativeAac = sound ? await aacSupported() : false;
   stop();
   const muxer = new Muxer({
@@ -91,15 +93,15 @@ export async function exportTemplate(tpl, items, values, onProgress = () => {}, 
   encoder.configure(config);
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false });
-  const source = exportSource(tpl, items);
-  const frames = Math.round(tpl.duration * FPS);
+  const source = exportSource(project);
+  const frames = Math.round(seconds * FPS);
   try {
     for (let i = 0; i < frames; i++) {
       stop();
       if (failure) throw failure;
-      const t = i / FPS, src = await source.prepare(t);
+      const t = i / FPS, media = await source.prepare(t);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawFrame(ctx, tpl, src, values, t, 'export');
+      drawFrame(ctx, tpl, frameInfo(project, t, media, 'export', tm));
       const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
       encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
       frame.close();

@@ -8,23 +8,31 @@ const web = fileURLToPath(new URL('../web/', import.meta.url));
 const media = web + 'app/templates/media/';
 const { TEMPLATES } = await import(new URL('../web/app/templates/library.mjs', import.meta.url));
 
-test('every template is complete: samples, music, preview, edit fields', () => {
+test('every template is complete: samples, music, preview, clip limits, text fields', () => {
   const ids = new Set();
   assert.ok(TEMPLATES.length >= 12);
   for (const t of TEMPLATES) {
     assert.ok(t.id && !ids.has(t.id), `unique id ${t.id}`); ids.add(t.id);
-    assert.ok(t.name && t.category && t.duration > 0 && t.duration <= 15, t.id);
+    assert.ok(t.name && t.category && typeof t.draw === 'function', t.id);
+    assert.ok(t.min >= 1 && t.max >= t.min && t.samples.length >= t.min && t.samples.length <= t.max, `${t.id}: clip limits`);
+    assert.ok(t.shot > 0 && t.intro >= 0 && t.outro >= 0, `${t.id}: timing`);
     assert.ok(existsSync(media + t.music), `${t.id}: music ${t.music}`);
     assert.ok(existsSync(`${media}previews/${t.id}.mp4`) && existsSync(`${media}previews/${t.id}.jpg`), `${t.id}: gallery preview`);
-    const slots = new Set(t.slots.map((s) => s.id)), keys = new Set(t.fields.map((f) => f.key));
-    for (const s of t.slots) assert.ok(existsSync(media + s.sample), `${t.id}: sample ${s.sample}`);
-    for (const s of t.shots) {
-      assert.ok(s.color || slots.has(s.slot), `${t.id}: shot uses a known slot (${s.slot})`);
-      if (s.captionKey) assert.ok(keys.has(s.captionKey), `${t.id}: caption ${s.captionKey} has a field`);
-      if (s.compare) assert.ok(slots.has(s.compare.slot), `${t.id}: compare slot`);
-    }
-    for (const s of t.slots) assert.ok(t.shots.some((x) => x.slot === s.id || x.compare?.slot === s.id), `${t.id}: ${s.id} is shown`);
-    for (const l of t.layers) if (l.key) assert.ok(keys.has(l.key), `${t.id}: text "${l.key}" has an edit field`);
+    for (const s of t.samples) assert.ok(existsSync(media + s), `${t.id}: sample ${s}`);
+    const keys = new Set(t.fields.map((f) => f.key));
+    assert.equal(keys.size, t.fields.length, `${t.id}: field keys are unique`);
+    for (const [, key] of t.draw.toString().matchAll(/f\.v\.(\w+)/g)) assert.ok(keys.has(key), `${t.id}: text "${key}" has an edit field`);
+  }
+});
+
+test('the automatic edit and the editor keep every clip inside its limits', async () => {
+  const { newProject, timing, maxDur, MIN_DUR } = await import(new URL('../web/app/templates/project.mjs', import.meta.url));
+  for (const t of TEMPLATES) {
+    const items = t.samples.map((s) => (/\.mp4$/.test(s) ? { kind: 'video', duration: 5 } : { kind: 'image' }));
+    const p = newProject(t, items), tm = timing(p);
+    assert.equal(p.shots.length, t.samples.length);
+    for (const s of p.shots) assert.ok(s.dur >= MIN_DUR && s.dur <= maxDur(s), `${t.id}: clip length ${s.dur}`);
+    assert.ok(tm.total > 3 && tm.total < 30, `${t.id}: ${tm.total}s`);
   }
 });
 
@@ -45,7 +53,7 @@ test('template fonts ship with the app and their licence', () => {
 });
 
 test('templates never send photos or videos to a server', () => {
-  for (const f of ['app/templates.js', 'app/templates/engine.mjs', 'app/templates/export.mjs', 'app/templates/library.mjs', 'app/templates/media.mjs']) {
+  for (const f of ['app/templates.js', 'app/templates/engine.mjs', 'app/templates/export.mjs', 'app/templates/library.mjs', 'app/templates/media.mjs', 'app/templates/project.mjs']) {
     const src = readFileSync(web + f, 'utf8');
     assert.doesNotMatch(src, /XMLHttpRequest|sendBeacon|netlify\/functions|method:\s*['"]POST/i, f);
     for (const [, url] of src.matchAll(/fetch\(([^)]*)\)/g)) assert.doesNotMatch(url, /https?:/, `${f}: fetch only reads files inside the app`);
