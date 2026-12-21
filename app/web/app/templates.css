@@ -1,0 +1,47 @@
+/* Video templates page (uses free.css for the shared look). */
+.t-hero { padding: 12px 2px 14px; }
+.t-hero h1 { margin: 0; }
+.t-hero p { margin: 10px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.45; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 4px -18px 14px; padding: 0 18px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; min-height: 38px; padding: 0 15px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: 600 14px Inter, sans-serif; cursor: pointer; }
+.chip[aria-selected="true"] { background: #fff; color: #0b0b12; border-color: #fff; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { position: relative; display: block; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--surface-2); color: #fff; text-align: left; cursor: pointer; font: inherit; aspect-ratio: 9 / 16; }
+.card:active { transform: scale(.98); }
+.card video, .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 12px 11px; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
+.card .cap span { display: block; font-weight: 800; font-size: 15.5px; letter-spacing: -.01em; }
+.card .cap small { display: block; margin-top: 2px; color: rgba(255,255,255,.75); font-size: 12px; }
+.card .len { position: absolute; top: 9px; right: 9px; padding: 3px 8px; border-radius: 99px; background: rgba(0,0,0,.55); font: 700 11.5px Inter, sans-serif; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+.stage { position: relative; width: min(100%, 330px); margin: 4px auto 0; border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 24px 60px -20px rgba(0,0,0,.9), 0 0 0 1px var(--line); }
+.stage canvas { display: block; width: 100%; aspect-ratio: 9 / 16; }
+.play { position: absolute; right: 10px; bottom: 16px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 16px; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.scrub { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.18); }
+.scrub i { display: block; height: 100%; width: 0; background: #fff; }
+.sect { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 8px; }
+.sect b { font-size: 17px; }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: #a5b4fc; font: 600 15px Inter, sans-serif; cursor: pointer; }
+.hint { margin: 0 0 10px; color: var(--text-2); font-size: 14px; }
+.slots { display: flex; gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px 6px; scrollbar-width: none; }
+.slots::-webkit-scrollbar { display: none; }
+.slot { position: relative; flex: none; width: 84px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; font: inherit; text-align: center; }
+.slot canvas { display: block; width: 84px; height: 149px; border-radius: 14px; background: var(--surface-2); }
+.slot .tag { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 99px; background: rgba(0,0,0,.6); font-size: 11px; font-weight: 700; }
+.slot .tag.mine { background: var(--ok); color: #05261a; }
+.slot small { display: block; margin-top: 6px; color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fields { display: flex; flex-direction: column; gap: 12px; margin: 0 0 20px; }
+.fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.fields input, .fields textarea { min-height: 48px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 16px Inter, sans-serif; resize: none; }
+.fields textarea { min-height: 76px; }
+.fields input:focus, .fields textarea:focus { outline: 2px solid var(--mid); outline-offset: 0; }
+.pill { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 15px Inter, sans-serif; cursor: pointer; }
+.pill.wide { width: 100%; margin-top: 10px; }
+.note { margin: 10px 0 0; text-align: center; color: var(--text-3); font-size: 12.5px; }
+#result video { display: block; width: min(100%, 330px); aspect-ratio: 9 / 16; margin: 4px auto 16px; border-radius: 22px; background: #000; }
+#result a.watch { text-decoration: none; }
+.busy { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,9,11,.84); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.busy[hidden] { display: none; }
+.busy > div { width: min(86vw, 320px); display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.busy small { color: var(--text-2); }

@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Video templates: static checks (drawing and MP4 export are checked in a real browser).
+const web = fileURLToPath(new URL('../web/', import.meta.url));
+const media = web + 'app/templates/media/';
+const { TEMPLATES } = await import(new URL('../web/app/templates/library.mjs', import.meta.url));
+
+test('every template is complete: samples, music, preview, edit fields', () => {
+  const ids = new Set();
+  assert.ok(TEMPLATES.length >= 12);
+  for (const t of TEMPLATES) {
+    assert.ok(t.id && !ids.has(t.id), `unique id ${t.id}`); ids.add(t.id);
+    assert.ok(t.name && t.category && t.duration > 0 && t.duration <= 15, t.id);
+    assert.ok(existsSync(media + t.music), `${t.id}: music ${t.music}`);
+    assert.ok(existsSync(`${media}previews/${t.id}.mp4`) && existsSync(`${media}previews/${t.id}.jpg`), `${t.id}: gallery preview`);
+    const slots = new Set(t.slots.map((s) => s.id)), keys = new Set(t.fields.map((f) => f.key));
+    for (const s of t.slots) assert.ok(existsSync(media + s.sample), `${t.id}: sample ${s.sample}`);
+    for (const s of t.shots) {
+      assert.ok(s.color || slots.has(s.slot), `${t.id}: shot uses a known slot (${s.slot})`);
+      if (s.captionKey) assert.ok(keys.has(s.captionKey), `${t.id}: caption ${s.captionKey} has a field`);
+      if (s.compare) assert.ok(slots.has(s.compare.slot), `${t.id}: compare slot`);
+    }
+    for (const s of t.slots) assert.ok(t.shots.some((x) => x.slot === s.id || x.compare?.slot === s.id), `${t.id}: ${s.id} is shown`);
+    for (const l of t.layers) if (l.key) assert.ok(keys.has(l.key), `${t.id}: text "${l.key}" has an edit field`);
+  }
+});
+
+test('template media stays small enough for the app download', () => {
+  let total = 0;
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(d + e.name + '/') : (total += statSync(d + e.name).size)));
+  walk(media);
+  assert.ok(total < 14e6, `templates media is ${(total / 1e6).toFixed(1)} MB`);
+});
+
+test('template fonts ship with the app and their licence', () => {
+  const engine = readFileSync(web + 'app/templates/engine.mjs', 'utf8');
+  const files = [...engine.matchAll(/'([a-z-]+-\d00-(?:normal|italic)\.woff2)'/g)].map((m) => m[1]);
+  assert.ok(files.length >= 10);
+  for (const f of files) assert.ok(existsSync(web + 'app/templates/fonts/' + f), f);
+  const readme = readFileSync(web + 'app/templates/fonts/README.txt', 'utf8');
+  for (const name of ['Anton', 'Caveat', 'Courier Prime', 'Playfair', 'Montserrat', 'Bebas Neue', 'Great Vibes']) assert.match(readme, new RegExp(name), name);
+});
+
+test('templates never send photos or videos to a server', () => {
+  for (const f of ['app/templates.js', 'app/templates/engine.mjs', 'app/templates/export.mjs', 'app/templates/library.mjs', 'app/templates/media.mjs']) {
+    const src = readFileSync(web + f, 'utf8');
+    assert.doesNotMatch(src, /XMLHttpRequest|sendBeacon|netlify\/functions|method:\s*['"]POST/i, f);
+    for (const [, url] of src.matchAll(/fetch\(([^)]*)\)/g)) assert.doesNotMatch(url, /https?:/, `${f}: fetch only reads files inside the app`);
+  }
+});

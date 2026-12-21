@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/app/app-shim.js"></script>
+<link rel="stylesheet" href="/app/app.css"><link rel="manifest" href="/app/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Hansora"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<title>Video templates · Hansora</title>
+<link rel="stylesheet" href="/app/fonts/inter.css">
+<link rel="stylesheet" href="/app/free.css">
+<link rel="stylesheet" href="/app/templates.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="bar"><button class="back" id="back" type="button" aria-label="Back">‹</button><b id="barTitle">Video templates</b></div>
+
+  <!-- 1. Choose a template -->
+  <section id="gallery">
+    <header class="t-hero">
+      <h1>Video templates.<br><span>Your photos, epic edits.</span></h1>
+      <p>Pick a template, swap in your photos or videos, change the words and save a ready video with music for Reels, TikTok or Stories.</p>
+    </header>
+    <div class="chips" id="chips" role="tablist" aria-label="Categories"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- 2. Edit -->
+  <section id="editor" hidden>
+    <div class="stage">
+      <canvas id="canvas" width="720" height="1280" aria-label="Template preview"></canvas>
+      <button class="play" id="play" type="button" aria-label="Pause preview">❚❚</button>
+      <div class="scrub"><i id="scrub"></i></div>
+    </div>
+    <div class="sect"><b>Your photos &amp; videos</b><button class="link" id="addAll" type="button">Add several</button></div>
+    <p class="hint" id="hint">Tap a picture to replace the sample with yours.</p>
+    <div class="slots" id="slots"></div>
+    <div class="sect"><b>Text</b></div>
+    <div class="fields" id="fields"></div>
+    <button class="watch" id="make" type="button"><span>Save video</span></button>
+    <p class="note">Made on your phone. Your photos and videos are not uploaded.</p>
+  </section>
+
+  <!-- 3. Result -->
+  <section id="result" hidden>
+    <video id="video" playsinline controls loop></video>
+    <a class="watch" id="save" download="hansora-template.mp4"><span>Save to gallery</span></a>
+    <button class="pill wide" id="again" type="button">Edit again</button>
+  </section>
+
+  <div class="busy" id="busy" hidden><div><b>Making your video…</b><div class="meter"><i id="bar"></i></div><small id="pct">0%</small><button class="pill" id="cancel" type="button">Cancel</button></div></div>
+  <input type="file" id="file" accept="image/*,video/*" hidden>
+  <input type="file" id="files" accept="image/*,video/*" multiple hidden>
+</div>
+<script type="module" src="/app/templates.js"></script>
+</body>
+</html>
