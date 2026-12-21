@@ -295,6 +295,11 @@ exports.handler = async (event) => {
         details: 'Kling 3.0 requires a first-frame image_urls entry when the prompt uses an @element reference.',
       });
     }
+    for (const element of klingElements) {
+      if (element.element_input_video_urls) {
+        element.element_input_video_urls = await require('../../lib/henshin/server-media.cjs').normalizeUploads(element.element_input_video_urls, uid);
+      }
+    }
     const input = {
       prompt: promptForKie,
       aspect_ratio: String(body.aspect_ratio || '16:9'),

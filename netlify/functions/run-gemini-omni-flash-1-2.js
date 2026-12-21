@@ -146,11 +146,11 @@ function normalizeDuration(value, max) {
 }
 
 // The edit's source video length, measured on the server (our own storage only), so the price cannot be talked down.
-async function measureVideo(url) {
+async function measureVideo(url, uid) {
   const media = require('../../lib/henshin/server-media.cjs');
-  const { seconds } = await media.inspectVideo(url, { maxMB: 100, min: 1 });
+  const { seconds, url: normalized } = await media.inspectVideo(url, { maxMB: 100, min: 1, normalizeFor: uid });
   if (!(seconds > 0) || seconds > 15.0001) throw new Error('video_too_long');
-  return seconds;
+  return { seconds, url: normalized || url };
 }
 
 exports.handler = async (event) => {
@@ -184,7 +184,7 @@ exports.handler = async (event) => {
     if (rawImageUrls.length > 6) return json(400, { ok: false, error: 'too_many_images', message: 'Gemini Omni 1.2 Flash takes up to 6 reference images.' });
     if (rawImageUrls.some((url) => !/^https:\/\//i.test(url))) return json(400, { ok: false, error: 'invalid_image_url' });
     const imageUrls = rawImageUrls;
-    const videoUrl = String(body.video_url || (Array.isArray(body.video_urls) ? body.video_urls[0] : '') || '').trim();
+    let videoUrl = String(body.video_url || (Array.isArray(body.video_urls) ? body.video_urls[0] : '') || '').trim();
     if (videoUrl && !/^https:\/\//i.test(videoUrl)) return json(400, { ok: false, error: 'invalid_video_url' });
     if (firstFrameUrl && (imageUrls.length || videoUrl)) {
       return json(400, { ok: false, error: 'frames_cannot_mix_with_references', message: 'First/last frames cannot be combined with reference images or a video.' });
@@ -198,7 +198,7 @@ exports.handler = async (event) => {
 
     let inputSeconds = 0;
     if (videoUrl) {
-      try { inputSeconds = await measureVideo(videoUrl); }
+      try { ({ seconds: inputSeconds, url: videoUrl } = await measureVideo(videoUrl, uid)); }
       catch (error) {
         const tooLong = /too_long|outside/i.test(String(error && error.message));
         return json(400, { ok: false, error: tooLong ? 'video_too_long' : 'video_unreadable', message: tooLong ? 'Gemini Omni 1.2 Flash edits a video of up to 15 seconds. Trim it and try again.' : 'The video could not be read. Upload an MP4 of up to 15 seconds.' });

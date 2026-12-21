@@ -1,0 +1,112 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-photo-animator",
+  "version": "1.0.0",
+  "description": "AI photo animator: turn a photo into a short video. Describe the motion and watch your photo come to life.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "photo animator",
+    "animate photo",
+    "photo to video",
+    "image to video",
+    "ai video",
+    "video generator",
+    "bring photo to life",
+    "moving photo",
+    "living photo",
+    "camera motion",
+    "animate picture",
+    "picture to video",
+    "product video",
+    "landscape animation",
+    "pet video",
+    "video from image"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Photo Animator",
+        "shortDescription": "AI photo animator to video",
+        "longDescription": "Turn your photos into short videos.\n\nAttach a photo and say what should move: a slow camera push, clouds drifting over a landscape, a pet looking at the camera, a product turning on a table. Before anything starts, you choose the video model that fits by quality and length.\n\nThe video appears in the chat when it is ready, where you can play it or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Turns a photo into a video from a short description of the motion",
+          "Lets you choose a video model by quality and length",
+          "Lets you pick the photo in the chat card",
+          "Plays the finished video in the chat, ready to download"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Animate my photo",
+          "Bring my landscape photo to life",
+          "Turn this product photo into a video"
+        ],
+        "brandColor": "#E0457B",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Animate an attached photo",
+              "prompt": "Animate this photo of my dog. Make him wag his tail and look at the camera.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a photo attached, ChatGPT lists HappyWan, Magi 2, Kling 4 and Grok with the cost of each and asks which one to use. After the user picks one, it starts the video from the photo, and the card shows the progress and then plays the video."
+            },
+            {
+              "description": "Animate a landscape with a chosen model",
+              "prompt": "Bring this landscape photo to life with moving clouds and a slow camera push. Use Grok.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a photo attached, starts a Grok video from the photo without asking for a model again, and the card plays the video when it is ready."
+            },
+            {
+              "description": "Animate a product photo with a chosen model",
+              "prompt": "Turn this product photo into a short video where the product slowly turns. Use Magi 2.",
+              "tools_triggered": "quote_generation, create_generation",
+              "expected_behavior": "With a product photo attached, starts a short Magi 2 video from the photo without asking for a model again, and the card plays the video when it is ready."
+            },
+            {
+              "description": "Upload the photo in the card",
+              "prompt": "I want to animate a photo, but I can't attach it here. Make it a slow zoom in.",
+              "tools_triggered": "open_image_to_video_upload_card",
+              "expected_behavior": "Shows the upload card, where the user picks the photo, sees the cost and starts the video."
+            },
+            {
+              "description": "Compare the models",
+              "prompt": "Which models can animate my photo, and how are they different?",
+              "tools_triggered": "list_models",
+              "expected_behavior": "Describes HappyWan, Magi 2, Kling 4 and Grok: their strengths, resolutions and longest video. Nothing is started."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Editing a video instead of animating a photo",
+              "prompt": "Remove the background from my video."
+            },
+            {
+              "description": "A still picture instead of a video",
+              "prompt": "Retouch this product photo and give me back a single picture."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: turn a photo into a short video and play it in the chat."
+      }
+    }
+  }
+}

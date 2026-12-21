@@ -49,6 +49,16 @@
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 
+# Kling Motion Control: Creem moderation + KIE submission can take longer than the 10 s default; when cut off,
+# the run hung on "processing" without starting.
+[functions."run-kling-motion-control"]
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+  timeout = 60
+
+# Kling 4.5 (KIE) waits for KIE to accept the task before charging; 60 s like the other video functions.
+[functions."run-kling-45"]
+  timeout = 60
+
 [functions."kling4-check"]
   timeout = 60
 
@@ -78,6 +88,9 @@
 [functions."run-wan-3"]
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+[functions."run-muse-video-2"]
+  timeout = 60
+
 [functions."run-magi-2"]
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
@@ -101,7 +114,36 @@
   timeout = 60
 
 [functions."run-gemini-omni-flash-1-1"]
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
   timeout = 45
+
+[functions."run-aleph"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-kling-30"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-wan-27-video"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-seedance-2-mini"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-gemini-omni-flash-1-2"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-gemini-omni-video"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
+
+[functions."run-video-edit-gemini-omni"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 
 [functions."sales-chat"]
   timeout = 60
@@ -440,3 +482,16 @@ function = "link-preview"
   to = "/automation.html"
   status = 200
 
+
+# Generated audio served from hansora.co (the ChatGPT card plays it from here): some networks load Supabase
+# storage slowly or not at all, while hansora.co loads normally. Only generated audio files, read-only.
+[[redirects]]
+  from = "/media/generated-audio/*"
+  to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/audio/generated/:splat"
+  status = 200
+
+# Finished videos and pictures from Hansora's results, served from hansora.co for the same reason. Read-only.
+[[redirects]]
+  from = "/media/generation-history/*"
+  to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/:splat"
+  status = 200

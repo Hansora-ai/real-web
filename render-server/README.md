@@ -1,7 +1,9 @@
-# Hansora render server (Motion Studio in ChatGPT)
+# Hansora render server (Motion Studio and Video Editor in ChatGPT)
 
 Runs the website's own Motion Studio in a headless Chrome on Google Cloud Run, so a ChatGPT user gets a finished
-MP4 without a browser of their own. It keeps no secrets except `RENDER_SECRET`, which only lets Hansora send jobs.
+MP4 without a browser of their own. It also runs the Video Editor with ffmpeg (`edit.mjs`): `/measure` (length and
+size of the clips), `/analyze` (contact sheets, scene changes, silences and speech for the AI editor) and `/edit`
+(the edit plan becomes one MP4). It keeps no secrets except `RENDER_SECRET`, which only lets Hansora send jobs.
 
 ## One-time setup (about 15 minutes)
 

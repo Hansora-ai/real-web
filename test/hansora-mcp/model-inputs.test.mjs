@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildGenerationPayload, getModel, getRunner, quote } from '../../lib/hansora-mcp/registry.mjs';
+import { buildGenerationPayload, getModel, getRunner, quote, VIDEO_SELECTION_GUIDE } from '../../lib/hansora-mcp/registry.mjs';
 import { optionsWithinBalance } from '../../lib/hansora-mcp/credits.mjs';
 
 const img = (name) => `https://s.test/${name}.png`;
@@ -133,7 +133,7 @@ test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the web
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 10 }).displayedCredits, 243);
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 4.2, resolution: '480p' }).displayedCredits, 61);
   assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
-  const order = ['Our best, cinema quality: Seedance 2.5', 'Newest model, great quality, low price: HappyWan', 'High quality, smooth motion: Kling 4.0', 'Sharp 1080p, low price: MAGI-2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  const order = ['Our best, cinema quality: Seedance 2.5', 'Newest model, great quality, low price: HappyWan', 'Great quality, low price: Muse Video 2', 'Sharp 1080p, low price: MAGI-2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
   const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
   assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
@@ -156,4 +156,31 @@ test('MAGI-2 is in the complex-video options at the website price, 1080p only', 
   assert.equal(refs.aspect_ratio, '16:9');
   assert.deepEqual(refs.reference_image_urls, ['https://cdn.test/a.png']);
   assert.throws(() => buildGenerationPayload('magi-2', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', image_urls: ['https://cdn.test/b.png'], audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
+});
+
+test('Kling 4.5: only on request, frames from photos, website price', () => {
+  assert.equal(getModel('kling 4.5').id, 'kling45');
+  assert.equal(getRunner('kling45'), '/.netlify/functions/run-kling-45');
+  const text = buildGenerationPayload('kling45', { prompt: 'a fox in snow', duration: 10, resolution: '480p', aspect_ratio: '9:16' }, 'u', 'r');
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.first_frame_url, text.last_frame_url], [10, '480p', '9:16', undefined, undefined]);
+  const frames = buildGenerationPayload('kling45', { prompt: 'she turns around', image_urls: [img('a'), img('b')] }, 'u', 'r');
+  assert.deepEqual([frames.first_frame_url, frames.last_frame_url], [img('a'), img('b')]);
+  assert.equal(quote('kling45', { duration: 5, resolution: '1080p' }).displayedCredits, 127);
+  assert.equal(quote('kling45', { duration: 10, resolution: '480p' }).displayedCredits, 63);
+  assert.match(getModel('kling45').recommendation || JSON.stringify(getModel('kling45')), /asks for Kling 4.5/);
+});
+
+test('Muse Video 2: step 4 option, 720p price, photos only (the first opens the video)', () => {
+  assert.equal(quote('muse-video-2', { duration: 10 }).displayedCredits, 18);
+  assert.equal(quote('muse-video-2', { duration: 45 }).settings.duration, 30);
+  assert.equal(quote('muse-video-2', {}).settings.resolution, '720p');
+  assert.match(VIDEO_SELECTION_GUIDE, /   - Great quality, low price: Muse Video 2, 720p/);
+  assert.doesNotMatch(VIDEO_SELECTION_GUIDE, /High quality, smooth motion: Kling 4\.0/);
+  assert.match(VIDEO_SELECTION_GUIDE, /Kling 4\.0 720p or 1080p \(high quality, smooth motion\)/);
+  const text = buildGenerationPayload('muse-video-2', { prompt: 'A knight', duration: 12 }, 'u', 'r');
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.image_urls], [12, '720p', 'auto', []]);
+  const photos = buildGenerationPayload('muse-video-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png', 'https://cdn.test/b.png'], first_frame_url: 'https://cdn.test/f.png', aspect_ratio: '9:16' }, 'u', 'r');
+  assert.deepEqual(photos.image_urls, ['https://cdn.test/f.png', 'https://cdn.test/a.png', 'https://cdn.test/b.png']);
+  assert.equal(photos.aspect_ratio, '9:16');
+  assert.throws(() => buildGenerationPayload('muse-video-2', { prompt: 'x', video_urls: ['https://cdn.test/v.mp4'] }, 'u', 'r'), /photos_only/);
 });

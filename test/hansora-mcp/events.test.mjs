@@ -59,3 +59,19 @@ test('logging never throws, skips card polling, and turns itself off when the ta
     globalThis.fetch = originalFetch;
   }
 });
+
+test('a call through another Hansora app records which app it was; Hansora AI rows stay as before', async () => {
+  // A fresh copy of the module: an earlier test turns logging off (table missing).
+  const { recordToolEvent } = await import('../../lib/hansora-mcp/events.mjs?app-test');
+  const sent = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => { sent.push(JSON.parse(options.body)); return new Response(null, { status: 201 }); };
+  try {
+    await recordToolEvent('user-1', 'create_audio', { audio_tool_id: 'music' }, { structuredContent: { ok: true, run_id: 'r1' } }, undefined, 'music');
+    await recordToolEvent('user-1', 'create_audio', { audio_tool_id: 'music' }, { structuredContent: { ok: true, run_id: 'r2' } }, undefined, 'main');
+    await recordToolEvent('user-1', 'get_account', {}, { structuredContent: { credits: 5 } });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal(sent[0].details.app, 'music');
+  assert.equal('app' in sent[1].details, false);
+  assert.equal('app' in sent[2].details, false);
+});

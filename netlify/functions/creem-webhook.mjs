@@ -3,6 +3,7 @@
 // See lib/payments/creem-webhook.mjs.
 import { verifyWebhookSignature } from "../../lib/payments/creem.mjs";
 import { handleCheckoutCompleted, handleRefundCreated } from "../../lib/payments/creem-webhook.mjs";
+import { handleSubscriptionEvent, isSubscriptionEvent } from "../../lib/payments/creem-subscriptions.mjs";
 import { notifySale } from "../../lib/business/sale-alert.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -18,6 +19,7 @@ export default async function handler(request) {
     let result = { ok: true, ignored: event?.eventType || "unknown" };
     if (event?.eventType === "checkout.completed") result = await handleCheckoutCompleted(event, { notifySale: (sale) => notifySale(sale, supabase) });
     else if (event?.eventType === "refund.created") result = await handleRefundCreated(event);
+    else if (isSubscriptionEvent(event?.eventType)) result = await handleSubscriptionEvent(event, { notifySale: (sale) => notifySale(sale, supabase) });
     console.info("creem_webhook", JSON.stringify({ type: event?.eventType, id: event?.id, ...result }));
     return json(200, result);
   } catch (error) {

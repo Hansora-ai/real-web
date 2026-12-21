@@ -223,6 +223,8 @@ exports.handler = async (event) => {
     const credits = await getCredits(uid);
     if (credits < cost) return json(402, { ok: false, error: 'not_enough_credits', credits, need: cost });
 
+    if (task.input.first_clip_url) task.input.first_clip_url = await require('../../lib/henshin/server-media.cjs').normalizeUpload(task.input.first_clip_url, uid);
+    if (task.input.reference_video) task.input.reference_video = await require('../../lib/henshin/server-media.cjs').normalizeUploads(task.input.reference_video, uid);
     const model = MODELS[task.mode];
     const metaBase = { source: 'kie', engine: 'wan-2.7', model_id: 'wan27-video', model, mode: task.mode, run_id: runId, status: 'pending', duration, resolution, refund_amount: cost };
     const rowId = existing?.id || await insertGeneration(uid, prompt, metaBase);

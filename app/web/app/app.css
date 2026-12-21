@@ -12,8 +12,10 @@ html.hansora-app [data-app-hidden] { display: none !important; }
 html.hansora-app #btnLanguage, html.hansora-app #languageModal,
 html.hansora-app #btnAiCourse, html.hansora-app a[href*="course_"] { display: none !important; }
 
-/* Behave like an app: no text-size jumps, no rubber-band page, 16px inputs (no zoom on focus). */
-html.hansora-app { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+/* Behave like an app: no text-size jumps, 16px inputs (no zoom on focus).
+   Never put overscroll-behavior on html/body: newer iPhone WebKit then stops the whole page from scrolling
+   (App Review rejection 2.1(a), iOS 27). */
+html.hansora-app { -webkit-text-size-adjust: 100%; }
 html.hansora-app body { -webkit-touch-callout: none; }
 html.hansora-app input, html.hansora-app textarea, html.hansora-app select { font-size: max(16px, 1em); }
 

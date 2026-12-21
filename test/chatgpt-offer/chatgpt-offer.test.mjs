@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { config, db, offerView, previewView, validSince, creditsForPayment, offerCredits, isActive, OFFER_PACKS, OFFER_HOURS, GRACE_MINUTES, STARTER } from '../../lib/business/chatgpt-offer.mjs';
+import { config, db, starterAvailable, offerView, previewView, validSince, creditsForPayment, offerCredits, isActive, OFFER_PACKS, OFFER_HOURS, GRACE_MINUTES, STARTER } from '../../lib/business/chatgpt-offer.mjs';
 import { handle } from '../../netlify/functions/chatgpt-offer.mjs';
 
-const ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', DODO_CHATGPT_STARTER_PRODUCT: 'https://checkout.dodopayments.com/buy/pdt_starter?quantity=1' };
+const ENV = { HOLIDAY_SALE: 'off', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', DODO_CHATGPT_STARTER_PRODUCT: 'https://checkout.dodopayments.com/buy/pdt_starter?quantity=1' };
 const U1 = '11111111-1111-1111-1111-111111111111';
 const PACK_999 = 'pdt_Gi01FZTv21T44htKut7lG';
 const PACK_1999 = 'pdt_YNeJAH4NMLe8gJF7ff0Fe';
@@ -11,8 +11,8 @@ const HOUR = 3600000;
 const T0 = Date.parse('2026-11-12T10:00:00Z');
 
 // A tiny stand-in for Supabase REST: tables in memory, PostgREST-style filters.
-function backend({ offers = [], events = [], payments = [], user = { id: U1, email: 'a@b.co' } } = {}) {
-  const tables = { chatgpt_offers: offers.map((r) => ({ ...r })), chatgpt_events: events.map((r) => ({ ...r })), payments: payments.map((r) => ({ ...r })) };
+function backend({ offers = [], holidays = [], events = [], payments = [], user = { id: U1, email: 'a@b.co' } } = {}) {
+  const tables = { chatgpt_offers: offers.map((r) => ({ ...r })), chatgpt_events: events.map((r) => ({ ...r })), holiday_offers: holidays.map((r) => ({ ...r })), payments: payments.map((r) => ({ ...r })) };
   const matches = (row, params) => [...params].every(([k, v]) => {
     if (['select', 'order', 'limit', 'on_conflict'].includes(k)) return true;
     if (v.startsWith('eq.')) return String(row[k]) === v.slice(3);
@@ -90,11 +90,11 @@ test('refreshing the page never restarts the timer', async () => {
   assert.equal(b.tables.chatgpt_offers.length, 1);
 });
 
-test('after 8 hours the offer is over for good', async () => {
+test('after 8 hours the +25% is over for good; only the $4.99 starter stays, without a clock', async () => {
   const b = chatgptUser();
   await view(b, T0);
   const expired = await view(b, T0 + 8 * HOUR + 1000);
-  assert.deepEqual(expired, { eligible: true, active: false, used: false });
+  assert.deepEqual(expired, { eligible: true, active: false, starter_only: true, starter: { credits: 45, price_cents: 499, checkout_url: 'https://checkout.dodopayments.com/buy/pdt_starter' } });
   const nextDay = await view(b, T0 + 30 * HOUR);
   assert.equal(nextDay.active, false);
   assert.equal(b.tables.chatgpt_offers.length, 1);
@@ -227,4 +227,103 @@ test('logged-out visitors get the offer without a clock from ?preview=1', async 
   const res = await handle({ httpMethod: 'GET', headers: {}, queryStringParameters: { preview: '1' } }, { env: ENV });
   assert.equal(res.statusCode, 200);
   assert.equal(JSON.parse(res.body).bonus_percent, 25);
+});
+
+test('after the 8 hours a never-paid account can still buy the starter once; then nothing is offered', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  const late = T0 + 30 * HOUR;
+  const store = db(cfg, b.fetchImpl);
+  assert.equal(await starterAvailable(store, U1, late), true);
+  assert.deepEqual(await pay(b, { productId: 'pdt_starter', credits: 45, paidAt: new Date(late).toISOString(), now: late }), { credits: 45, offer: 'starter' });
+  assert.equal(b.tables.chatgpt_offers[0].used_product, 'pdt_starter');
+  // Webhook retry: same answer. Packs after the window stay normal.
+  assert.deepEqual(await pay(b, { productId: 'pdt_starter', credits: 45, paidAt: new Date(late).toISOString(), now: late }), { credits: 45, offer: 'starter' });
+  b.tables.payments.push({ uid: U1, status: 'succeeded', transaction_id: 'pay_1' });
+  assert.deepEqual(await view(b, late + HOUR), { eligible: true, active: false, used: true });
+  assert.equal(await starterAvailable(store, U1, late + HOUR), false);
+});
+
+test('an expired offer of someone who has paid since shows no starter', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  b.tables.payments.push({ uid: U1, status: 'succeeded', transaction_id: 'ru_1' });
+  assert.deepEqual(await view(b, T0 + 9 * HOUR), { eligible: true, active: false, used: true });
+  assert.equal(await starterAvailable(db(cfg, b.fetchImpl), U1, T0 + 9 * HOUR), false);
+});
+
+test('a pack bought after the window gets normal credits and does not use up the offer row', async () => {
+  const b = chatgptUser();
+  await view(b, T0);
+  const late = T0 + 20 * HOUR;
+  assert.deepEqual(await pay(b, { paidAt: new Date(late).toISOString(), now: late }), { credits: 90, offer: null });
+  assert.equal(b.tables.chatgpt_offers[0].used_at ?? null, null);
+});
+
+// ---------- Christmas chance ----------
+const xcfg = config({ ...ENV, HOLIDAY_SALE: 'on' });
+const XT = Date.parse('2026-12-20T10:00:00Z');
+const xview = (b, now, start = true) => offerView({ cfg: xcfg, store: db(xcfg, b.fetchImpl), userId: U1, start, now });
+const xpay = (b, now, extra) => creditsForPayment({ cfg: xcfg, store: db(xcfg, b.fetchImpl), userId: U1, productId: PACK_999, credits: 90, transactionId: 'x_1', paidAt: new Date(now).toISOString(), now, ...extra });
+const buyer = () => backend({ payments: [{ uid: U1, status: 'succeeded', transaction_id: 'old' }] });
+
+test('christmas: a past buyer gets one 8-hour +25% window, started on the pricing page, never restarted', async () => {
+  const b = buyer();
+  const elsewhere = await xview(b, XT, false);
+  assert.equal(elsewhere.pending, true);
+  assert.equal(elsewhere.christmas, true);
+  assert.equal(elsewhere.starter, undefined);
+  assert.equal(b.tables.holiday_offers.length, 0);
+  const first = await xview(b, XT);
+  assert.equal(first.active, true);
+  assert.equal(first.christmas, true);
+  assert.equal(first.seconds_left, 8 * 3600);
+  assert.equal(first.starter, null);
+  assert.equal((await xview(b, XT + 3 * HOUR)).expires_at, first.expires_at);
+  const over = await xview(b, XT + 9 * HOUR);
+  assert.equal(over.active, false);
+  assert.equal(b.tables.holiday_offers.length, 1);
+});
+
+test('christmas: one purchase gets the bonus, a second one is normal, a webhook retry gets the same', async () => {
+  const b = buyer();
+  await xview(b, XT);
+  assert.deepEqual(await xpay(b, XT + HOUR), { credits: 113, offer: 'holiday' });
+  assert.deepEqual(await xpay(b, XT + HOUR), { credits: 113, offer: 'holiday' });
+  assert.deepEqual(await xpay(b, XT + 2 * HOUR, { transactionId: 'x_2' }), { credits: 90, offer: null });
+  assert.equal((await xview(b, XT + 2 * HOUR)).active, false);
+});
+
+test('christmas: after the welcome offer ran out unused, the christmas window starts and the starter stays', async () => {
+  const b = backend();
+  await xview(b, XT);
+  const later = XT + 10 * HOUR;
+  const v = await xview(b, later);
+  assert.equal(v.christmas, true);
+  assert.equal(v.active, true);
+  assert.equal(v.starter.price_cents, 499);
+  // While the welcome offer runs, no christmas row is made and one purchase gets one bonus.
+  const fresh = backend();
+  assert.equal((await xview(fresh, XT)).christmas, undefined);
+  assert.equal(fresh.tables.holiday_offers.length, 0);
+  assert.deepEqual(await xpay(fresh, XT + HOUR), { credits: 113, offer: 'bonus' });
+  assert.deepEqual(await xpay(fresh, XT + HOUR, { transactionId: 'x_2' }), { credits: 90, offer: null });
+});
+
+test('christmas: the window never runs past the end of the sale, and after it nothing new starts', async () => {
+  const b = buyer();
+  const lateStart = Date.parse('2027-01-07T17:00:00Z');
+  const v = await xview(b, lateStart);
+  assert.equal(v.seconds_left, 3 * 3600);
+  const after = buyer();
+  assert.deepEqual(await xview(after, Date.parse('2027-01-08T00:00:00Z')), { eligible: false, active: false });
+  assert.equal(after.tables.holiday_offers.length, 0);
+});
+
+test('christmas: a pack paid after the window is normal; HOLIDAY_SALE=off gives buyers nothing', async () => {
+  const b = buyer();
+  await xview(b, XT);
+  assert.deepEqual(await xpay(b, XT + 9 * HOUR), { credits: 90, offer: null });
+  const off = buyer();
+  assert.deepEqual(await view(off, XT), { eligible: false, active: false });
 });

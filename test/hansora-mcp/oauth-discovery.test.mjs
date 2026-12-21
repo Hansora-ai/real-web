@@ -6,9 +6,24 @@ import oauthMetadata, { config } from '../../netlify/functions/hansora-mcp-oauth
 test('OAuth discovery supports the root fallback and the MCP-specific URL', async () => {
   assert.deepEqual(config.path, [
     '/.well-known/oauth-protected-resource/mcp',
-    '/.well-known/oauth-protected-resource'
+    '/.well-known/oauth-protected-resource',
+    // Hansora Music & Sounds (test/hansora-mcp/apps.test.mjs checks its answers).
+    '/.well-known/oauth-protected-resource/music/app/mcp',
+    '/.well-known/oauth-protected-resource/music/mcp',
+    '/.well-known/oauth-protected-resource/audio/app/mcp',
+    '/.well-known/oauth-protected-resource/audio/mcp',
+    '/.well-known/oauth-protected-resource/photo-animator/app/mcp',
+    '/.well-known/oauth-protected-resource/photo-animator/mcp',
+    '/.well-known/oauth-protected-resource/ads/app/mcp',
+    '/.well-known/oauth-protected-resource/ads/mcp',
+    '/.well-known/oauth-protected-resource/upscaler/app/mcp',
+    '/.well-known/oauth-protected-resource/upscaler/mcp',
+    '/.well-known/oauth-protected-resource/ugc/app/mcp',
+    '/.well-known/oauth-protected-resource/ugc/mcp',
+    '/.well-known/oauth-protected-resource/video-editor/app/mcp',
+    '/.well-known/oauth-protected-resource/video-editor/mcp'
   ]);
-  for (const path of config.path) {
+  for (const path of config.path.slice(0, 2)) {
     const response = await oauthMetadata(new Request(`https://hansora.co${path}`));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('access-control-allow-origin'), '*');

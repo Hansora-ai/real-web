@@ -33,7 +33,7 @@
     en: {
       pill: "Welcome offer: +{p}% credits", pillWaiting: "See offer", ends: "ends in", stripTag: "Welcome offer", strip: "+{p}% FREE credits on your first pack", stripSub: "One time only. When the clock hits zero, it is gone.", anonSub: "For new customers: create a free account and buy before the clock hits zero. One time only.", lostTitle: "Welcome back! Prices are still 30% off", lostText: "The +25% welcome bonus is only for new accounts, in their first 8 hours, so it is not on this one. Every pack is still at our launch price, 30% off.", lostContinue: "Continue: {credits} credits for {price}", lostOk: "See all packs", stripEnds: "Ends in",
       badge: "🎁 +{p}% FREE", cardCredits: "credits", split: "{base} + <b>{free} free</b>", h: "hrs", m: "min", sec: "sec", starterLink: "🎁 Starter pack: {credits} credits for {price}",
-      popTag: "Welcome offer · one time", popTitle: "Try Hansora for just {price}", popText: "A small pack made for your first purchase. You will not find it on the pricing page.",
+      popTag: "Welcome offer · one time", starterTag: "For your first purchase only", popTitle: "Try Hansora for just {price}", popText: "A small pack made for your first purchase. You will not find it on the pricing page.",
       popCredits: "{credits} credits", popOnce: "one payment", popBuy: "Get {credits} credits for {price}", popNo: "No thanks", popEnds: "Offer ends in",
       popFacts: ["Works on Hansora and in ChatGPT", "No subscription", "Credits never expire"], close: "Close welcome offer",
       giftTag: "Welcome gift · first purchase", giftTitle: "A gift for your first pack: {credits} credits for {price}", giftText: "Enough for several videos. Only for your first purchase."
@@ -41,7 +41,7 @@
     ru: {
       pill: "Приветственное предложение: +{p}% кредитов", pillWaiting: "Открыть", ends: "осталось", stripTag: "Приветственное предложение", strip: "+{p}% кредитов В ПОДАРОК к первой покупке", stripSub: "Только один раз. Когда таймер дойдёт до нуля, предложение исчезнет.", anonSub: "Для новых клиентов: создайте бесплатный аккаунт и купите, пока таймер не дошёл до нуля. Только один раз.", lostTitle: "С возвращением! Цены по-прежнему со скидкой 30%", lostText: "Бонус +25% действует только для новых аккаунтов в первые 8 часов, поэтому на этом аккаунте его нет. Все пакеты по-прежнему по стартовой цене со скидкой 30%.", lostContinue: "Продолжить: {credits} кредитов за {price}", lostOk: "Все пакеты", stripEnds: "Осталось",
       badge: "🎁 +{p}% В ПОДАРОК", cardCredits: "кредитов", split: "{base} + <b>{free} в подарок</b>", h: "ч", m: "мин", sec: "сек", starterLink: "🎁 Стартовый пакет: {credits} кредитов за {price}",
-      popTag: "Приветственное предложение · один раз", popTitle: "Попробуйте Hansora всего за {price}", popText: "Небольшой пакет для первой покупки. На странице цен его нет.",
+      popTag: "Приветственное предложение · один раз", starterTag: "Только для первой покупки", popTitle: "Попробуйте Hansora всего за {price}", popText: "Небольшой пакет для первой покупки. На странице цен его нет.",
       popCredits: "{credits} кредитов", popOnce: "разовый платёж", popBuy: "Получить {credits} кредитов за {price}", popNo: "Нет, спасибо", popEnds: "Осталось",
       popFacts: ["Работает на Hansora и в ChatGPT", "Без подписки", "Кредиты не сгорают"], close: "Закрыть предложение",
       giftTag: "Подарок · первая покупка", giftTitle: "Подарок к первой покупке: {credits} кредитов за {price}", giftText: "Хватит на несколько видео. Только для первой покупки."
@@ -49,7 +49,7 @@
     hy: {
       pill: "Ողջույնի առաջարկ՝ +{p}% կրեդիտ", pillWaiting: "Տեսնել", ends: "մնաց", stripTag: "Ողջույնի առաջարկ", strip: "+{p}% ԱՆՎՃԱՐ կրեդիտ առաջին գնման համար", stripSub: "Միայն մեկ անգամ։ Երբ ժամանակը լրանա, առաջարկը կվերանա։", anonSub: "Նոր հաճախորդների համար՝ ստեղծեք անվճար հաշիվ և գնեք, մինչև ժամանակը կլրանա։ Միայն մեկ անգամ։", lostTitle: "Բարի վերադարձ։ Գները դեռ 30% զեղչված են", lostText: "+25% բոնուսը միայն նոր հաշիվների համար է՝ առաջին 8 ժամվա ընթացքում, ուստի այս հաշվում այն չկա։ Բոլոր փաթեթները դեռ մեկնարկային գնով են՝ 30% զեղչով։", lostContinue: "Շարունակել՝ {credits} կրեդիտ {price}-ով", lostOk: "Բոլոր փաթեթները", stripEnds: "Մնաց",
       badge: "🎁 +{p}% ԱՆՎՃԱՐ", cardCredits: "կրեդիտ", split: "{base} + <b>{free} անվճար</b>", h: "ժ", m: "ր", sec: "վ", starterLink: "🎁 Մեկնարկային փաթեթ՝ {credits} կրեդիտ {price}-ով",
-      popTag: "Ողջույնի առաջարկ · մեկ անգամ", popTitle: "Փորձեք Hansora-ն ընդամենը {price}-ով", popText: "Փոքր փաթեթ առաջին գնման համար։ Գների էջում այն չկա։",
+      popTag: "Ողջույնի առաջարկ · մեկ անգամ", starterTag: "Միայն առաջին գնման համար", popTitle: "Փորձեք Hansora-ն ընդամենը {price}-ով", popText: "Փոքր փաթեթ առաջին գնման համար։ Գների էջում այն չկա։",
       popCredits: "{credits} կրեդիտ", popOnce: "մեկանգամյա վճարում", popBuy: "Գնել {credits} կրեդիտ՝ {price}", popNo: "Ոչ, շնորհակալություն", popEnds: "Մնաց",
       popFacts: ["Աշխատում է Hansora-ում և ChatGPT-ում", "Առանց բաժանորդագրության", "Կրեդիտները չեն սպառվում"], close: "Փակել առաջարկը",
       giftTag: "Նվեր · առաջին գնում", giftTitle: "Նվեր առաջին գնման համար՝ {credits} կրեդիտ {price}-ով", giftText: "Բավական է մի քանի տեսանյութի համար։ Միայն առաջին գնման համար։"
@@ -63,6 +63,59 @@
     return TEXT[value] ? value : "en";
   }
   function T() { return TEXT[lang()]; }
+  // Holiday sale wording (the server sends holiday: true until the sale ends). In Russian and Armenian it is the
+  // New Year sale, the holiday people there celebrate.
+  var XMAS = {
+    en: { pill: "Christmas sale: +{p}% credits", tag: "Christmas sale", strip: "+{p}% FREE credits on one pack", sub: "Your Christmas chance: once per account. When the clock hits zero, it is gone.", popTag: "Christmas gift · one time" },
+    ru: { pill: "Новогодняя скидка: +{p}% кредитов", tag: "Новогодняя распродажа", strip: "+{p}% кредитов В ПОДАРОК на один пакет", sub: "Ваш новогодний шанс: один раз на аккаунт. Когда таймер дойдёт до нуля, он исчезнет.", popTag: "Новогодний подарок · один раз" },
+    hy: { pill: "Ամանորյա զեղչ՝ +{p}% կրեդիտ", tag: "Ամանորյա զեղչ", strip: "+{p}% ԱՆՎՃԱՐ կրեդիտ մեկ փաթեթի վրա", sub: "Ձեր ամանորյա հնարավորությունը՝ մեկ անգամ յուրաքանչյուր հաշվի համար։ Երբ ժամաչափը հասնի զրոյի, այն կվերանա։", popTag: "Ամանորյա նվեր · մեկ անգամ" }
+  };
+  function X() { return XMAS[lang()]; }
+  function festive(data) {
+    if (!data || !data.holiday) return false;
+    document.documentElement.classList.add("cgo-xmas");
+    if (isPricingPage()) startSnow();
+    return true;
+  }
+  // Light snow on the pricing page during the holiday season (for everyone, see load()). Never with reduced motion;
+  // it pauses while the tab is hidden and never takes clicks.
+  var snowOn = false;
+  function startSnow() {
+    if (snowOn) return;
+    try { if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (_) {}
+    var canvas = document.createElement("canvas");
+    if (!canvas.getContext || !window.requestAnimationFrame) return;
+    snowOn = true;
+    canvas.className = "cgo-snow";
+    canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:55";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(canvas);
+    var ctx = canvas.getContext("2d"), ratio = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, flakes = [];
+    function size() { w = window.innerWidth; h = window.innerHeight; canvas.width = w * ratio; canvas.height = h * ratio; ctx.setTransform(ratio, 0, 0, ratio, 0, 0); }
+    size();
+    window.addEventListener("resize", size);
+    var count = w < 600 ? 26 : 46;
+    for (var i = 0; i < count; i++) flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.4, s: 0.35 + Math.random() * 0.9, d: Math.random() * Math.PI * 2 });
+    var last = 0;
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (document.hidden || t - last < 32) return;
+      last = t;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.beginPath();
+      flakes.forEach(function (f) {
+        f.d += 0.012;
+        f.y += f.s;
+        f.x += Math.sin(f.d) * 0.45;
+        if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      });
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
   function fill(text, values) {
     return String(text).replace(/\{(\w+)\}/g, function (_, key) { return values[key] == null ? "" : values[key]; });
   }
@@ -132,6 +185,7 @@
   // element_id = the detail):
   //   welcome_offer_shown           the banner with the clock appeared on the pricing page (once per visit)
   //   welcome_offer_pill_clicked    the pill on another page was clicked
+  //   welcome_offer_pill_closed     its X was clicked (hidden for 24 hours)
   //   welcome_starter_shown         the $4.99 popup appeared (details: waited / leaving / returned / link)
   //   welcome_starter_closed        it was closed (details: x / no_thanks / outside)
   //   welcome_starter_reopened      the small "Starter pack" button was clicked
@@ -161,6 +215,28 @@
   var user = null;
   var ticker = null;
   var pill = null, strip = null, popup = null;
+
+  // The pill has an X. Closing it hides it on every page for 24 hours; the offer itself stays on the pricing page.
+  var PILL_CLOSED_KEY = "hansora:cgoffer:pill_closed_at";
+  function pillClosed() {
+    try { return Date.now() - Number(localStorage.getItem(PILL_CLOSED_KEY) || 0) < 24 * 3600 * 1000; } catch (_) { return false; }
+  }
+  function addPillClose(el) {
+    var x = document.createElement("button");
+    x.type = "button";
+    x.className = "cgo-pill-x";
+    x.setAttribute("aria-label", T().close);
+    x.textContent = "\u00d7";
+    x.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      try { localStorage.setItem(PILL_CLOSED_KEY, String(Date.now())); } catch (_) {}
+      track("welcome_offer_pill_closed", el.getAttribute("data-cgo"));
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (pill === el) pill = null;
+    });
+    el.appendChild(x);
+  }
   var popupTimer = null;
 
   var ANON_KEY = "hansora:cgoffer:anon";
@@ -169,7 +245,10 @@
   var PENDING_MS = 15 * 60 * 1000;
   var accountRequest = null;
 
+  // Snow on the pricing page for every visitor until the holiday season ends (8 Jan 00:00 in Armenia), offer or not.
+  var SNOW_UNTIL = Date.parse("2027-01-07T20:00:00Z");
   function load() {
+    try { if (isPricingPage() && Date.now() < SNOW_UNTIL) startSnow(); } catch (_) {}
     var session = storedSession();
     if (session) loadAccount(session); else loadAnonymous();
   }
@@ -248,7 +327,10 @@
     var cached = readCache(user.id);
     var now = Date.now();
     var freshVisit = cameFromChatgpt() || Boolean(anon);
-    if (cached && !cached.active && !cached.pending && !freshVisit && now - Number(cached.checked_at || 0) < NOT_ELIGIBLE_CACHE_MS) return Promise.resolve(cached);
+    if (cached && !cached.active && !cached.pending && !freshVisit && now - Number(cached.checked_at || 0) < NOT_ELIGIBLE_CACHE_MS && !(cached.starter_only && isPricingPage())) {
+      if (cached.starter_only) startStarterOnly(cached);
+      return Promise.resolve(cached);
+    }
     // A running offer is shown from the cache at once (no flicker between pages); the server still has the last word.
     if (cached && cached.active && Date.parse(cached.expires_at) > now) start(cached);
     else if (cached && cached.pending && !isPricingPage() && !anon) { showWaiting(cached); scheduleGift(cached); }
@@ -271,13 +353,14 @@
       if (promised && isPricingPage()) {
         // The logged-out clock has done its job: from now on the account decides.
         try { localStorage.removeItem(ANON_KEY); } catch (_) {}
-        if (!data.active) {
+        if (!data.active && !data.starter_only) {
           lostUntil = Date.now() + 20000;
           showLostNotice();
         }
-        if (!data.active) { try { localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {} }
+        if (!data.active && !data.starter_only) { try { localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {} }
       }
       if (data.active && Date.parse(data.expires_at) > Date.now()) start(data);
+      else if (data.starter_only && data.starter) startStarterOnly(data);
       else { stop(); if (data.pending && !isPricingPage()) { showWaiting(data); scheduleGift(data); } }
       resumePendingStarter(data);
       return data;
@@ -288,7 +371,7 @@
   function resumePendingStarter(data) {
     var at = 0;
     try { at = Number(localStorage.getItem(PENDING_STARTER_KEY) || 0); localStorage.removeItem(PENDING_STARTER_KEY); } catch (_) {}
-    if (!at || Date.now() - at > PENDING_MS || !data || !data.active || !data.starter) return;
+    if (!at || Date.now() - at > PENDING_MS || !data || !(data.active || data.starter_only) || !data.starter) return;
     buyStarter(null);
   }
   // The pricing pages wait for this (at most a moment) before opening a checkout, so a purchase right after signing
@@ -306,7 +389,18 @@
       });
     },
     // Called by the pricing page with the Buy button whose checkout it held back.
-    held: function (button) { if (button) offerContinue(button); }
+    held: function (button) { if (button) offerContinue(button); },
+    // Used by the "out of credits" bar in the pricing popup (header.js): the $4.99 starter while this visitor can
+    // still get it (null otherwise), and the same purchase as the starter popup's Buy button.
+    starterInfo: function () {
+      if (!offer || !offer.starter) return null;
+      return { credits: shown(offer.starter.credits), price: money(offer.starter.price_cents) };
+    },
+    buyStarter: function (button) {
+      if (!offer || !offer.starter) return;
+      track("welcome_starter_buy_clicked", "out_of_credits_bar");
+      buyStarter(button || null);
+    }
   };
   function showLostNotice() {
     if (document.querySelector(".cgo-lost")) return;
@@ -354,6 +448,7 @@
   // The timer has not started yet: the pill only says an offer is waiting on the pricing page.
   function showWaiting(data) {
     addStyles();
+    if (pillClosed()) return;
     if (!pill) {
       pill = document.createElement("a");
       pill.className = "cgo-pill";
@@ -363,8 +458,10 @@
       document.body.appendChild(pill);
     }
     pill.innerHTML = '<span class="cgo-pill-text"></span><span class="cgo-pill-time"><b></b></span>';
-    pill.querySelector(".cgo-pill-text").textContent = "🎁 " + fill(T().pill, { p: data.bonus_percent || 25 });
+    var holiday = festive(data);
+    pill.querySelector(".cgo-pill-text").textContent = holiday ? "🎄 " + fill(X().pill, { p: data.bonus_percent || 25 }) : "🎁 " + fill(T().pill, { p: data.bonus_percent || 25 });
     pill.querySelector(".cgo-pill-time b").textContent = T().pillWaiting + " →";
+    addPillClose(pill);
   }
 
   function start(data) {
@@ -372,9 +469,39 @@
     offer = data;
     endsAt = Date.parse(data.expires_at);
     addStyles();
+    festive(data);
     render();
     if (!ticker) ticker = setInterval(render, 1000);
     if (isPricingPage()) armStarterPopup();
+  }
+  // The 8 hours ended unused and they never bought: only the $4.99 starter is left, without a clock or the +25%.
+  // On the pricing page: its button above the packs and the popup (once by itself); elsewhere it is only offered
+  // through the out-of-credits popup (header.js uses starterInfo/buyStarter).
+  function startStarterOnly(data) {
+    if (ticker) { clearInterval(ticker); ticker = null; }
+    offer = data;
+    endsAt = 0;
+    if (!isPricingPage()) return;
+    addStyles();
+    festive(data);
+    renderStarterStrip();
+    ticker = setInterval(renderStarterStrip, 1000);
+    armStarterPopup();
+  }
+  function renderStarterStrip() {
+    if (!offer || !offer.starter) return;
+    var grid = packsGrid();
+    if (!grid) return;
+    if (!strip || !strip.isConnected) {
+      strip = document.createElement("div");
+      strip.className = "cgo-strip cgo-strip-starter";
+      strip.setAttribute("data-cgo", "starter-strip");
+      strip.innerHTML = '<button type="button" class="cgo-starter-link"></button>';
+      grid.parentNode.insertBefore(strip, grid);
+      trackOnce("welcome_starter_only_shown");
+      strip.querySelector(".cgo-starter-link").addEventListener("click", function () { track("welcome_starter_reopened", "starter_only"); openStarter("link"); });
+    }
+    strip.querySelector(".cgo-starter-link").textContent = fill(T().starterLink, { credits: shown(offer.starter.credits), price: money(offer.starter.price_cents) });
   }
   function stop() {
     offer = null;
@@ -388,7 +515,7 @@
   }
 
   function render() {
-    if (!offer) return;
+    if (!offer || offer.starter_only) return;
     var left = endsAt - Date.now();
     if (left <= 0) {
       if (user) writeCache(user.id, { checked_at: Date.now(), eligible: true, active: false });
@@ -403,6 +530,7 @@
 
   // ---------- every page: floating pill ----------
   function renderPill(time) {
+    if (!pill && pillClosed()) return;
     if (!pill) {
       pill = document.createElement("a");
       pill.className = "cgo-pill";
@@ -410,9 +538,10 @@
       pill.setAttribute("data-cgo", "pill");
       pill.addEventListener("click", function () { track("welcome_offer_pill_clicked", "running"); });
       pill.innerHTML = '<span class="cgo-pill-text"></span><span class="cgo-pill-time"><span data-cgo-ends></span> <b data-cgo-clock></b></span>';
+      addPillClose(pill);
       document.body.appendChild(pill);
     }
-    pill.querySelector(".cgo-pill-text").textContent = "🎁 " + fill(T().pill, { p: offer.bonus_percent });
+    pill.querySelector(".cgo-pill-text").textContent = offer.holiday ? "🎄 " + fill(X().pill, { p: offer.bonus_percent }) : "🎁 " + fill(T().pill, { p: offer.bonus_percent });
     pill.querySelector("[data-cgo-ends]").textContent = T().ends;
     pill.querySelector("[data-cgo-clock]").textContent = time;
   }
@@ -433,9 +562,9 @@
       trackOnce("welcome_offer_shown");
       strip.querySelector(".cgo-starter-link").addEventListener("click", function () { track("welcome_starter_reopened"); openStarter("link"); });
     }
-    strip.querySelector(".cgo-strip-tag").textContent = "🎁 " + T().stripTag;
-    strip.querySelector(".cgo-strip-text").textContent = fill(T().strip, { p: offer.bonus_percent });
-    strip.querySelector(".cgo-strip-sub").textContent = offer.anonymous ? T().anonSub : T().stripSub;
+    strip.querySelector(".cgo-strip-tag").textContent = offer.holiday ? "🎄 " + X().tag : "🎁 " + T().stripTag;
+    strip.querySelector(".cgo-strip-text").textContent = fill(offer.christmas ? X().strip : T().strip, { p: offer.bonus_percent });
+    strip.querySelector(".cgo-strip-sub").textContent = offer.christmas ? X().sub : offer.anonymous ? T().anonSub : T().stripSub;
     strip.querySelector(".cgo-strip-ends").textContent = T().stripEnds;
     // The starter button is always there while the offer runs.
     var link = strip.querySelector(".cgo-starter-link");
@@ -555,12 +684,12 @@
       '<div class="cgo-pop-card" role="dialog" aria-modal="true" aria-labelledby="cgoPopTitle">' +
       '<button type="button" class="cgo-pop-x" aria-label="' + t.close + '">×</button>' +
       '<div class="cgo-pop-gift" aria-hidden="true">🎁</div>' +
-      '<span class="cgo-pop-tag">' + t.popTag + '</span>' +
+      '<span class="cgo-pop-tag">' + (offer.starter_only ? t.starterTag : offer.holiday ? X().popTag : t.popTag) + '</span>' +
       '<h3 id="cgoPopTitle">' + fill(t.popTitle, values) + '</h3>' +
       '<p class="cgo-pop-text">' + t.popText + '</p>' +
       '<div class="cgo-pop-deal"><div class="cgo-pop-price"><strong>' + values.price + '</strong><span>' + t.popOnce + '</span></div>' +
       '<div class="cgo-pop-credits">' + fill(t.popCredits, values) + '</div></div>' +
-      '<div class="cgo-pop-timer"><span>' + t.popEnds + '</span>' + segmentsHtml() + '</div>' +
+      (offer.starter_only ? '' : '<div class="cgo-pop-timer"><span>' + t.popEnds + '</span>' + segmentsHtml() + '</div>') +
       '<button type="button" class="cgo-pop-buy" data-cgo-buy>' + fill(t.popBuy, values) + '</button>' +
       '<ul class="cgo-pop-facts">' + t.popFacts.map(function (fact) { return "<li>" + fact + "</li>"; }).join("") + '</ul>' +
       '<button type="button" class="cgo-pop-no">' + t.popNo + '</button>' +
@@ -711,8 +840,10 @@
       ".cgo-pill{position:fixed;left:16px;bottom:20px;z-index:60;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:999px;text-decoration:none;color:#fff;font:700 13px/1.2 Inter,system-ui,sans-serif;background:linear-gradient(90deg,#a855f7,#6366f1 60%,#0ea5e9);box-shadow:0 12px 34px rgba(99,102,241,.45);border:1px solid rgba(255,255,255,.18)}",
       ".cgo-pill-time{white-space:nowrap;padding:4px 9px;border-radius:999px;background:rgba(11,13,19,.45);font-weight:600}",
       ".cgo-pill-time b{font-variant-numeric:tabular-nums;font-weight:800}",
+      ".cgo-pill-x{flex:0 0 auto;width:26px;height:26px;margin:-4px -6px -4px 0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:rgba(11,13,19,.45);color:#fff;font:700 18px/1 Inter,system-ui,sans-serif;cursor:pointer;padding:0}",
+      ".cgo-pill-x:hover{background:rgba(11,13,19,.7)}",
       // On phones the chat bubble sits bottom-right and the menu bar at the bottom: leave room for both.
-      "@media (max-width:767px){.cgo-pill{left:12px;right:92px;bottom:calc(86px + env(safe-area-inset-bottom,0px));justify-content:space-between;max-width:none;padding:9px 10px 9px 14px}.cgo-pill [data-cgo-ends]{display:none}}",
+      "@media (max-width:767px){.cgo-pill{left:12px;right:92px;bottom:calc(86px + env(safe-area-inset-bottom,0px));justify-content:space-between;max-width:none;padding:9px 10px 9px 14px}.cgo-pill [data-cgo-ends]{display:none}body:has(.hs-bottom-nav) .cgo-pill{bottom:calc(136px + env(safe-area-inset-bottom,0px))}}",
       ".cgo-clock{display:inline-flex;align-items:flex-start;gap:6px;font-variant-numeric:tabular-nums}",
       ".cgo-clock em{font-style:normal;font-weight:900;font-size:22px;line-height:44px;color:rgba(255,255,255,.55)}",
       ".cgo-seg{display:flex;flex-direction:column;align-items:center;gap:3px}",
@@ -728,6 +859,7 @@
       ".cgo-strip-ends{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#fecaca}",
       ".cgo-strip .cgo-starter-link{grid-column:1 / -1;justify-self:center;margin-top:0}",
       "@media (max-width:700px){.cgo-strip{grid-template-columns:1fr;text-align:center;padding:20px 16px;margin-bottom:26px}}",
+      ".cgo-strip.cgo-strip-starter{display:flex;justify-content:center;background:none;border:0;box-shadow:none;padding:0;margin:0 auto 26px;overflow:visible}",
       ".cgo-starter-link{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(196,181,253,.55);border-radius:999px;padding:8px 14px;background:rgba(15,18,32,.6);color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;transition:transform .2s,box-shadow .2s}",
       ".cgo-starter-link[hidden]{display:none}",
       ".cgo-starter-link:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(139,92,246,.35)}",
@@ -779,7 +911,14 @@
       ".cgo-lost-ok.cgo-lost-secondary{margin-top:8px;padding:10px;background:none;color:rgba(226,232,240,.7);font-weight:600;font-size:14px}",
       ".cgo-pop-no{display:block;margin:12px auto 0;border:0;background:none;color:rgba(226,232,240,.55);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}",
       // Phones: a shorter card that fits the screen with room around it, in every language.
-      "@media (max-width:560px){.cgo-pop{padding:40px 22px 18px}.cgo-pop-card{max-width:340px;border-radius:22px;padding:18px 16px 12px}.cgo-pop-gift{width:50px;height:50px;margin:-42px auto 8px;border-radius:16px;font-size:26px}.cgo-pop-tag{padding:5px 10px;font-size:11px}.cgo-pop-card h3{margin-top:10px;font-size:19px}.cgo-pop-text{display:none}.cgo-pop-deal{margin-top:11px;padding:11px 12px;border-radius:15px}.cgo-pop-price strong{font-size:40px}.cgo-pop-price span{font-size:11px;padding-bottom:4px}.cgo-pop-credits{margin-top:4px;font-size:17px}.cgo-pop-timer{margin-top:10px;padding:8px 11px;border-radius:13px}.cgo-pop-timer .cgo-seg b{min-width:36px;padding:4px;font-size:18px;line-height:24px;border-radius:9px}.cgo-pop-timer .cgo-clock em{line-height:32px;font-size:18px}.cgo-pop-timer .cgo-seg i{font-size:9px}.cgo-pop-buy{margin-top:10px;padding:13px 8px;font-size:14.5px;border-radius:13px}.cgo-pop-facts{margin-top:9px;gap:2px 10px}.cgo-pop-facts li{padding:0;border:0;background:none;font-size:10.5px}.cgo-pop-no{margin-top:8px;font-size:12px}.cgo-pop-x{width:30px;height:30px;right:9px;top:8px;font-size:18px}}"
+      "@media (max-width:560px){.cgo-pop{padding:40px 22px 18px}.cgo-pop-card{max-width:340px;border-radius:22px;padding:18px 16px 12px}.cgo-pop-gift{width:50px;height:50px;margin:-42px auto 8px;border-radius:16px;font-size:26px}.cgo-pop-tag{padding:5px 10px;font-size:11px}.cgo-pop-card h3{margin-top:10px;font-size:19px}.cgo-pop-text{display:none}.cgo-pop-deal{margin-top:11px;padding:11px 12px;border-radius:15px}.cgo-pop-price strong{font-size:40px}.cgo-pop-price span{font-size:11px;padding-bottom:4px}.cgo-pop-credits{margin-top:4px;font-size:17px}.cgo-pop-timer{margin-top:10px;padding:8px 11px;border-radius:13px}.cgo-pop-timer .cgo-seg b{min-width:36px;padding:4px;font-size:18px;line-height:24px;border-radius:9px}.cgo-pop-timer .cgo-clock em{line-height:32px;font-size:18px}.cgo-pop-timer .cgo-seg i{font-size:9px}.cgo-pop-buy{margin-top:10px;padding:13px 8px;font-size:14.5px;border-radius:13px}.cgo-pop-facts{margin-top:9px;gap:2px 10px}.cgo-pop-facts li{padding:0;border:0;background:none;font-size:10.5px}.cgo-pop-no{margin-top:8px;font-size:12px}.cgo-pop-x{width:30px;height:30px;right:9px;top:8px;font-size:18px}}",
+      "html.cgo-xmas .cgo-pill{background:linear-gradient(135deg,#b91c1c,#15803d);border-color:rgba(253,224,71,.7);box-shadow:0 14px 40px rgba(185,28,28,.4)}",
+      "html.cgo-xmas .cgo-strip:not(.cgo-strip-starter){border-color:rgba(253,224,71,.65);background:linear-gradient(120deg,rgba(185,28,28,.6),rgba(21,128,61,.45) 55%,rgba(202,138,4,.32));box-shadow:0 24px 70px rgba(185,28,28,.3),inset 0 1px 0 rgba(255,255,255,.14)}",
+      "html.cgo-xmas .cgo-strip-tag{border-color:rgba(253,224,71,.6)}",
+      "html.cgo-xmas .cgo-pop-tag,html.cgo-xmas .cgo-pop-gift{background:linear-gradient(135deg,#dc2626,#16a34a)}",
+      "html.cgo-xmas .cgo-pop-card{border-color:rgba(253,224,71,.55)}",
+      "html.cgo-xmas .cgo-starter-link{border-color:rgba(253,224,71,.65)}",
+      ".cgo-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:55}"
     ].join("\n");
     document.head.appendChild(style);
   }

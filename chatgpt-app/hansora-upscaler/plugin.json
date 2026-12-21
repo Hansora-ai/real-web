@@ -1,0 +1,116 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-upscaler",
+  "version": "1.0.0",
+  "description": "AI video and image upscaler: make your videos sharper in 1080p, 2K or 4K and your images in 2K, 4K or 8K.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "ai upscaler",
+    "video upscaler",
+    "image upscaler",
+    "ai video upscaler",
+    "ai image upscaler",
+    "upscale video",
+    "upscale image",
+    "4k upscale",
+    "8k upscale",
+    "1080p",
+    "2k",
+    "4k",
+    "8k",
+    "enhance video",
+    "enhance photo",
+    "sharpen image",
+    "video enhancer",
+    "photo enhancer",
+    "higher resolution",
+    "super resolution"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Upscaler",
+        "shortDescription": "AI video & image upscaler",
+        "longDescription": "Make your videos and images sharper and larger.\n\nAttach a video or an image in the chat, or pick one you made with Hansora, and choose the size: 1080p, 2K or 4K for videos, 2K, 4K or 8K for images. Hansora Upscaler checks the file, tells you what it takes before anything starts, and upscales it when you agree.\n\nVideos can be up to 60 seconds and 50 MB, images up to 20 MB.\n\nThe sharper video or image appears in the chat when it is ready, where you can watch it, open it full size or download it.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Upscales videos to 1080p, 2K or 4K",
+          "Upscales images to 2K, 4K or 8K",
+          "Works with files attached in the chat or made with Hansora",
+          "Shows the sharper result in the chat, ready to download"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Upscale this video to 4K",
+          "Make this photo sharper in 8K",
+          "Upscale my last Hansora video"
+        ],
+        "brandColor": "#0EA5E9",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Upscale an attached image to 4K",
+              "prompt": "Upscale this photo to 4K, please.",
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With a photo attached, checks it and says what the 4K upscale takes and the result size, then asks to go ahead. After the user agrees, it starts the upscale, and the card shows the sharper image with Download when it is ready."
+            },
+            {
+              "description": "Upscale an attached video to 1080p",
+              "prompt": "This video looks blurry. Can you make it 1080p?",
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With a short low-resolution video attached, checks it and says what the 1080p upscale takes, then asks to go ahead. After the user agrees, the card shows the progress and plays the 1080p video when it is ready."
+            },
+            {
+              "description": "Upscale a video to 2K",
+              "prompt": "Upscale this clip to 2K.",
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With a short video attached, says what the 2K upscale takes for its length and asks to go ahead. After the user agrees, the card plays the 2K video when it is ready."
+            },
+            {
+              "description": "No size given",
+              "prompt": "Make this picture higher resolution.",
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With a picture attached, asks in one short line which size the user wants (2K, 4K or 8K). After the user picks one, it says what it takes, and after the user agrees, the card shows the sharper image."
+            },
+            {
+              "description": "Upscale an attached video to 4K",
+              "prompt": "Upscale my latest Hansora video to 4K.",
+              "tools_triggered": "quote_upscale, upscale_media",
+              "expected_behavior": "With the video attached, says what the 4K upscale takes and asks to go ahead. After the user agrees, the card plays the 4K video when it is ready."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Making a new image",
+              "prompt": "Draw me a picture of a cat on the moon."
+            },
+            {
+              "description": "Editing a photo",
+              "prompt": "Remove the background from this photo."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: upscale videos to 1080p, 2K or 4K and images to 2K, 4K or 8K, with the result shown in the chat."
+      }
+    }
+  }
+}

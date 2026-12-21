@@ -87,10 +87,8 @@
         <a href="/expand.html?mode=expand">Expand</a>
         <a href="/character.html">Character</a>
         <a href="/upscale.html?mode=video">Video upscale</a>
-        <a href="/lipsync.html">Lipsync Avatar</a>
         <a href="/audio.html?tool=text-to-speech">Text to speech</a>
         <a href="/audio.html?tool=voice-isolater">Voice isolater</a>
-        <a href="/audio.html?tool=voice-changer">Voice changer</a>
         <a href="/audio.html?tool=song-creation">Song Creation</a>
         <a href="/analyse.html">Hook analyse</a>
       </div>
