@@ -1,0 +1,29 @@
+/* Video templates page (uses free.css for the shared look). */
+.t-hero { padding: 14px 2px 18px; }
+.t-hero h1 { margin: 0; }
+.t-hero p { margin: 10px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.45; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { display: block; padding: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.card:active { transform: scale(.98); }
+.card canvas { display: block; width: 100%; aspect-ratio: 9 / 16; background: var(--surface-2); }
+.card span { display: block; padding: 10px 12px 2px; font-weight: 700; font-size: 15px; }
+.card small { display: block; padding: 0 12px 12px; color: var(--text-3); font-size: 12.5px; }
+
+.stage { position: relative; width: min(100%, 340px); margin: 6px auto 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 20px 50px -20px rgba(0,0,0,.8); }
+.stage canvas { display: block; width: 100%; aspect-ratio: 9 / 16; touch-action: manipulation; }
+.play { position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; cursor: pointer; }
+.hint { margin: 10px 0 0; text-align: center; color: var(--text-2); font-size: 14px; }
+.row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0 4px; }
+.count { color: var(--text-3); font-size: 13.5px; }
+.pill { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 15px Inter, sans-serif; cursor: pointer; }
+.pill.wide { width: 100%; margin-top: 10px; }
+.fields { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 18px; }
+.fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.fields input { min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 16px Inter, sans-serif; }
+.fields input:focus { outline: 2px solid var(--mid); outline-offset: 0; }
+.note { margin: 10px 0 0; text-align: center; color: var(--text-3); font-size: 12.5px; }
+#result video { display: block; width: min(100%, 340px); aspect-ratio: 9 / 16; margin: 6px auto 16px; border-radius: 20px; background: #000; }
+#result a.watch { text-decoration: none; }
+.busy { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,9,11,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.busy[hidden] { display: none; }
+.busy > div { width: min(86vw, 320px); display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
