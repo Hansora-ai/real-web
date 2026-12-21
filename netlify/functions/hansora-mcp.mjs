@@ -22,7 +22,7 @@ import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
 import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
 import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
-import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
+import { useSavedFiles, isHansoraResultLink, matchSavedFile } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
 import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
 
@@ -663,7 +663,7 @@ function editProblem(error, message, extra = {}) {
 }
 function editMessage({ error, seconds, credits, max_clips: maxClips, clip }) {
   switch (error) {
-    case 'video_missing': case 'file_needed': return 'No clips reached Hansora. Ask the user to attach the video clips and call quote_video_edit again.';
+    case 'video_missing': case 'file_needed': return 'No clips reached Hansora. Ask the user to attach the video clips (a video made with Hansora goes in hansora_video_urls instead) and call quote_video_edit again.';
     case 'too_many_clips': return `Up to ${maxClips || EDIT_MAX_CLIPS} clips can be edited at once.`;
     case 'too_long': return `The clips are ${seconds} seconds together; the editor takes up to ${EDIT_MAX_SECONDS / 60} minutes of footage. Ask the user to send fewer or shorter clips.`;
     case 'files_too_large': return 'These files are too large. Ask the user to send them at 1080p (or fewer clips at once).';
@@ -1633,17 +1633,31 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   // edited in the background (analysis, Claude's edit plan, render). Creem moderation runs before the charge.
   server.registerTool('quote_video_edit', {
     title: 'Check clips for a video edit and its price',
-    description: `Saves and measures the video clips the user attached (1 to ${EDIT_MAX_CLIPS}, up to ${EDIT_MAX_SECONDS / 60} minutes together) and returns the exact price in credits and a file_ref for start_video_edit. Nothing is charged. Pass every attached clip as video_files. After it, tell the user the credits and ask before calling start_video_edit.`,
+    description: `Saves and measures the video clips the user attached (1 to ${EDIT_MAX_CLIPS}, up to ${EDIT_MAX_SECONDS / 60} minutes together) and returns the exact price in credits and a file_ref for start_video_edit. Nothing is charged. Pass every attached clip as video_files. A video this user already made with Hansora (for example one just generated here) is passed as its result link in hansora_video_urls: never ask the user to download it and attach it again. After it, tell the user the credits and ask before calling start_video_edit.`,
     inputSchema: z.object({
-      video_files: z.array(openAIFileSchema).min(1).max(EDIT_MAX_CLIPS).describe('All video clips the user attached in ChatGPT, in the order they were attached.')
+      video_files: z.array(openAIFileSchema).max(EDIT_MAX_CLIPS).default([]).describe('All video clips the user attached in ChatGPT, in the order they were attached.'),
+      hansora_video_urls: z.array(z.string().url()).max(EDIT_MAX_CLIPS).default([]).describe("Videos this user made with Hansora: each one's result_url (link_for_user) from get_generation or list_generations, copied exactly. They come after the attached clips.")
     }).strict(),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { 'openai/fileParams': ['video_files'] }
   }, async (input) => {
     try {
       if (!editorConfigured()) return editProblem('editor_unavailable', 'The video editor is not available right now. Try again later.');
-      let links;
-      try { links = normalizeGenerationFiles({ video_files: input.video_files }).video_urls; } catch { return editProblem('not_video', 'Only video files can be edited. Ask the user to attach video clips.'); }
+      let links = [];
+      if (input.video_files.length) {
+        try { links = normalizeGenerationFiles({ video_files: input.video_files }).video_urls; } catch { return editProblem('not_video', 'Only video files can be edited. Ask the user to attach video clips.'); }
+      }
+      // Videos the user made with Hansora are used straight from their results, so the user never has to download
+      // and attach them again. Only the user's own saved results are accepted (a mistyped link is matched to the
+      // saved file); any other link must be attached as a file.
+      if (input.hansora_video_urls.length) {
+        const saved = input.hansora_video_urls.every(isHansoraResultLink) ? await getRecentResultUrls(userId, 200) : [];
+        const own = input.hansora_video_urls.map((url) => (saved.length ? matchSavedFile(url, saved) : null));
+        if (own.some((url) => !url)) return editProblem('not_own_result', 'Only videos made in this Hansora account can be passed as links. Copy the result link exactly from get_generation or list_generations; any other video must be attached as a file.');
+        links = [...links, ...own];
+      }
+      if (!links.length) return editProblem('video_missing', editMessage({ error: 'video_missing' }));
+      if (links.length > EDIT_MAX_CLIPS) return editProblem('too_many_clips', editMessage({ error: 'too_many_clips', max_clips: EDIT_MAX_CLIPS }), { max_clips: EDIT_MAX_CLIPS });
       const quoted = await quoteEdit({ userId, links });
       if (!quoted.ok) return editProblem(quoted.error, editMessage(quoted), quoted);
       return jsonText({
