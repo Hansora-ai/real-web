@@ -133,7 +133,7 @@ test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the web
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 10 }).displayedCredits, 243);
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 4.2, resolution: '480p' }).displayedCredits, 61);
   assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
-  const order = ['Our best, cinema quality: Seedance 2.5', 'Newest model, great quality, low price: HappyWan', 'Great quality, low price: Muse Video 2', 'Sharp 1080p, low price: MAGI-2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  const order = ['Our best, cinema quality: Seedance 2.6', 'Newest model, great quality, low price: HappyWan', 'Sharp 1080p, low price: MAGI-2', 'Normal quality, lowest price: Muse Video 2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
   const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
   assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
@@ -174,7 +174,7 @@ test('Muse Video 2: step 4 option, 720p price, photos only (the first opens the 
   assert.equal(quote('muse-video-2', { duration: 10 }).displayedCredits, 18);
   assert.equal(quote('muse-video-2', { duration: 45 }).settings.duration, 30);
   assert.equal(quote('muse-video-2', {}).settings.resolution, '720p');
-  assert.match(VIDEO_SELECTION_GUIDE, /   - Great quality, low price: Muse Video 2, 720p/);
+  assert.match(VIDEO_SELECTION_GUIDE, /   - Normal quality, lowest price: Muse Video 2, 720p/);
   assert.doesNotMatch(VIDEO_SELECTION_GUIDE, /High quality, smooth motion: Kling 4\.0/);
   assert.match(VIDEO_SELECTION_GUIDE, /Kling 4\.0 720p or 1080p \(high quality, smooth motion\)/);
   const text = buildGenerationPayload('muse-video-2', { prompt: 'A knight', duration: 12 }, 'u', 'r');
