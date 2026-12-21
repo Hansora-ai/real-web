@@ -15,7 +15,7 @@ test("provider cost of each run matches the owner's price sheet", () => {
   close(cost({ kind: "image", provider: "Grok", model: "grok-image", charged_cost: 0.5 }), 0.0225, "Grok image");
   close(cost({ provider: "Wan 3.0", model: "wan3.0-video", resolution: "720p", duration: 10, input_seconds: 0 }), 0.58, "Wan 720p 10 s");
   close(cost({ provider: "Wan 3.0", model: "wan3.0-video", resolution: "480p", billed_seconds: 20 }), 0.58, "Wan 480p 10 s + 10 s reference");
-  for (const [res, usd] of [["480p", 1.19], ["720p", 2.67], ["1080p", 6.43]])
+  for (const [res, usd] of [["480p", 0.99], ["720p", 2.23], ["1080p", 5.2]])
     close(cost({ provider: "Seedance 2.5", model: "doubao-seedance-2.5-face", resolution: res, duration: 10, input_seconds: 0 }), usd, `Seedance 2.5 ${res}`);
   close(cost({ provider: "Hansora Henshin", model: "doubao-seedance-2.5-face", resolution: "720p", duration: 10, input_seconds: 10 }), 3.202, "Henshin 720p");
   close(cost({ provider: "Hansora Henshin Lite", model: "kling-4.0/reference-to-video", resolution: "720p", duration: 10, input_seconds: 10 }), 1.7, "Henshin Lite 720p");
@@ -59,7 +59,7 @@ test("a day's profit, free-user cost, unused credits and what new buyers did bef
   close(t.net, 9.99 - (9.99 * 0.04 + 0.4), "money in (US card: 4% + $0.40)");
   close(t.cost_free, 0.15 + 0.135, "free users: the Grok run before buying and the free Veo run");
   close(t.cost_buyers, 0.58, "buyer: Wan after buying");
-  close(t.cost_internal, 1.19, "owner's own Seedance run");
+  close(t.cost_internal, 0.99, "owner's own Seedance run");
   close(t.expenses, 1, "$30 a month is $1 a day in November");
   // Profit follows the sale: 900 credits sold × cost per credit (too few buyer credits used to measure, so the
   // standard $0.0068), minus free users, the owner's own runs and the day's expenses. The buyer's Wan run is not
@@ -67,7 +67,7 @@ test("a day's profit, free-user cost, unused credits and what new buyers did bef
   close(t.cost_of_sold, 900 * 0.0068, "cost of the credits sold");
   // The buyer's Wan video (100 credits) really cost $0.58 against $0.68 at the average: a +$0.10 correction.
   close(t.correction, 100 * 0.0068 - 0.58, "correction for what the buyer really used");
-  close(t.profit, t.net - 900 * 0.0068 + (100 * 0.0068 - 0.58) - (0.15 + 0.135) - 1.19 - 1, "profit");
+  close(t.profit, t.net - 900 * 0.0068 + (100 * 0.0068 - 0.58) - (0.15 + 0.135) - 0.99 - 1, "profit");
   assert.equal(t.signups, 7); assert.equal(t.generators, 2); assert.equal(t.generations, 4); assert.equal(t.failed, 1);
   assert.equal(t.new_buyers, 1); assert.equal(t.credits_sold, 900); assert.equal(t.credits_used_buyers, 100);
   assert.equal(t.unused_credits_now, 800, "800 of the 900 bought credits are still unused");
@@ -118,16 +118,16 @@ test("a buyer who spends on a thin-margin model lowers the profit of the day the
     buyers: [{ user_id: buyer, email: "b@x.com", credits: 51 }], purchase_journeys: [], expenses: [], settings: {},
   };
   const r = buildProfit(snapshot, { start: "2026-11-02", end: "2026-11-02" });
-  const perCredit = (5.8 + 12.86) / 2514; // the 30-day average includes these runs: $18.66 for 2,514 credits
+  const perCredit = (5.8 + 10.4) / 2514; // the 30-day average includes these runs: $18.66 for 2,514 credits
   close(r.totals.cost_per_credit, perCredit, "average cost per credit");
-  close(r.totals.correction, 1514 * perCredit - 12.86, "the day they spend shows what the expensive model really cost");
+  close(r.totals.correction, 1514 * perCredit - 10.4, "the day they spend shows what the expensive model really cost");
   assert.ok(r.totals.correction < 0, "a thin-margin model is a negative correction");
   close(r.totals.profit, r.totals.correction, "no sales that day: only the correction");
   const b = r.buyers[0];
   const paid = 49.99 - (49.99 * 0.04 + 0.4);
   assert.equal(b.used_credits, 2514); assert.equal(b.unused, 510);
-  close(b.used_cost, 5.8 + 12.86, "what their generations really cost");
-  close(b.earned, 2514 * (paid / 5100) - (5.8 + 12.86), "profit from the credits they used");
+  close(b.used_cost, 5.8 + 10.4, "what their generations really cost");
+  close(b.earned, 2514 * (paid / 5100) - (5.8 + 10.4), "profit from the credits they used");
   close(b.expected, 510 * (paid / 5100 - perCredit), "expected profit on the credits left");
 });
 
