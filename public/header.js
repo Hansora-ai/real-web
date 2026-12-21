@@ -509,10 +509,10 @@
   const VIDEO_MENU_ITEMS = [
     { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Transform video characters' },
     { label: 'Seedance 2.5', id: 'seedance25', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cinematic video model' },
-    { label: 'Seedance 2.5 Flash', id: 'seedance25-flash', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cheaper Seedance 2.5' },
+    { label: 'HappyWan', id: 'happywan', icon: 'HW', logoUrl: '/icons/happywan.svg', note: 'Video up to 45 s with native audio', badge: 'NEW' },
     { label: 'Seedance 2.6', id: 'seedance26', icon: 'S26', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Newest Seedance, up to 4K', badge: 'NEW' },
     { label: 'Seedance 2.6 Flash', id: 'seedance26-flash', icon: 'S26', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Faster, cheaper Seedance 2.6', badge: 'NEW' },
-    { label: 'HappyWan', id: 'happywan', icon: 'HW', logoUrl: '/icons/happywan.svg', note: 'Video up to 45 s with native audio', badge: 'NEW' },
+    { label: 'Seedance 2.5 Flash', id: 'seedance25-flash', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cheaper Seedance 2.5' },
     { label: 'MAGI-2', id: 'magi-2', icon: 'M2', logoUrl: '/icons/magi.svg', note: '1080p video with native audio', badge: 'NEW' },
     { label: 'Kling 4.5', id: 'kling45', icon: 'K45', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Newest Kling, up to 45 s with sound' },
     { label: 'Muse Video 2', id: 'muse-video-2', icon: 'MV2', logoUrl: '/icons/muse.svg', note: 'Meta video with sound, from text or photos' },

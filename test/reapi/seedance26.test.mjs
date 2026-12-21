@@ -75,7 +75,7 @@ test('Seedance 2.6 is wired into the run functions, menus and pages (NEW)', () =
   for (const id of ['kling45', 'muse-video-2', 'kling40-flash']) assert.doesNotMatch(header, new RegExp(`id: '${id}'.*badge: 'NEW'`));
   for (const suffix of ['', '_ru', '_arm']) {
     const page = read(`public/search-models${suffix}.html`);
-    assert.match(page, /VIDEO_MODEL_ORDER = \['seedance25', 'seedance25-flash', 'seedance26', 'seedance26-flash', 'happywan', 'magi-2'/);
+    assert.match(page, /VIDEO_MODEL_ORDER = \['seedance25', 'happywan', 'seedance26', 'seedance26-flash', 'seedance25-flash', 'magi-2'/);
     assert.match(page, /id: 'seedance26', name: 'Seedance 2\.6'[\s\S]*?endpoint: '\/\.netlify\/functions\/run-seedance-26'[\s\S]*?resolutionOptions: \['720p','1080p','4k'\][\s\S]*?isNew: true/);
     assert.match(page, /id: 'seedance26-flash', name: 'Seedance 2\.6 Flash'[\s\S]*?endpoint: '\/\.netlify\/functions\/run-seedance-26-flash'[\s\S]*?isNew: true/);
     assert.match(page, /'seedance26', 'seedance26-flash'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
