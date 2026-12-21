@@ -7,7 +7,7 @@
   const RU_SUCCESS_URL = 'https://hansora.co/russian-payment-success.html';
 
   // Prices per action in ⚡. Must match lib/automation/billing.mjs (automationPrices and AUTOMATION_PLANS).
-  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1, commentRun: 1, voiceMinute: 10 };
+  const PAYG_RATES = { aiReply: 1.2, mediaReply: 2, voiceReply: 1.5, commentRun: 1, voiceMinute: 10 };
   const PAYG_DISCOUNT = 0.3; // shown as the pay-as-you-go sale, like the Hansora Creative pricing page
 
   // Pay as you go: the same packs and products as the Hansora Creative pricing page, because credits are one shared
