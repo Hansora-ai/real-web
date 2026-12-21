@@ -8,11 +8,11 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
   const margins = { '480p': .18, '720p': .16, '1080p': .15, '4k': .15 };
-  // Seedance 2.5 without a reference video at 480p/720p: the prices customers paid before the reAPI
-  // switch (170 / 380 displayed credits for 10 seconds), which leaves a healthy margin at the reAPI cost.
-  const seedance25Margins = { '480p': .297, '720p': .297 };
+  // Seedance 2.5 without a reference video: 25% margin on reAPI's doubao-seedance-2.5-face rates
+  // (rate card checked 2026-12-21).
+  const seedance25Margins = { '480p': .25, '720p': .25, '1080p': .25 };
   const rates = {
-    seedance25: { text: { '480p': .119, '720p': .267, '1080p': .643 }, video: { '480p': .072, '720p': .161, '1080p': .384 } },
+    seedance25: { text: { '480p': .099, '720p': .223, '1080p': .52 }, video: { '480p': .072, '720p': .161, '1080p': .384 } },
     seedance20: { text: { '480p': .072, '720p': .154, '1080p': .383, '4k': .780 }, video: { '480p': .044, '720p': .094, '1080p': .233, '4k': .480 } },
     fast: { text: { '480p': .057, '720p': .121 }, video: { '480p': .033, '720p': .073 } }
   };

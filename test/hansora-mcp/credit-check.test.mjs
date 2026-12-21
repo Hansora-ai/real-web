@@ -190,7 +190,7 @@ test('if the first video is refused by its model, the next model in line is star
 
 test('a video price the balance does not cover is marked so ChatGPT does not show it', async () => {
   const pricey = (await callTool('quote_generation', { model_id: 'seedance25', duration: 10, resolution: '720p' }, { credits: 3 })).result.structuredContent;
-  assert.equal(pricey.credits, 380);
+  assert.equal(pricey.credits, 298);
   assert.equal(pricey.fits_balance, false);
   assert.equal(pricey.credits_available, 30);
   assert.match(pricey.next_step, /do not show it to them/);
@@ -1464,9 +1464,9 @@ test('a credit refusal shows the real price of the model that will be used, and 
   assert.equal(submitted.length, 0);
   const value = result.structuredContent;
   assert.equal(value.credits_available, 10);
-  assert.equal(value.credits_required, 228);
+  assert.equal(value.credits_required, 179);
   assert.equal(value.lowest_price_video, undefined);
-  assert.match(value.next_step, /this request needs 228 Hansora credits and their balance is 10 credits/);
+  assert.match(value.next_step, /this request needs 179 Hansora credits and their balance is 10 credits/);
   assert.equal(value.account_url, 'https://hansora.co/?from=chatgpt_credits');
   assert.ok(value.next_step.includes('"Your Hansora balance and account are at [hansora.co](https://hansora.co/?from=chatgpt_credits)."'));
   assert.doesNotMatch(JSON.stringify(result), /buy|purchase|top.?up|upgrade|subscribe/i);
@@ -1490,7 +1490,7 @@ test('with too few credits after an expensive model, a simple request also hears
   // The owner's test on 8 Nov: a 6-second cosmos documentary, last video Seedance 2.5, 10 credits.
   const { result } = await callTool('create_generation', { model_id: 'seedance25', prompt: 'A 6 second documentary about the cosmos', duration: 6, resolution: '720p' }, { credits: 1, rest: returningUser });
   const value = result.structuredContent;
-  assert.equal(value.credits_required, 228);
+  assert.equal(value.credits_required, 179);
   assert.deepEqual(value.simple_video_option, { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18 });
   assert.match(value.next_step, /a simple video like this can also be made with Grok Video, 720p, for 18 credits, while Seedance 2\.5 matches the quality of their last video\. Do not start either one\./);
   assert.ok(value.next_step.includes('hansora.co/?from=chatgpt_credits'));
@@ -1512,7 +1512,7 @@ test('fewer round trips: list_models brings the account, a Seedance/Kling quote 
   assert.equal('account' in images.result.structuredContent, false);
 
   const seedance = await callTool('quote_generation', { model_id: 'seedance25', duration: 6, resolution: '720p' }, { credits: 1 });
-  assert.equal(seedance.result.structuredContent.credits, 228);
+  assert.equal(seedance.result.structuredContent.credits, 179);
   assert.deepEqual(seedance.result.structuredContent.simple_video_option, { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18 });
   const grok = await callTool('quote_generation', { model_id: 'grok-video', duration: 6, resolution: '720p' }, { credits: 1 });
   assert.equal(grok.result.structuredContent.simple_video_option, undefined);
