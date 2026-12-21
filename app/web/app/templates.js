@@ -1,114 +1,148 @@
-// Video templates: choose a design, add photos, change the text, save an MP4. Everything runs on the phone.
-import { W, H, loadFonts, drawFrame, slotAt } from '/app/templates/engine.mjs';
-import { TEMPLATES, byId, defaults } from '/app/templates/library.mjs';
+// Video templates: choose a template, swap in your photos or videos, change the text, save an MP4 with music.
+// Everything runs on the phone.
+import { W, H, loadFonts, drawFrame } from '/app/templates/engine.mjs';
+import { TEMPLATES, byId, defaults, MEDIA_BASE } from '/app/templates/library.mjs';
 import { exportTemplate, cancelExport } from '/app/templates/export.mjs';
+import { sample, fromFile, release, previewSource, pauseAll } from '/app/templates/media.mjs';
 
 const $ = (id) => document.getElementById(id);
-let tpl = null, media = {}, values = {}, playing = false, startAt = 0, pickSlot = null, resultUrl = null;
 const ctx = $('canvas').getContext('2d');
+ctx.setTransform($('canvas').width / W, 0, 0, $('canvas').height / H, 0, 0);
+let tpl = null, items = {}, values = {}, playing = false, startAt = 0, pausedAt = 0, pickSlot = null, resultUrl = null, raf = 0;
+const music = new Audio(); music.loop = true; music.preload = 'auto';
 
-// ---------- Gallery: every card plays its template with sample colours ----------
-const cards = [];
-function sampleMedia(t) {
-  const out = {}, hues = [18, 200, 140, 330, 40, 260, 170, 0, 90, 220, 300, 60];
-  t.slots.forEach((s, i) => {
-    const c = document.createElement('canvas'); c.width = 300; c.height = 300;
-    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 300, 300);
-    gr.addColorStop(0, `hsl(${hues[i % 12]} 45% 62%)`); gr.addColorStop(1, `hsl(${(hues[i % 12] + 40) % 360} 40% 38%)`);
-    g.fillStyle = gr; g.fillRect(0, 0, 300, 300);
-    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(210, 90, 46, 0, 7); g.fill();
-    out[s] = c;
-  });
-  return out;
-}
+// ---------- Gallery ----------
+const categories = ['All', ...new Set(TEMPLATES.map((t) => t.category))];
+let category = 'All';
 function buildGallery() {
-  for (const t of TEMPLATES) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'card';
-    const c = document.createElement('canvas'); c.width = 270; c.height = 480;
-    b.append(c, Object.assign(document.createElement('span'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: `${t.category} · ${t.slots.length} photo${t.slots.length > 1 ? 's' : ''} · ${t.duration}s` }));
+  $('chips').replaceChildren(...categories.map((c) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(c === category));
+    b.addEventListener('click', () => { category = c; buildGallery(); });
+    return b;
+  }));
+  $('grid').replaceChildren(...TEMPLATES.filter((t) => category === 'All' || t.category === category).map((t) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.setAttribute('aria-label', t.name);
+    const v = document.createElement('video');
+    Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, preload: 'metadata', poster: `${MEDIA_BASE}previews/${t.id}.jpg` });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.src = `${MEDIA_BASE}previews/${t.id}.mp4`;
+    const len = Object.assign(document.createElement('span'), { className: 'len', textContent: t.duration + 's' });
+    const cap = document.createElement('div'); cap.className = 'cap';
+    const kinds = t.slots.length === 1 ? '1 clip' : `${t.slots.length} clips`;
+    cap.append(Object.assign(document.createElement('span'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: `${t.category} · ${kinds}` }));
+    b.append(v, len, cap);
     b.addEventListener('click', () => openEditor(t.id));
-    $('grid').append(b);
-    const g = c.getContext('2d'); g.scale(270 / W, 480 / H);
-    cards.push({ t, g, media: sampleMedia(t), values: defaults(t) });
-  }
-  const t0 = performance.now();
-  (function loop(now) {
-    if (!$('gallery').hidden) for (const k of cards) drawFrame(k.g, k.t, k.media, k.values, ((now - t0) / 1000) % k.t.duration);
-    requestAnimationFrame(loop);
-  })(t0);
+    return b;
+  }));
+  // Only previews on screen play (saves battery on long lists).
+  const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target.querySelector('video'); if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.2 });
+  document.querySelectorAll('.card').forEach((c) => io.observe(c));
 }
 
 // ---------- Editor ----------
-function openEditor(id) {
-  tpl = byId(id); media = {}; values = defaults(tpl);
+async function openEditor(id) {
+  tpl = byId(id); values = defaults(tpl);
+  for (const it of Object.values(items)) release(it);
+  items = {};
   $('barTitle').textContent = tpl.name;
   $('fields').replaceChildren(...tpl.fields.map((f) => {
     const label = document.createElement('label'); label.textContent = f.label;
-    const input = document.createElement('input'); input.value = f.value; input.maxLength = f.max || 40; input.enterKeyHint = 'done';
-    input.addEventListener('input', () => { values[f.key] = input.value; if (!playing) still(); });
+    const multi = f.value.includes('\n');
+    const input = document.createElement(multi ? 'textarea' : 'input');
+    input.value = f.value; input.maxLength = f.max || 40; if (!multi) input.enterKeyHint = 'done';
+    input.addEventListener('input', () => { values[f.key] = input.value; if (!playing) draw(); });
     label.append(input); return label;
   }));
-  show('editor'); history.pushState({ v: 'editor' }, ''); updateCount(); still();
+  show('editor'); history.pushState({ v: 'editor' }, '');
+  music.src = MEDIA_BASE + tpl.music;
+  pausedAt = Math.min(tpl.duration - 0.5, 3);
+  renderSlots();
+  await Promise.all(tpl.slots.map(async (s) => { items[s.id] = await sample(s.sample).catch(() => null); }));
+  renderSlots();
+  setPlaying(true, 0);
 }
-function show(view) { for (const v of ['gallery', 'editor', 'result']) $(v).hidden = v !== view; window.scrollTo(0, 0); if (view === 'gallery') $('barTitle').textContent = 'Video templates'; }
-function still() { drawFrame(ctx, tpl, media, values, tpl.duration - 0.4, 'edit'); }
-function updateCount() {
-  const n = tpl.slots.filter((s) => media[s]).length;
-  $('count').textContent = `${n} of ${tpl.slots.length} photos`;
-  $('hint').textContent = n < tpl.slots.length ? 'Tap the grey places to add photos.' : 'Tap a photo to change it.';
+function show(view) {
+  for (const v of ['gallery', 'editor', 'result']) $(v).hidden = v !== view;
+  window.scrollTo(0, 0);
+  if (view === 'gallery') $('barTitle').textContent = 'Video templates';
+  document.querySelectorAll('.card video').forEach((v) => (view === 'gallery' ? v.play().catch(() => {}) : v.pause()));
 }
-function setPlaying(on) {
-  playing = on; $('play').textContent = on ? '❚❚' : '▶'; $('play').setAttribute('aria-label', on ? 'Pause preview' : 'Play preview');
-  if (on) { startAt = performance.now(); requestAnimationFrame(tick); } else still();
+function renderSlots() {
+  $('slots').replaceChildren(...tpl.slots.map((s) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.setAttribute('aria-label', `Replace ${s.label}`);
+    const c = document.createElement('canvas'); c.width = 168; c.height = 298;
+    const it = items[s.id];
+    if (it) {
+      const g = c.getContext('2d'), iw = it.kind === 'video' ? it.el.videoWidth : it.w, ih = it.kind === 'video' ? it.el.videoHeight : it.h;
+      const k = Math.max(168 / iw, 298 / ih); try { g.drawImage(it.el, (168 - iw * k) / 2, (298 - ih * k) / 2, iw * k, ih * k); } catch {}
+    }
+    const tag = Object.assign(document.createElement('span'), { className: 'tag' + (it && !it.sample ? ' mine' : ''), textContent: it && !it.sample ? 'Yours' : 'Sample' });
+    b.append(c, tag, Object.assign(document.createElement('small'), { textContent: s.label }));
+    b.addEventListener('click', () => { pickSlot = s.id; $('file').value = ''; $('file').click(); });
+    return b;
+  }));
+  const mine = tpl.slots.filter((s) => items[s.id] && !items[s.id].sample).length;
+  $('hint').textContent = mine ? `${mine} of ${tpl.slots.length} replaced. Tap a picture to change it.` : 'Tap a picture to replace the sample with yours.';
 }
-function tick(now) {
-  if (!playing || $('editor').hidden) return;
-  drawFrame(ctx, tpl, media, values, ((now - startAt) / 1000) % tpl.duration, 'export');
-  requestAnimationFrame(tick);
-}
-$('play').addEventListener('click', () => setPlaying(!playing));
 
-async function loadImage(file) {
-  // Downscale big phone photos once, so preview and export stay fast and light on memory.
-  const bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) throw Error('bad');
-  const s = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-  if (s === 1) return bmp;
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  return c;
+const now = () => (playing ? ((performance.now() - startAt) / 1000) % tpl.duration : pausedAt);
+const src = () => previewSource(items, { playing: () => playing, onSeeked: () => { if (!playing) draw(); } });
+function draw() {
+  if (!tpl) return;
+  const t = now();
+  drawFrame(ctx, tpl, src(), values, t, 'edit');
+  $('scrub').style.width = (100 * t / tpl.duration) + '%';
 }
-async function useFiles(files, slots) {
-  for (let i = 0; i < files.length && i < slots.length; i++) {
-    try { media[slots[i]] = await loadImage(files[i]); } catch { alert('This photo could not be opened. Please choose another one.'); }
+let lastT = 0;
+function loop() {
+  if (!playing || $('editor').hidden) return;
+  const t = now();
+  if (t < lastT) { music.currentTime = 0; } // looped
+  lastT = t;
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+function setPlaying(on, from) {
+  cancelAnimationFrame(raf);
+  playing = on;
+  $('play').textContent = on ? '❚❚' : '▶'; $('play').setAttribute('aria-label', on ? 'Pause preview' : 'Play preview');
+  if (on) {
+    const t = from ?? pausedAt; startAt = performance.now() - t * 1000; lastT = t;
+    music.currentTime = t; music.play().catch(() => {});
+    raf = requestAnimationFrame(loop);
+  } else {
+    pausedAt = now(); music.pause(); pauseAll(items); draw();
   }
-  updateCount(); if (!playing) still();
 }
-$('canvas').addEventListener('click', (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  const slot = slotAt(tpl, (e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
-  if (!slot) return;
-  pickSlot = slot; $('file').value = ''; $('file').click();
-});
+$('play').addEventListener('click', () => setPlaying(!playing, playing ? undefined : (pausedAt >= tpl.duration - 0.4 ? 0 : pausedAt)));
+$('canvas').addEventListener('click', () => setPlaying(!playing));
+
+async function useFiles(files, slots) {
+  const was = playing; if (was) setPlaying(false);
+  for (let i = 0; i < files.length && i < slots.length; i++) {
+    try { const it = await fromFile(files[i]); release(items[slots[i]]); items[slots[i]] = it; }
+    catch (e) { alert(e.message || 'This file could not be opened. Please choose another one.'); }
+  }
+  renderSlots(); setPlaying(true, 0);
+}
 $('file').addEventListener('change', () => { if ($('file').files[0] && pickSlot) useFiles([$('file').files[0]], [pickSlot]); });
 $('addAll').addEventListener('click', () => { $('files').value = ''; $('files').click(); });
 $('files').addEventListener('change', () => {
-  const empty = tpl.slots.filter((s) => !media[s]);
-  useFiles([...$('files').files], empty.length ? empty : tpl.slots);
+  const samples = tpl.slots.filter((s) => !items[s.id] || items[s.id].sample).map((s) => s.id);
+  useFiles([...$('files').files], samples.length ? samples : tpl.slots.map((s) => s.id));
 });
 
 // ---------- Export ----------
 $('make').addEventListener('click', async () => {
-  const missing = tpl.slots.filter((s) => !media[s]).length;
-  if (missing && !confirm(`${missing} photo place${missing > 1 ? 's are' : ' is'} still empty. Save the video anyway?`)) return;
+  const samples = tpl.slots.filter((s) => !items[s.id] || items[s.id].sample).length;
+  if (samples === tpl.slots.length && !confirm('You have not added your own photos or videos yet. Save the video with the samples?')) return;
   setPlaying(false);
-  $('busy').hidden = false; $('bar').style.width = '0%';
+  $('busy').hidden = false; $('bar').style.width = '0%'; $('pct').textContent = '0%';
   try {
-    const blob = await exportTemplate(tpl, media, values, (p) => { $('bar').style.width = Math.round(p * 100) + '%'; });
+    const blob = await exportTemplate(tpl, items, values, (p) => { $('bar').style.width = Math.round(p * 100) + '%'; $('pct').textContent = Math.round(p * 100) + '%'; });
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
-    $('video').src = resultUrl; $('save').href = resultUrl;
-    $('save').download = `hansora-${tpl.id}.mp4`;
+    $('video').src = resultUrl; $('save').href = resultUrl; $('save').download = `hansora-${tpl.id}.mp4`;
     show('result'); history.pushState({ v: 'result' }, '');
     $('video').play().catch(() => {});
   } catch (e) {
@@ -118,9 +152,9 @@ $('make').addEventListener('click', async () => {
 $('cancel').addEventListener('click', cancelExport);
 $('again').addEventListener('click', () => history.back());
 
-// ---------- Back button ----------
+// ---------- Back ----------
 window.addEventListener('popstate', () => {
-  if (!$('result').hidden) { $('video').pause(); show('editor'); $('barTitle').textContent = tpl.name; still(); }
+  if (!$('result').hidden) { $('video').pause(); show('editor'); $('barTitle').textContent = tpl.name; setPlaying(true, 0); }
   else if (!$('editor').hidden) { setPlaying(false); show('gallery'); }
 });
 $('back').addEventListener('click', () => {
@@ -129,8 +163,9 @@ $('back').addEventListener('click', () => {
     if (window.HansoraLeave) window.HansoraLeave(go, true); else go();
   } else history.back();
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); });
 
-await loadFonts();
 buildGallery();
+await loadFonts();
 const start = new URLSearchParams(location.search).get('t');
 if (start && byId(start)) openEditor(start);

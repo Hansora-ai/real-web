@@ -19,37 +19,39 @@
   <!-- 1. Choose a template -->
   <section id="gallery">
     <header class="t-hero">
-      <h1>Video templates.<br><span>Add photos, done.</span></h1>
-      <p>Pick a design, add your photos, change the text and save a ready video for Stories, Reels or TikTok.</p>
+      <h1>Video templates.<br><span>Your photos, epic edits.</span></h1>
+      <p>Pick a template, swap in your photos or videos, change the words and save a ready video with music for Reels, TikTok or Stories.</p>
     </header>
+    <div class="chips" id="chips" role="tablist" aria-label="Categories"></div>
     <div class="grid" id="grid"></div>
   </section>
 
   <!-- 2. Edit -->
   <section id="editor" hidden>
-    <div class="stage"><canvas id="canvas" width="1080" height="1920" aria-label="Template preview. Tap a photo place to add a photo."></canvas>
-      <button class="play" id="play" type="button" aria-label="Play preview">▶</button>
+    <div class="stage">
+      <canvas id="canvas" width="720" height="1280" aria-label="Template preview"></canvas>
+      <button class="play" id="play" type="button" aria-label="Pause preview">❚❚</button>
+      <div class="scrub"><i id="scrub"></i></div>
     </div>
-    <p class="hint" id="hint">Tap the grey places to add photos.</p>
-    <div class="row">
-      <button class="pill" id="addAll" type="button">Add photos</button>
-      <span class="count" id="count"></span>
-    </div>
+    <div class="sect"><b>Your photos &amp; videos</b><button class="link" id="addAll" type="button">Add several</button></div>
+    <p class="hint" id="hint">Tap a picture to replace the sample with yours.</p>
+    <div class="slots" id="slots"></div>
+    <div class="sect"><b>Text</b></div>
     <div class="fields" id="fields"></div>
     <button class="watch" id="make" type="button"><span>Save video</span></button>
-    <p class="note">Your photos stay on your phone. The video is made on your phone too.</p>
+    <p class="note">Made on your phone. Your photos and videos are not uploaded.</p>
   </section>
 
   <!-- 3. Result -->
   <section id="result" hidden>
-    <video id="video" playsinline controls loop muted></video>
+    <video id="video" playsinline controls loop></video>
     <a class="watch" id="save" download="hansora-template.mp4"><span>Save to gallery</span></a>
     <button class="pill wide" id="again" type="button">Edit again</button>
   </section>
 
-  <div class="busy" id="busy" hidden><div><b>Making your video…</b><div class="meter"><i id="bar"></i></div><button class="pill" id="cancel" type="button">Cancel</button></div></div>
-  <input type="file" id="file" accept="image/*" hidden>
-  <input type="file" id="files" accept="image/*" multiple hidden>
+  <div class="busy" id="busy" hidden><div><b>Making your video…</b><div class="meter"><i id="bar"></i></div><small id="pct">0%</small><button class="pill" id="cancel" type="button">Cancel</button></div></div>
+  <input type="file" id="file" accept="image/*,video/*" hidden>
+  <input type="file" id="files" accept="image/*,video/*" multiple hidden>
 </div>
 <script type="module" src="/app/templates.js"></script>
 </body>
