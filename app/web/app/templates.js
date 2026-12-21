@@ -84,7 +84,7 @@ function openPreview(x, push = true) {
   v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   $('pvSound').textContent = v.muted ? '🔇' : '🔊';
   $('pvCat').textContent = x.category; $('pvName').textContent = x.name;
-  $('pvInfo').textContent = `Choose ${x.min === x.max ? x.min : `${x.min} to ${x.max}`} photos or videos`;
+  $('pvInfo').textContent = `Choose exactly ${x.max} photos or videos`;
   show('preview', push);
 }
 $('pvClose').addEventListener('click', goBack);
@@ -98,11 +98,13 @@ $('sampleBtn').addEventListener('click', async () => {
 
 // ---------- 3. Choose clips ----------
 let pickMode = 'start';
+const MAX_FILE = 400 * 1024 * 1024; // one huge video would run the phone out of memory
 function clearPicks() { for (const it of picks) if (!project?.shots.some((s) => s.item === it)) release(it); picks = []; }
 async function readFiles(files, limit) {
   const out = [], list = [...files].slice(0, limit);
-  if (files.length > limit) toast(`This template takes up to ${tpl.max} clips. The first ${limit} were added.`);
+  if (files.length > limit) toast(`This template takes exactly ${tpl.max} clips. Only the first ${limit} were added.`);
   for (const f of list) {
+    if (f.size > MAX_FILE) { toast(`${f.name || 'A file'} is too big (over 400 MB) and was skipped.`); continue; }
     try {
       const it = await fromFile(f);
       if (it.kind === 'video') await new Promise((r) => { const v = it.el; v.addEventListener('seeked', r, { once: true }); v.currentTime = Math.min(0.5, (it.duration || 1) / 3); setTimeout(r, 1500); });
@@ -131,7 +133,7 @@ $('files').addEventListener('change', async (e) => {
 function renderPicks() {
   const n = picks.length, ok = n >= tpl.min;
   $('pickCount').textContent = `${n} / ${tpl.max}`;
-  $('pickHint').textContent = ok ? 'Looks good. Tap Generate and the edit is made for you.' : `Add ${tpl.min - n} more (this template needs ${tpl.min} to ${tpl.max}).`;
+  $('pickHint').textContent = ok ? 'Looks good. Tap Generate and the edit is made for you.' : `Add ${tpl.max - n} more (this template takes exactly ${tpl.max}).`;
   $('genBtn').disabled = !ok; $('genBtn').classList.toggle('accent', ok);
   const tiles = picks.map((it, i) => {
     const d = document.createElement('div'); d.className = 'pick-item';

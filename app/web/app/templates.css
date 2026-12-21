@@ -107,3 +107,5 @@
 .busy > div { width: min(320px, 84vw); display: flex; flex-direction: column; gap: 12px; text-align: center; padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 .busy small { color: var(--text-2); }
 a.watch { text-decoration: none; }
+/* The website's phone bottom bar must never cover this full-screen tool. */
+.hs-bottom-nav, .auto-bottom-nav { display: none !important; }

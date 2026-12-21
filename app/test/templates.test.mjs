@@ -14,7 +14,7 @@ test('every template is complete: samples, music, preview, clip limits, text fie
   for (const t of TEMPLATES) {
     assert.ok(t.id && !ids.has(t.id), `unique id ${t.id}`); ids.add(t.id);
     assert.ok(t.name && t.category && typeof t.draw === 'function', t.id);
-    assert.ok(t.min >= 1 && t.max >= t.min && t.samples.length >= t.min && t.samples.length <= t.max, `${t.id}: clip limits`);
+    assert.ok(t.min >= 1 && t.min === t.max && t.samples.length === t.max, `${t.id}: takes an exact number of clips, the same as its samples`);
     assert.ok(t.shot > 0 && t.intro >= 0 && t.outro >= 0, `${t.id}: timing`);
     assert.ok(existsSync(media + t.music), `${t.id}: music ${t.music}`);
     assert.ok(existsSync(`${media}previews/${t.id}.mp4`) && existsSync(`${media}previews/${t.id}.jpg`), `${t.id}: gallery preview`);
