@@ -1107,6 +1107,26 @@ function switchNote({ from, to, credits, reason }) {
   return sentences.join(' ');
 }
 
+// One line of list_generations. Only what the assistant needs to find and use a result: hosts such as Codex cut
+// long tool answers, and the full rows (every internal detail) pushed most result links out of what the model saw.
+export function listedGeneration(generation) {
+  const meta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
+  const raw = generation?.result_url ? 'ready' : String(meta.status || 'processing');
+  const status = /(fail|error|refund|cancel)/i.test(raw) ? 'failed' : raw;
+  const prompt = String(generation?.prompt || '');
+  const urls = Array.isArray(meta.result_urls) ? meta.result_urls.filter((url) => typeof url === 'string' && url) : [];
+  return {
+    run_id: String(meta.run_id || ''),
+    status,
+    media_type: String(meta.media_type || generation?.kind || ''),
+    model_name: displayModelName(generation),
+    prompt: prompt.length > 300 ? `${prompt.slice(0, 300)}…` : prompt,
+    result_url: generation?.result_url || null,
+    ...(urls.length > 1 ? { result_urls: urls } : {}),
+    created_at: generation?.created_at
+  };
+}
+
 function displayModelName(generation) {
   const meta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
   for (const id of [meta.model_id, meta.engine, meta.model]) {
@@ -2412,7 +2432,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ limit, status }) => {
-    try { return jsonText({ generations: (await listGenerations(userId, limit, status)).map(publicGeneration) }); } catch (error) { return toolError(error); }
+    try { return jsonText({ generations: (await listGenerations(userId, limit, status)).map(listedGeneration) }); } catch (error) { return toolError(error); }
   });
 
   return server;
