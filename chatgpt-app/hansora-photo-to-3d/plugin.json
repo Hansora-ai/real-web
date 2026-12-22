@@ -70,31 +70,31 @@
               "description": "Turn a photo into a 3D model",
               "prompt": "Turn this photo into a 3D model.",
               "tools_triggered": "quote_3d_model, start_3d_model",
-              "expected_behavior": "With a photo of an object attached, says what the 3D model takes with the standard choices (medium quality, colours, GLB) and asks to go ahead. After the user agrees, the card shows the progress and then the 3D model, which can be turned and zoomed in the card, opened in a full 3D viewer and downloaded."
+              "expected_behavior": "With a photo of an object attached, says what the 3D model takes with the standard choices (medium quality, colours, GLB) and asks to go ahead. After the user agrees, the card shows the progress and then the 3D model, which can be turned and zoomed inside the card, with Download and Open 3D viewer buttons."
             },
             {
               "description": "STL file for 3D printing",
               "prompt": "Make an STL file from this photo for 3D printing.",
               "tools_triggered": "quote_3d_model, start_3d_model",
-              "expected_behavior": "With a photo of an object attached, says that STL is a plain shape without colours and what the model takes, and asks to go ahead. After the user agrees, the card shows the grey 3D shape and Download gives an STL file."
+              "expected_behavior": "With a photo of an object attached, says that STL is a plain shape without colours and what the model takes, and asks to go ahead. After the user agrees, the card shows the grey 3D shape, which can be turned inside the card, with a Download button for the STL file."
             },
             {
               "description": "Several photos from different sides",
               "prompt": "Make a 3D model from these two photos. The first one is the front and the second one is the back.",
               "tools_triggered": "quote_3d_model, start_3d_model",
-              "expected_behavior": "With two photos of the same object attached, uses the first as the front and the second as the back, says what the model takes and asks to go ahead. After the user agrees, the card shows the 3D model built from both sides."
+              "expected_behavior": "With two photos of the same object attached, uses the first as the front and the second as the back, says what the model takes and asks to go ahead. After the user agrees, the card shows the 3D model built from both sides, which can be turned inside the card."
             },
             {
               "description": "High quality with 8K colours",
               "prompt": "Make a high quality 3D model of this with 8K textures.",
               "tools_triggered": "quote_3d_model, start_3d_model",
-              "expected_behavior": "With a photo of an object attached, chooses high quality with 8K colours, says what the model takes and asks to go ahead. After the user agrees, the card shows the detailed 3D model with Download."
+              "expected_behavior": "With a photo of an object attached, chooses high quality with 8K colours, says what the model takes and asks to go ahead. After the user agrees, the card shows the detailed 3D model, which can be turned inside the card, with a Download button."
             },
             {
               "description": "USDZ file for AR",
               "prompt": "I need this object as a USDZ file for AR.",
               "tools_triggered": "quote_3d_model, start_3d_model",
-              "expected_behavior": "With a photo of an object attached, chooses the USDZ file format, says what the model takes and asks to go ahead. After the user agrees, the card shows the 3D model and Download gives a USDZ file."
+              "expected_behavior": "With a photo of an object attached, chooses the USDZ file format, says what the model takes and asks to go ahead. After the user agrees, the card shows the 3D model, which can be turned inside the card, with a Download button for the USDZ file."
             }
           ],
           "negative": [
