@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.22-3';
+  var HANSORA_BUILD = '2026.12.22-4';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): ON in the Android app only. The server's free_gen_settings can still turn it off.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
@@ -23,8 +23,9 @@
   var FREE_GEN_ON = native && Cap.getPlatform() === 'android'; // iPhone has no ad unit yet
   try {
     var freePreview = new URLSearchParams(location.search).get('preview');
-    if (/^\/app\/free\.html$/.test(location.pathname) && freePreview === '1') localStorage.setItem('hansora.freeGen.preview', '1');
-    if (/^\/app\/free\.html$/.test(location.pathname) && freePreview === '0') localStorage.removeItem('hansora.freeGen.preview');
+    // Any app page with ?preview=1 (e.g. the Netlify preview link of the home page) shows them too.
+    if (freePreview === '1') localStorage.setItem('hansora.freeGen.preview', '1');
+    if (freePreview === '0') localStorage.removeItem('hansora.freeGen.preview');
   } catch (_) {}
   window.HansoraFreeGen = {
     visible: function () {

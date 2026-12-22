@@ -69,7 +69,7 @@ function buildGallery() {
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.src = `${MEDIA_BASE}previews/${x.id}.mp4`;
     cardObserver ? cardObserver.observe(v) : v.play().catch(() => {});
     const cap = document.createElement('div'); cap.className = 'cap';
-    cap.append(Object.assign(document.createElement('span'), { textContent: x.name }), Object.assign(document.createElement('small'), { textContent: `${x.category} · ${clipsLabel(x)}` }));
+    cap.append(Object.assign(document.createElement('span'), { textContent: x.name }), Object.assign(document.createElement('small'), { textContent: `${clipsLabel(x)} · 1 ad or 20⚡` }));
     b.append(v, cap);
     b.addEventListener('click', () => openPreview(x));
     return b;

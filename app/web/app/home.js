@@ -95,7 +95,7 @@
   // ---- Video templates (made on the phone, no server): the first ones, each opens straight in its preview.
   fill('ahVidTplSec', 'ahVidTpls', [['monthly-dump', 'Monthly dump'], ['film-roll', 'Film roll'], ['product-mosaic', 'Product mosaic'],
     ['puzzle', 'Puzzle reveal'], ['christmas-card', 'Christmas card'], ['editorial', 'Editorial']].map(function (t) {
-    return { href: '/app/templates.html?t=' + t[0], label: 'Video template: ' + t[1], tag: '🎬 ' + t[1], go: 'Use template',
+    return { href: '/app/templates.html?t=' + t[0], label: 'Video template: ' + t[1], tag: '🎬 ' + t[1], go: '1 ad or 20⚡',
       poster: 'https://hansora.co/templates-media/previews/' + t[0] + '.jpg', video: 'https://hansora.co/templates-media/previews/' + t[0] + '.mp4' };
   }));
   skeleton('ahTrendSec', 'ahTrends'); skeleton('ahTmplSec', 'ahTemplates');
@@ -116,7 +116,7 @@
     .then(function (r) { if (!r.ok) throw Error('templates'); return r.json(); })
     .then(function (data) {
       var items = ((data && data.templates) || []).filter(function (t) { return isId(t.id) && (safe(t.preview_url) || safe(t.video_url)); }).slice(0, 10).map(function (t) {
-        return { href: '/henshin.html?template=' + encodeURIComponent(t.id), label: 'Use this motion template', tag: '✨ Template', go: 'Use template',
+        return { href: '/henshin.html?template=' + encodeURIComponent(t.id), label: 'Use this motion template', tag: '✨ Template', go: '1 ad or 20⚡',
           poster: safe(t.poster_url), video: safe(t.preview_url) || safe(t.video_url) };
       });
       if (items.length) fill('ahTmplSec', 'ahTemplates', items); else hide('ahTmplSec');
