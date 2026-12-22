@@ -5134,7 +5134,10 @@ async function __mjFetchNbCheck(params){
       actionStatus.className = 'preview-action-status';
     }
     document.body.style.overflow = '';
+    // Opened from the Free generations page (?open=…): closing goes back there.
+    if (openedFromLink) { openedFromLink = false; if (window.history.length > 1) window.history.back(); }
   }
+  let openedFromLink = false;
 
   function previewCreatedLabel(value) {
     if (!value) return '-';
@@ -5229,6 +5232,16 @@ async function __mjFetchNbCheck(params){
   // expose
   window.openPreview = open;
   window.closePreview = close;
+
+  // The Free generations page opens its results in this same preview: ?open=<result url>&kind=image|video&prompt=…
+  // Only Hansora's own storage links are opened.
+  (function () {
+    const q = new URLSearchParams(location.search), link = q.get('open') || '';
+    if (!/^https:\/\/qmaealblegvcwodlmeht\.supabase\.co\/storage\/v1\/object\/public\//.test(link)) return;
+    const kind = q.get('kind') === 'video' ? 'video' : 'image';
+    const show = () => { open(link, kind, { provider: q.get('model') || (kind === 'video' ? 'Free video' : 'Free image'), prompt: q.get('prompt') || '', created_at: q.get('at') || '', kind }); openedFromLink = true; };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  })();
 
   if (copyPrompt) {
     copyPrompt.addEventListener('click', async (e) => {
