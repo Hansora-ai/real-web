@@ -145,6 +145,7 @@
       el.innerHTML = '<div class="rc-pic"></div><span class="rc-badge"></span><div class="rc-foot"><div class="rc-meta"><b></b><small></small></div><div class="rc-acts"><span class="rc-state"></span></div></div>';
       cards[run.run_id] = el;
       $('strip').insertBefore(el, $('strip').firstChild);
+      $('strip').scrollTo({ left: 0, behavior: 'smooth' });
     }
     el.querySelector('.rc-badge').textContent = run.kind === 'video' ? 'VIDEO' : 'IMAGE';
     el.querySelector('.rc-meta b').textContent = 'Recommended by Hansora';
@@ -168,6 +169,17 @@
         var get = document.createElement('a');
         get.className = 'rc-get'; get.textContent = 'Get'; get.href = run.url;
         get.setAttribute('download', 'hansora-free-' + run.kind + (run.kind === 'video' ? '.mp4' : '.webp'));
+        // Get = save the file (not open it full screen): the app saves to the phone, a browser downloads it.
+        get.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var name = get.getAttribute('download');
+          if (window.HansoraSave && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return window.HansoraSave(run.url, name);
+          get.textContent = '…';
+          fetch(run.url).then(function (r) { if (!r.ok) throw Error('download'); return r.blob(); }).then(function (blob) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+          }).catch(function () { window.open(run.url, '_blank'); }).then(function () { get.textContent = 'Get'; });
+        });
         acts.appendChild(get);
       }
     } else if (run.status === 'failed') {

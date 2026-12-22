@@ -48,6 +48,9 @@
   .strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 10px 22% 10px 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(2,6,23,.45); border-radius: 22px; scroll-snap-type: x mandatory; scroll-padding-left: 10px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
   .rc-card { position: relative; flex: 0 0 78%; aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); background: rgba(15,23,42,.55); scroll-snap-align: start; }
   .rc-card:only-child { flex-basis: 100%; }
+  .strip { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible !important; padding: 10px !important; }
+  .strip .rc-card { min-width: 0; }
+  .strip .rc-card:only-child { grid-column: 1 / -1; }
   .rc-card .rc-pic { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 12px; padding: 18px; text-align: center; background: rgba(2,6,23,.85); }
   .rc-card .rc-pic img, .rc-card .rc-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .rc-card .rc-msg { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.7); }
