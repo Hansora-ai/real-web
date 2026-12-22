@@ -136,3 +136,4 @@ a.watch { text-decoration: none; }
 .pv-price i { font-style: normal; color: rgba(255,255,255,.7); font-weight: 600; }
 
 .edit-more { background: linear-gradient(135deg, #6366f1, #a855f7) !important; color: #fff !important; border: 0 !important; font-weight: 800; }
+.tools button.t-edit span { color: #c4b5fd; }

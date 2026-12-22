@@ -9,7 +9,7 @@ import { sample, fromFile, release, previewSource, pauseAll, thumb } from '/app/
 
 const $ = (id) => document.getElementById(id);
 const PX = 64; // timeline pixels per second
-let tpl = null, picks = [], project = null, sel = -1, adjust = null, resultUrl = null;
+let tpl = null, picks = [], project = null, sel = -1, adjust = null, resultUrl = null, openEditorAfter = false;
 let playing = false, t = 0, playFrom = 0, playClock = 0, raf = 0, src = null;
 const music = new Audio(); music.loop = true; music.preload = 'auto';
 
@@ -330,7 +330,7 @@ $('dlBtn').addEventListener('click', async () => {
     const frames = project.shots.slice(0, 12).map((s) => s.item.thumb || thumb(s.item, 240).toDataURL('image/jpeg', 0.7));
     project.runId = project.runId || 'tpl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     const ok = await window.HansoraTemplateUnlock.open({ toast, runId: project.runId, template: tpl.id, name: tpl.name, texts: tpl.fields.map((f) => project.values[f.key] || ''), frames });
-    if (!ok) return;
+    if (!ok) { openEditorAfter = false; return; }
     project.unlocked = true;
   }
   $('busy').hidden = false; $('bar').style.width = '0%'; $('pct').textContent = '0%';
@@ -341,12 +341,16 @@ $('dlBtn').addEventListener('click', async () => {
     $('video').src = resultUrl; $('save').href = resultUrl;
     $('save').download = `hansora-${tpl.id}.mp4`;
     show('result');
+    if (openEditorAfter) { openEditorAfter = false; $('editMore').click(); return; }
     $('video').play().catch(() => {});
   } catch (e) {
+    openEditorAfter = false;
     if (!/cancelled/i.test(e.message)) toast(e.message || 'The video could not be made. Please try again.');
   } finally { $('busy').hidden = true; }
 });
 $('cancel').addEventListener('click', cancelExport);
+// Edit more (editor toolbar): makes the video (same 1 ad or 20⚡ as Export), then opens it in the full editor.
+$('tEdit').addEventListener('click', () => { openEditorAfter = true; $('dlBtn').click(); });
 // Edit more: the finished video opens in the full editor (Caption Studio) for music, text, captions and trims.
 // It is handed over through this phone's IndexedDB; nothing is uploaded.
 $('editMore').addEventListener('click', async () => {
