@@ -35,8 +35,9 @@ test('the free create screen has the same lock and only uses its own server call
   const code = js.replace(/^\s*\/\/.*$/gm, '');
   const calls = [...code.matchAll(/api\.call\('([a-z-]+)/g)].map((m) => m[1]).sort();
   assert.deepEqual([...new Set(calls)], ['free-gen-check', 'free-gen-create', 'free-gen-status', 'sign-upload']);
-  // The only direct request is the photo upload to the link sign-upload gave.
-  assert.deepEqual([...code.matchAll(/fetch\(([^,]+),/g)].map((m) => m[1]), ['signed.uploadUrl']);
+  // The only direct requests: the photo upload to the link sign-upload gave, and (in a browser) downloading the
+  // person's own finished result for Get.
+  assert.deepEqual([...code.matchAll(/fetch\(([^,)]+)[,)]/g)].map((m) => m[1]), ['signed.uploadUrl', 'run.url']);
   assert.doesNotMatch(code, /free_gen_spend|free_gen_refund|rest\/v1|AdMob|Plugins/);
 });
 
