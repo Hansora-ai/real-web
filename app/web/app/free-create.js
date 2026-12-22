@@ -22,6 +22,11 @@
 
   var word = function (n) { return type === 'video' ? (n === 1 ? 'video' : 'videos') : (n === 1 ? 'image' : 'images'); };
   document.title = (type === 'video' ? 'Free video' : 'Free image') + ' · Hansora';
+  // Free images/videos already made ready, plus what the ad uses can still become (1 use = N images, N uses = 1 video).
+  var countLeft = function (st) {
+    var uses = st.uses || 0;
+    return type === 'video' ? (st.videos || 0) + Math.floor(uses / Math.max(1, st.ads_per_video || 3)) : (st.images || 0) + uses * Math.max(1, st.images_per_ad || 2);
+  };
   $('barTitle').textContent = type === 'video' ? 'Free video' : 'Free images';
   $('title').textContent = type === 'video' ? 'Free video' : 'Free image';
   $('prompt').placeholder = type === 'video' ? 'Describe your video: who, what happens, the camera…' : 'Describe your image…';
@@ -86,7 +91,7 @@
 
   function apply(st) {
     server.on = st.enabled === true && st.generation_enabled === true && (type === 'image' || st.video_enabled === true);
-    left = type === 'video' ? (st.videos || 0) : (st.images || 0);
+    left = countLeft(st);
   }
   async function refresh() {
     if (demo || !api) return;
@@ -177,7 +182,7 @@
       first = false;
       var r;
       try { r = await api.call('free-gen-check?run_id=' + encodeURIComponent(run.run_id), { method: 'GET' }); } catch (_) { continue; }
-      if (r.balance) { left = type === 'video' ? (r.balance.videos || 0) : (r.balance.images || 0); render(); }
+      if (r.balance) { left = countLeft(r.balance); render(); }
       if (r.status === 'done' && r.url) { card({ run_id: run.run_id, kind: r.kind || run.kind, prompt: run.prompt, url: r.url, status: 'ready' }); if (!resumed) toast('Done! Your free ' + word(1) + ' is ready.'); break; }
       if (r.status === 'failed' || r.status === 'blocked') { card({ run_id: run.run_id, kind: run.kind, prompt: run.prompt, status: 'failed', message: r.message }); if (!resumed) toast(r.message || 'This did not work. Nothing was used.'); break; }
     }

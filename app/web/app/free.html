@@ -22,46 +22,34 @@
     <p>No credits needed. You choose when to watch, and your free generations are added right after the ad ends.</p>
   </header>
 
-  <section class="today" aria-label="Today">
-    <div class="today-top"><b>Ads today</b><span id="todayCount">0 of 4</span></div>
+  <section class="balance" aria-label="Your free uses">
+    <div class="bal-top"><div><small>Your free uses</small><strong id="usesCount">0</strong></div><div class="bal-today"><small>Ads today</small><span id="todayCount">0 of 4</span></div></div>
     <div class="meter" role="progressbar" aria-label="Ads watched today" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="todayMeter"><i></i></div>
-    <small>The limit resets every day.</small>
+    <p class="bal-note" id="usesNote">Each ad you watch to the end = 1 free use. Uses last 24 hours.</p>
+    <button class="watch" type="button" id="watch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span>Watch ad</span></button>
   </section>
 
-  <section class="offer video" aria-labelledby="videoTitle">
-    <span class="badge">FREE</span><div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></div>
-    <span class="tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>Recommended by Hansora</span>
-    <h2 id="videoTitle">Free video</h2>
-    <p class="what">A 10-second video with sound. From your text or a photo.</p>
-    <div class="deal"><em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></em><span>Watch <b data-n="adsPerVideo">3</b> ads = <b>1 video</b></span></div>
-    <div class="steps" id="videoSteps" aria-hidden="true"></div>
-    <p class="steps-label" id="videoLabel">0 of 3 ads watched</p>
-    <a class="create" id="haveVideo" href="/app/free-create.html?type=video" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span class="create-txt"><b>Create your free video</b><small id="haveVideoLeft"></small></span><i aria-hidden="true">›</i></a>
-    <button class="watch" type="button" data-offer="video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span>Watch ad</span></button>
-  </section>
-
-  <section class="offer image" aria-labelledby="imageTitle">
-    <span class="badge">FREE</span><div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></div>
-    <span class="tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>Recommended by Hansora</span>
-    <h2 id="imageTitle">Free images</h2>
-    <p class="what">High-quality images from your text, or edit your own photos.</p>
-    <div class="deal"><em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></em><span>Watch <b>1</b> ad = <b><span data-n="imagesPerAd">2</span> images</b></span></div>
-    <a class="create" id="haveImage" href="/app/free-create.html?type=image" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span class="create-txt"><b>Create your free images</b><small id="haveImageLeft"></small></span><i aria-hidden="true">›</i></a>
-    <button class="watch" type="button" data-offer="image"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span>Watch ad</span></button>
-  </section>
+  <h3>What you can unlock</h3>
+  <div class="perks">
+      <a class="perk image" data-perk="image" href="/app/free-create.html?type=image"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span><b>Images</b><small>1 use = <span data-n="imagesPerAd">2</span> images</small><span class="perk-state" data-state></span></a>
+      <a class="perk video" data-perk="video" href="/app/free-create.html?type=video"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></span><b>Video</b><small><span data-n="adsPerVideo">3</span> uses = 1 video</small><span class="perk-state" data-state></span></a>
+      <a class="perk template wide" data-perk="template" href="/app/templates.html"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span><b>Templates</b><small>1 use = 1 video</small><span class="perk-state" data-state></span></a>
+      <div class="perk captions soon" data-perk="captions"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 10.5a2.5 2.5 0 1 0 0 3M17 10.5a2.5 2.5 0 1 0 0 3"/></svg></span><b>Auto captions</b><small>Coming soon</small><span class="perk-state">Soon</span></div>
+      <div class="perk bg soon" data-perk="bg"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke-dasharray="3 3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 21c.9-3 3-4.6 5.5-4.6s4.6 1.6 5.5 4.6"/></svg></span><b>Remove background</b><small>Coming soon</small><span class="perk-state">Soon</span></div>
+  </div>
 
   <h3>How it works</h3>
   <ol class="how">
-    <li><b>1</b><span>Tap <b style="all:unset;font-weight:700">Watch ad</b> and watch the short ad until the end.</span></li>
-    <li><b>2</b><span>Your free generation is added to your account.</span></li>
+    <li><b>1</b><span>Tap <b style="all:unset;font-weight:700">Watch ad</b> and watch the short ad until the end. You get 1 free use.</span></li>
+    <li><b>2</b><span>Spend your uses on what you like: images, a video or a template.</span></li>
     <li><b>3</b><span>Create with the model recommended by Hansora. No watermark.</span></li>
   </ol>
 
   <h3>Good to know</h3>
   <ul class="rules">
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Ads are always optional. Nothing else in Hansora needs an ad.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Ads are always optional. Everything can also be made with credits.</span></li>
     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Only an ad watched to the end counts.</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Up to <b data-n="dailyAds">4</b> ads a day. Progress toward a video is kept until the daily reset.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Up to <b data-n="dailyAds">4</b> ads a day. Unused uses expire 24 hours after your last ad.</span></li>
     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Free generations work only with the recommended models, stay in your own account, and can't be exchanged for credits or money.</span></li>
     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>The usual content rules apply to everything you create.</span></li>
   </ul>

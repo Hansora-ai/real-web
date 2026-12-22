@@ -24,6 +24,9 @@ website, so by the owner's decision they use OpenAI moderation (`lib/free-gen/mo
 That check must stay fail closed (no key or no answer means nothing is generated), check the prompt and every
 uploaded photo before anything is spent, and finished images still go through `result-check.cjs`. Free generations
 never charge or refund website credits and never record a Creem spend. Do not name them `run-*`.
+Ad uses also unlock video template exports (`free-gen-template`): the on-screen text and a frame of every clip get the
+same OpenAI check first. Template exports paid with credits (`template-unlock`) go through Creem moderation, the same
+frame check, and record the Creem spend.
 
 ### Exception: app-only tools paid with credits bought in the app
 

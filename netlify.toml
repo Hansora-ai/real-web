@@ -505,3 +505,10 @@ function = "link-preview"
   from = "/media/generation-history/*"
   to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/:splat"
   status = 200
+
+# Video template sample clips, music and previews (loaded by the phone app from hansora.co). They never change in place.
+[[headers]]
+  for = "/templates-media/*"
+  [headers.values]
+  Access-Control-Allow-Origin = "*"
+  Cache-Control = "public, max-age=604800"

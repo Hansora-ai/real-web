@@ -9,7 +9,9 @@ import {
   tape, text, reveal, typed, scribble, snow, sparkle, piecePath,
 } from './engine.mjs';
 
-export const MEDIA_BASE = '/app/templates/media/';
+// Sample clips, music and gallery previews are served by hansora.co (not inside the app, to keep the download small).
+// The site sends Access-Control-Allow-Origin: *, so the clips can be drawn into the export canvas.
+export const MEDIA_BASE = 'https://hansora.co/templates-media/';
 
 // Warm light drifting over the picture.
 function leak(ctx, t, a = 1) {

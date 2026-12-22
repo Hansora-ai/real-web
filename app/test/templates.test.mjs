@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 // Video templates: static checks (drawing and MP4 export are checked in a real browser).
 const web = fileURLToPath(new URL('../web/', import.meta.url));
-const media = web + 'app/templates/media/';
+const media = new URL('../../public/templates-media/', import.meta.url).pathname;
 const { TEMPLATES } = await import(new URL('../web/app/templates/library.mjs', import.meta.url));
 
 test('every template is complete: samples, music, preview, clip limits, text fields', () => {
