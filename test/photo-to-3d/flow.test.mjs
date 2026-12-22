@@ -58,7 +58,12 @@ test('choices: defaults, STL without colours, detail only from high quality, unk
   assert.deepEqual(options.cleanOptions({ file_format: 'stl' }).notes, ['stl_has_no_colour']);
   assert.deepEqual(options.cleanOptions({ quality: 'medium', detail: 'micro' }).notes, ['detail_needs_high']);
   assert.equal(options.cleanOptions({ quality: 'ultra', detail: 'smooth' }).options.detail, 'smooth');
-  for (const bad of [{ quality: 'max' }, { file_format: 'blend' }, { texture_resolution: '16k' }, { detail: 'rough' }]) assert.equal(options.cleanOptions(bad).ok, false);
+  for (const bad of [{ quality: 'huge' }, { file_format: 'blend' }, { texture_resolution: '16k' }, { detail: 'rough' }]) assert.equal(options.cleanOptions(bad).ok, false);
+  // ChatGPT's own ways of writing a choice are read the same.
+  assert.deepEqual(options.cleanOptions({ quality: 'Extra High', texture: 'true', texture_resolution: '8K', file_format: '.GLB', detail: '' }).options, { quality: 'xhigh', texture: true, texture_resolution: '8k', file_format: 'glb', detail: '' });
+  assert.deepEqual(options.cleanOptions({ quality: null, texture: 'no', texture_resolution: null, file_format: null, detail: 'none' }).options, { quality: 'medium', texture: false, texture_resolution: '4k', file_format: 'glb', detail: '' });
+  assert.deepEqual(options.assignViews(2, ['Front', ' BACK ']).views, ['front', 'back']);
+  assert.deepEqual(options.assignViews(1, [null]).views, ['front']);
 });
 
 test('photos: one is the front; several need a side each, with a front', () => {
@@ -319,8 +324,8 @@ test('ChatGPT app: Hansora Photo to 3D shows its own tools; Hansora AI does not 
   assert.deepEqual(surface.tools.map((t) => t.name).sort(), [...app.tools].sort());
   const quoteTool = surface.tools.find((t) => t.name === 'quote_3d_model');
   assert.deepEqual(quoteTool._meta['openai/fileParams'], ['image_files']);
-  assert.deepEqual(quoteTool.inputSchema.properties.file_format.enum, options.FORMATS);
-  assert.deepEqual(quoteTool.inputSchema.properties.quality.enum, options.QUALITIES);
+  for (const format of options.FORMATS) assert.match(quoteTool.inputSchema.properties.file_format.description, new RegExp(`\\b${format}\\b`));
+  for (const quality of options.QUALITIES) assert.match(quoteTool.inputSchema.properties.quality.description, new RegExp(`\\b${quality}\\b`));
   const startTool = surface.tools.find((t) => t.name === 'start_3d_model');
   assert.equal(startTool._meta['openai/outputTemplate'], 'ui://hansora/generation-v9.html');
   assert.match(surface.instructions, /3D model/);
@@ -354,6 +359,12 @@ test('ChatGPT app: quote_3d_model saves the attached photo and returns the price
     const two = await opened.call('quote_3d_model', { image_files: [file(3), file(4)] });
     assert.equal(two.isError, true);
     assert.equal(two.structuredContent.error, 'views_needed');
+    // Written ChatGPT's way (capitals, empty values, an extra field): still priced, not refused before Hansora.
+    const loose = (await opened.call('quote_3d_model', { image_files: [file(7)], quality: 'High', texture_resolution: '8K', file_format: 'GLB', detail: '', views: null, prompt: 'a mug' })).structuredContent;
+    assert.equal(loose.ok, true);
+    assert.equal(loose.credits, 130);
+    const odd = (await opened.call('quote_3d_model', { image_files: [file(8)], file_format: 'blend' })).structuredContent;
+    assert.equal(odd.error, 'bad_option');
     const sides = (await opened.call('quote_3d_model', { image_files: [file(5), file(6)], views: ['front', 'back'], texture: false })).structuredContent;
     assert.equal(sides.credits, 40);
     assert.deepEqual(sides.views, ['front', 'back']);

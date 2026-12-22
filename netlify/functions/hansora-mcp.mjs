@@ -1729,15 +1729,17 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   server.registerTool('quote_3d_model', {
     title: 'Check photos for a 3D model and its price',
     description: `Saves the photos of one object the user attached and returns the exact price in credits for their choices, with a file_ref for start_3d_model. Nothing is charged. Pass the photos as image_files (1 to ${THREE_D_MAX_PHOTOS}); with more than one, pass views with the side each photo shows, in the same order. Choices: quality (low, medium, high, xhigh, ultra; default medium), texture (colours from the photo, default true), texture_resolution (4k or 8k, default 4k), file_format (glb default; usdz for iPhone, stl for 3D printing without colours, 3mf for colour printing, obj or fbx for Blender, Unity and games, usd), detail (micro or smooth, only from high quality up). After it, tell the user the credits and ask before calling start_3d_model.`,
+    // Choices are plain text, read leniently by cleanOptions ("4K", "GLB", "" all work): a strict list made ChatGPT's
+    // calls fail before they reached Hansora. Unknown values get a clear answer from quote_3d_model instead.
     inputSchema: z.object({
       image_files: z.array(openAIFileSchema).min(1).max(THREE_D_MAX_PHOTOS).describe('The photos of the object the user attached in ChatGPT, the front first.'),
-      views: z.array(z.enum(THREE_D_VIEWS)).max(THREE_D_MAX_PHOTOS).optional().describe('The side each photo shows, in the same order as image_files. Not needed for a single photo (it is the front).'),
-      quality: z.enum(THREE_D_QUALITIES).optional().describe('Shape detail: low, medium (default), high, xhigh or ultra (finest, much slower).'),
-      texture: z.boolean().optional().describe('Colours from the photo (default true). false gives a plain shape and costs less.'),
-      texture_resolution: z.enum(THREE_D_TEXTURES).optional().describe('Colour sharpness when texture is on: 4k (default) or 8k.'),
-      file_format: z.enum(THREE_D_FORMATS).optional().describe('glb (default), usdz, stl (no colours), 3mf, obj, fbx or usd.'),
-      detail: z.enum(THREE_D_DETAILS).optional().describe('Only from high quality up: micro keeps fine surface detail, smooth gives smooth surfaces.')
-    }).strict(),
+      views: z.array(z.string().max(20).nullable()).max(THREE_D_MAX_PHOTOS).nullish().describe(`The side each photo shows (${THREE_D_VIEWS.join(', ')}), in the same order as image_files. Not needed for a single photo (it is the front).`),
+      quality: z.string().max(20).nullish().describe(`Shape detail: ${THREE_D_QUALITIES.join(', ')} (default medium; ultra is the finest and much slower).`),
+      texture: z.union([z.boolean(), z.string().max(10)]).nullish().describe('Colours from the photo (default true). false gives a plain shape and costs less.'),
+      texture_resolution: z.string().max(10).nullish().describe(`Colour sharpness when texture is on: ${THREE_D_TEXTURES.join(' or ')} (default 4k).`),
+      file_format: z.string().max(10).nullish().describe(`${THREE_D_FORMATS.join(', ')} (default glb; stl has no colours).`),
+      detail: z.string().max(10).nullish().describe(`Only from high quality up: ${THREE_D_DETAILS.join(' or ')} (micro keeps fine surface detail, smooth gives smooth surfaces). Leave out otherwise.`)
+    }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { 'openai/fileParams': ['image_files'] }
   }, async (input) => {
@@ -1763,8 +1765,8 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     description: 'Starts the 3D model the user agreed to, with the file_ref and credits from quote_3d_model. The card shows the progress and then the 3D model, which the user can turn, open in a full 3D viewer and download (usually a few minutes).',
     inputSchema: z.object({
       file_ref: z.string().min(8).max(1000).describe('The file_ref from quote_3d_model, exactly as given.'),
-      credits: z.number().int().positive().describe('The credits from quote_3d_model that the user agreed to.')
-    }).strict(),
+      credits: z.coerce.number().int().positive().describe('The credits from quote_3d_model that the user agreed to.')
+    }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: generationToolMeta('Starting Hansora 3D model…', 'Hansora 3D model started')
   }, async (input) => {
