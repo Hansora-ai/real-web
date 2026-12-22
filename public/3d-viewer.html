@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>3D model · Hansora</title>
+<style>
+  html,body{margin:0;height:100%;background:#15171d;color:#f1f2f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #stage{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#30343f 0%,#15171d 78%);cursor:grab}
+  #stage:active{cursor:grabbing}
+  header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;z-index:2;pointer-events:none}
+  header a{pointer-events:auto}
+  .brand{color:#fff;text-decoration:none;font-weight:800;letter-spacing:.2px}
+  .download{background:#fff;color:#111;text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px}
+  #note{position:fixed;left:0;right:0;bottom:18px;text-align:center;font-size:13px;color:rgba(255,255,255,.75);pointer-events:none;padding:0 16px}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><a class="brand" href="https://hansora.co/">Hansora</a><a class="download" id="download" href="#" hidden>Download model</a></header>
+<p id="note">Loading 3D model…</p>
+<script src="/vendor/hansora-3d-viewer.js?v=1"></script>
+<script>
+  // Shows a model made with Hansora Photo to 3D. Only files from Hansora's own storage are opened.
+  (function () {
+    var STORAGE = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/';
+    var params = new URLSearchParams(location.search);
+    var own = function (value) { return typeof value === 'string' && value.indexOf(STORAGE) === 0 && value.indexOf('..') < 0 ? value : ''; };
+    var url = own(params.get('url')), download = own(params.get('download')) || url;
+    var note = document.getElementById('note');
+    if (!url || !window.Hansora3D) { note.textContent = 'This 3D model could not be opened.'; return; }
+    var link = document.getElementById('download');
+    link.href = download + (download.indexOf('?') < 0 ? '?download=' : '&download='); link.hidden = false;
+    window.Hansora3D.mount(document.getElementById('stage'), { url: url, format: (params.get('format') || '').toLowerCase() })
+      .then(function () { note.textContent = 'Drag to turn · pinch or scroll to zoom'; })
+      .catch(function () { note.textContent = 'This 3D model could not be shown here. Use Download model to open it in a 3D app.'; });
+  })();
+</script>
+</body>
+</html>

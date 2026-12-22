@@ -21,7 +21,9 @@ test('OAuth discovery supports the root fallback and the MCP-specific URL', asyn
     '/.well-known/oauth-protected-resource/ugc/app/mcp',
     '/.well-known/oauth-protected-resource/ugc/mcp',
     '/.well-known/oauth-protected-resource/video-editor/app/mcp',
-    '/.well-known/oauth-protected-resource/video-editor/mcp'
+    '/.well-known/oauth-protected-resource/video-editor/mcp',
+    '/.well-known/oauth-protected-resource/photo-to-3d/app/mcp',
+    '/.well-known/oauth-protected-resource/photo-to-3d/mcp'
   ]);
   for (const path of config.path.slice(0, 2)) {
     const response = await oauthMetadata(new Request(`https://hansora.co${path}`));

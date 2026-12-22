@@ -17,6 +17,7 @@
     "test:caption-studio": "node --test test/caption-studio/*.test.mjs",
     "test:motion-studio": "node --test test/motion-studio/*.test.mjs",
     "test:video-editor": "node --test test/video-editor/*.test.mjs",
+    "test:photo-to-3d": "node --test test/photo-to-3d/*.test.mjs",
     "build:caption-studio-locales": "node scripts/build-caption-studio-locales.mjs",
     "test:feedback": "node --test test/feedback/*.test.mjs",
     "test:app-purchases": "node --test test/app-purchases/*.test.mjs",
