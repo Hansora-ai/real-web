@@ -98,7 +98,7 @@ test('localized history pages recover missing-ID cards and refresh credits', asy
     const applied = [], checks = [], resumed = [];
     let refreshes = 0;
     const row = { provider: 'Nano Banana 2', kind: 'image', result_url: null, meta: { run_id: 'fixture-run', task_id: null, status: 'processing' } };
-    const query = { select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [row] }); } };
+    const query = { select() { return this; }, eq() { return this; }, or() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [row] }); } };
     const sandbox = { currentUser: { id: 'fixture-user' }, supabaseClient: { from: () => query },
       document: { visibilityState: 'visible', getElementById: () => null },
       console, setTimeout: cb => cb(), shouldShowResultGeneration: () => true,
