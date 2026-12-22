@@ -16,12 +16,20 @@
   var left = demo ? (type === 'video' ? 1 : 8) : 0; // the server sends the real number
   var server = { loaded: false, signedIn: null, on: false };
   var busy = false;
-  var maxPhotos = type === 'video' ? 1 : 4;
+  // Remove background (Free page tile): one photo, a fixed instruction, the same free image model.
+  var bg = type === 'image' && /[?&]tool=bg\b/.test(location.search);
+  var BG_PROMPT = 'Remove the background completely. Keep the main subject exactly as it is, same pose, colors and details, and place it on a clean pure white background with soft natural edges.';
+  var maxPhotos = bg ? 1 : type === 'video' ? 1 : 4;
   var ratio = type === 'video' ? '9:16' : '1:1';
   var photos = []; // { url (preview on this phone), file }
 
   var word = function (n) { return type === 'video' ? (n === 1 ? 'video' : 'videos') : (n === 1 ? 'image' : 'images'); };
   document.title = (type === 'video' ? 'Free video' : 'Free image') + ' · Hansora';
+  // Free images/videos already made ready, plus what the ad uses can still become (1 use = N images, N uses = 1 video).
+  var countLeft = function (st) {
+    var uses = st.uses || 0;
+    return type === 'video' ? (st.videos || 0) + Math.floor(uses / Math.max(1, st.ads_per_video || 3)) : (st.images || 0) + uses * Math.max(1, st.images_per_ad || 2);
+  };
   $('barTitle').textContent = type === 'video' ? 'Free video' : 'Free images';
   $('title').textContent = type === 'video' ? 'Free video' : 'Free image';
   $('prompt').placeholder = type === 'video' ? 'Describe your video: who, what happens, the camera…' : 'Describe your image…';
@@ -29,14 +37,26 @@
   $('photosHint').textContent = 'Optional · up to ' + maxPhotos;
   $('goSub').textContent = 'Uses 1 free ' + word(1);
   $('recentTitle').textContent = 'Your free ' + word(2);
+  if (bg) {
+    document.title = 'Remove background · Hansora';
+    $('barTitle').textContent = 'Remove background';
+    $('title').textContent = 'Remove background';
+    $('prompt').value = BG_PROMPT;
+    $('form').style.display = 'none';
+    ratio = 'same'; // not a known shape: the server sends none, so the photo keeps its own shape
+    $('ratios').style.display = 'none';
+    if ($('ratios').previousElementSibling && $('ratios').previousElementSibling.classList.contains('label')) $('ratios').previousElementSibling.style.display = 'none';
+    $('photosLabel').textContent = 'Your photo';
+    $('photosHint').textContent = 'Add 1 photo';
+  }
 
   function render() {
     $('left').textContent = left + ' free ' + word(left) + ' left';
     $('add').hidden = photos.length >= maxPhotos;
     var off = server.loaded && server.signedIn !== false && !server.on;
     var needLogin = server.loaded && server.signedIn === false;
-    $('go').disabled = busy || (!needLogin && (off || !$('prompt').value.trim() || left < 1));
-    $('goText').textContent = busy ? 'Creating…' : needLogin ? 'Log in to start' : off ? 'Not available right now' : left < 1 ? 'No free ' + word(2) + ' left' : 'Generate';
+    $('go').disabled = busy || (!needLogin && (off || !$('prompt').value.trim() || left < 1 || (bg && !photos.length)));
+    $('goText').textContent = busy ? 'Creating…' : needLogin ? 'Log in to start' : off ? 'Not available right now' : left < 1 ? 'No free ' + word(2) + ' left' : bg && !photos.length ? 'Add a photo first' : bg ? 'Remove background' : 'Generate';
     document.querySelectorAll('#ratios button').forEach(function (b) {
       var on = b.dataset.r === ratio;
       b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
@@ -86,7 +106,7 @@
 
   function apply(st) {
     server.on = st.enabled === true && st.generation_enabled === true && (type === 'image' || st.video_enabled === true);
-    left = type === 'video' ? (st.videos || 0) : (st.images || 0);
+    left = countLeft(st);
   }
   async function refresh() {
     if (demo || !api) return;
@@ -177,7 +197,7 @@
       first = false;
       var r;
       try { r = await api.call('free-gen-check?run_id=' + encodeURIComponent(run.run_id), { method: 'GET' }); } catch (_) { continue; }
-      if (r.balance) { left = type === 'video' ? (r.balance.videos || 0) : (r.balance.images || 0); render(); }
+      if (r.balance) { left = countLeft(r.balance); render(); }
       if (r.status === 'done' && r.url) { card({ run_id: run.run_id, kind: r.kind || run.kind, prompt: run.prompt, url: r.url, status: 'ready' }); if (!resumed) toast('Done! Your free ' + word(1) + ' is ready.'); break; }
       if (r.status === 'failed' || r.status === 'blocked') { card({ run_id: run.run_id, kind: run.kind, prompt: run.prompt, status: 'failed', message: r.message }); if (!resumed) toast(r.message || 'This did not work. Nothing was used.'); break; }
     }

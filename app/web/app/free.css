@@ -127,3 +127,39 @@
 .watch.ghost svg { background: #fff; color: #0b0b12; }
 @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .create[hidden], .fine a[hidden] { display: none !important; }
+
+/* ---- One balance, one "Watch ad" button, then what a use unlocks (Dec 2026) ---- */
+.balance { position: relative; overflow: hidden; padding: 20px; border-radius: 24px; isolation: isolate; animation: rise .45s .04s ease both;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(168,85,247,.5), transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(47,211,251,.28), transparent 60%), linear-gradient(150deg, #1b2166 0%, #2e2275 55%, #451d68 100%);
+  box-shadow: 0 18px 40px -18px rgba(99,102,241,.85); }
+.balance::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 40%, rgba(255,255,255,.08) 60%, rgba(255,255,255,.35));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.bal-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.bal-top small { display: block; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); }
+.bal-top strong { display: block; font-size: 46px; line-height: 1.05; font-weight: 850; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.bal-today { text-align: right; }
+.bal-today span { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.balance .meter { margin: 14px 0 10px; background: rgba(255,255,255,.16); }
+.bal-note { margin: 0 0 16px; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.8); }
+
+.perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.perk { position: relative; display: flex; flex-direction: column; gap: 3px; min-height: 132px; padding: 14px; border-radius: 18px; text-decoration: none; color: var(--text);
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid var(--line); animation: rise .45s .1s ease both; }
+.perk:active { transform: scale(.98); }
+.perk-ic { width: 44px; height: 44px; margin-bottom: 8px; border-radius: 14px; display: grid; place-items: center; color: #fff;
+  box-shadow: 0 10px 22px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+.perk-ic svg { width: 23px; height: 23px; }
+.perk.image .perk-ic { background: linear-gradient(145deg, #2fd3fb, #3b82f6); }
+.perk.video .perk-ic { background: linear-gradient(145deg, #818cf8, #a855f7); }
+.perk.template .perk-ic { background: linear-gradient(145deg, #f472b6, #f97316); }
+.perk.captions .perk-ic { background: linear-gradient(145deg, #facc15, #f97316); }
+.perk.bg .perk-ic { background: linear-gradient(145deg, #34d399, #0ea5e9); }
+.perk b { font-size: 16px; font-weight: 800; }
+.perk small { font-size: 13px; color: var(--text-2); }
+.perk-state { position: absolute; top: 14px; right: 12px; font-size: 11px; font-weight: 800; letter-spacing: .04em; padding: 4px 8px; border-radius: 99px; background: rgba(255,255,255,.1); color: var(--text-2); }
+.perk-state:empty { display: none; }
+.perk.ready { border-color: rgba(52,211,153,.55); box-shadow: 0 10px 26px -16px rgba(52,211,153,.9); }
+.perk.ready .perk-state { background: linear-gradient(135deg, #a7f3d0, #34d399); color: #06281c; }
+.perk.soon { opacity: .6; }
+.perk.wide { grid-column: 1 / -1; min-height: 0; }

@@ -15,7 +15,7 @@ export default async (request, context) => {
   const requestPath = new URL(request.url).pathname.toLowerCase();
 
   // Authentication, connector documentation and the full-screen video editor use focused standalone layouts.
-  if (requestPath === '/oauth/consent' || requestPath === '/oauth/consent.html' || /^\/caption-studio(?:_(?:ru|arm))?(?:\.html)?\/?$/.test(requestPath) || /^\/automation(?:[-_][a-z_-]*)?(?:\.html)?(?:\/|$)/.test(requestPath)) {
+  if (requestPath === '/oauth/consent' || /^\/app\/templates(?:\.html)?\/?$/.test(requestPath) || requestPath === '/oauth/consent.html' || /^\/caption-studio(?:_(?:ru|arm))?(?:\.html)?\/?$/.test(requestPath) || /^\/automation(?:[-_][a-z_-]*)?(?:\.html)?(?:\/|$)/.test(requestPath)) {
     return res;
   }
 
