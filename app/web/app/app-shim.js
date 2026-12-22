@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.22-8';
+  var HANSORA_BUILD = '2026.12.22-10';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): ON in the Android app only. The server's free_gen_settings can still turn it off.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
@@ -53,7 +53,13 @@
   // ---------- 1. Same server as the website ----------
   // Pages call "/.netlify/functions/…"; inside the app those live on hansora.co.
   function serverUrl(url) {
-    if (!native) return url; // browser preview: the functions are on the same site
+    // Browser preview (Netlify deploy preview): free generations, photo uploads and template unlocks use the real
+    // hansora.co server (it has the provider keys), exactly like the phone app. Everything else stays on the preview.
+    if (!native) {
+      var p = String(url), m = p.replace(location.origin, '').match(/^\/\.netlify\/functions\/(free-gen-[a-z-]+|sign-upload|template-unlock)(\?|$)/);
+      if (m && /^deploy-preview-\d+--webhansora\.netlify\.app$/.test(location.hostname)) return SITE + p.replace(location.origin, '');
+      return url;
+    }
     var s = String(url);
     if (s.indexOf('/.netlify/') === 0) return SITE + s;
     if (s.indexOf(location.origin + '/.netlify/') === 0) return SITE + s.slice(location.origin.length);
@@ -767,7 +773,7 @@
       if (!DL.test(label) && !(el.dataset.previewAction === 'download') && !/(^|\s)result-shortcut-download(\s|$)/.test(el.className)) return;
       // Small "Get" buttons on result cards: no Report there (it doesn't fit the card). The card opens the full-screen
       // preview, whose Download button has Report next to it, so every result can still be reported in the app.
-      if (/^get$/i.test(text) && document.getElementById('previewOverlay')) return;
+      if (/^get$/i.test(text) && (document.getElementById('previewOverlay') || el.closest('.rc-card'))) return;
       var media = mediaNear(el); if (!media && !el.getAttribute('href')) return;
       el.dataset.hsFlagged = '1';
       var b = document.createElement('button');
