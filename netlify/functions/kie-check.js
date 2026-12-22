@@ -28,6 +28,8 @@ exports.handler = async (event) => {
 
     const row = await findProcessingGeneration(ids);
     if (!row) return json(200, { ok: false, status: "ignored", reason: "not_processing" });
+    // Photo to 3D saves its own ZIP results (lib/photo-to-3d/run.mjs); this checker would store them as a video.
+    if (row.meta?.source === 'photo-to-3d') return json(200, { ok: false, status: "ignored", reason: "own_checker" });
     if (row.meta?.source === 'kie-kling4') return require('../../lib/kling4/check.cjs').handler(event);
     if (row.meta?.source === 'reapi') return require('../../lib/reapi/check.cjs').handler(event);
 
@@ -103,6 +105,7 @@ async function handlePost(event) {
 
   const row = await findProcessingGeneration(ids);
   if (!row) return json(200, { ok: false, status: "ignored", reason: "not_processing" });
+  if (row.meta?.source === 'photo-to-3d') return json(200, { ok: false, status: "ignored", reason: "own_checker" });
   if(row.meta?.source==='kie-kling4')return require('../../lib/kling4/check.cjs').handler(event);
   if (row.meta?.source === 'reapi') return require('../../lib/reapi/check.cjs').handler(event);
 
