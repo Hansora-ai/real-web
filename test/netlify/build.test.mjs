@@ -46,6 +46,9 @@ test('Netlify bundles all endpoints on API v2 with routes, background jobs and s
     assert.equal(get('automation-instagram-process-background').invocationMode, 'background');
     assert.equal(get('audio-eleven-background').invocationMode, 'background');
     assert.equal(get('henshin-finish-background').invocationMode, 'background');
+    // Hansora Photo to 3D: the model is saved in the background; the sweep saves lost callbacks and refunds stuck runs.
+    assert.equal(get('photo-to-3d-background').invocationMode, 'background');
+    assert.equal(get('photo-to-3d-sweep').schedule, '*/2 * * * *');
     assert.equal(get('henshin-sweep').schedule, '* * * * *');
     assert.equal(get('reapi-sweep').schedule, '* * * * *');
     assert.ok(get('reapi-check'));
@@ -57,7 +60,7 @@ test('Netlify bundles all endpoints on API v2 with routes, background jobs and s
     assert.equal(get('dispatch-unlimited-queue').schedule, '* * * * *');
     assert.equal(get('automation-flow-jobs').schedule, '* * * * *');
     assert.ok(JSON.stringify(get('hansora-mcp').routes).includes('/mcp'));
-    assert.match(await readFile(join(root, 'netlify/runtime-functions/hansora-mcp.mjs'), 'utf8'), /path: \['\/mcp', '\/music\/app\/mcp', '\/music\/mcp', '\/audio\/app\/mcp', '\/audio\/mcp', '\/photo-animator\/app\/mcp', '\/photo-animator\/mcp', '\/ads\/app\/mcp', '\/ads\/mcp', '\/upscaler\/app\/mcp', '\/upscaler\/mcp', '\/ugc\/app\/mcp', '\/ugc\/mcp', '\/video-editor\/app\/mcp', '\/video-editor\/mcp'\]/);
+    assert.match(await readFile(join(root, 'netlify/runtime-functions/hansora-mcp.mjs'), 'utf8'), /path: \['\/mcp', '\/music\/app\/mcp', '\/music\/mcp', '\/audio\/app\/mcp', '\/audio\/mcp', '\/photo-animator\/app\/mcp', '\/photo-animator\/mcp', '\/ads\/app\/mcp', '\/ads\/mcp', '\/upscaler\/app\/mcp', '\/upscaler\/mcp', '\/ugc\/app\/mcp', '\/ugc\/mcp', '\/video-editor\/app\/mcp', '\/video-editor\/mcp', '\/photo-to-3d\/app\/mcp', '\/photo-to-3d\/mcp'\]/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

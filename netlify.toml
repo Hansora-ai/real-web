@@ -65,6 +65,10 @@
 [functions."kling4-sweep"]
   timeout = 60
 
+# Hansora Photo to 3D: every 2 minutes, saves finished 3D models and refunds failed or stuck ones (lib/photo-to-3d/run.mjs)
+[functions."photo-to-3d-sweep"]
+  timeout = 60
+
 [functions."henshin-check"]
   timeout = 60
 
