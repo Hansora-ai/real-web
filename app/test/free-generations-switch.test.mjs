@@ -1,12 +1,12 @@
-// Free generations (rewarded ads) must stay OFF until every step (server checks, ads, rules) is ready.
+// Free generations (rewarded ads): on in the Android app only (iPhone has no ad unit), and every entry goes through one switch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL('../web/' + p, import.meta.url), 'utf8');
 
-test('the app switch for free generations is off', () => {
-  assert.match(read('app/app-shim.js'), /var FREE_GEN_ON = false;/);
+test('the app switch for free generations is on only in the Android app', () => {
+  assert.match(read('app/app-shim.js'), /var FREE_GEN_ON = native && Cap\.getPlatform\(\) === 'android';/);
 });
 
 test('the home banner starts hidden and only home.js can show it, through the switch', () => {

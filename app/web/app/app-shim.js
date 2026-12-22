@@ -15,12 +15,12 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.17-1';
+  var HANSORA_BUILD = '2026.12.22-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
-  // Free generations (rewarded ads): OFF. While off, the banner and the page's entry point stay hidden for everyone.
+  // Free generations (rewarded ads): ON in the Android app only. The server's free_gen_settings can still turn it off.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
   // Later the server decides (with an emergency off switch); this flag stays as a second lock in the app.
-  var FREE_GEN_ON = false;
+  var FREE_GEN_ON = native && Cap.getPlatform() === 'android'; // iPhone has no ad unit yet
   try {
     var freePreview = new URLSearchParams(location.search).get('preview');
     if (/^\/app\/free\.html$/.test(location.pathname) && freePreview === '1') localStorage.setItem('hansora.freeGen.preview', '1');

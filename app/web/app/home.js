@@ -92,6 +92,12 @@
     sec.hidden = false;
   }
   function skeleton(sectionId, listId) { var list = $(listId); if (!list) return; list.innerHTML = new Array(4).join('<span class="ah-reel skeleton"></span>'); $(sectionId).hidden = false; }
+  // ---- Video templates (made on the phone, no server): the first ones, each opens straight in its preview.
+  fill('ahVidTplSec', 'ahVidTpls', [['monthly-dump', 'Monthly dump'], ['film-roll', 'Film roll'], ['product-mosaic', 'Product mosaic'],
+    ['puzzle', 'Puzzle reveal'], ['christmas-card', 'Christmas card'], ['editorial', 'Editorial']].map(function (t) {
+    return { href: '/app/templates.html?t=' + t[0], label: 'Video template: ' + t[1], tag: '🎬 ' + t[1], go: 'Use template',
+      poster: '/app/templates/media/previews/' + t[0] + '.jpg', video: '/app/templates/media/previews/' + t[0] + '.mp4' };
+  }));
   skeleton('ahTrendSec', 'ahTrends'); skeleton('ahTmplSec', 'ahTemplates');
   var hide = function (id) { var el = $(id); if (el) el.hidden = true; };
 
