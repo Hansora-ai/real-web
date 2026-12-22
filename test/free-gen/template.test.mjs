@@ -30,7 +30,7 @@ test('ad unlock: checks every frame before taking 1 use', async () => {
     request: async (path, opts) => { calls.push([path.split('/rpc/')[1], opts.body.p_kind]); return { ok: true, uses: 1 }; }
   });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(calls, [['moderate', 2, 12], ['free_gen_spend', 'template']]);
+  assert.deepEqual(calls, [['moderate', 2, 12], ['free_gen_spend', 'template'], ['video_template_used', undefined]]);
 });
 
 test('ad unlock: blocked or unchecked content takes nothing', async () => {

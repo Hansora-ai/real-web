@@ -6,7 +6,7 @@ import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
 import { supabaseRequest } from '../../lib/automation/db.mjs';
 import { json, rpc, countryOf } from '../../lib/free-gen/server.mjs';
 import { moderateFreeGeneration } from '../../lib/free-gen/moderation.mjs';
-import { readTemplateInput, MAX_FRAMES } from '../../lib/templates/unlock.mjs';
+import { readTemplateInput, MAX_FRAMES, countTemplateUse } from '../../lib/templates/unlock.mjs';
 
 export async function handler(event, overrides = {}) {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
@@ -26,6 +26,7 @@ export async function handler(event, overrides = {}) {
 
     const spend = await rpc('free_gen_spend', { p_user: user.id, p_kind: 'template', p_run: input.runId, p_country: countryOf(event) }, deps.request);
     if (!spend || !spend.ok) return json(409, { error: (spend && spend.reason) || 'not_available' });
+    if (spend.already !== true) await countTemplateUse(deps.request, input.template);
     return json(200, { ok: true, run_id: input.runId, uses: spend.uses ?? null, already: spend.already === true });
   } catch (error) {
     console.error('free gen template failed', { message: error?.message });

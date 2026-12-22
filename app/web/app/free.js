@@ -134,6 +134,38 @@
     if (server.loaded && !server.videoOn) { e.preventDefault(); toast('Free videos are coming soon.'); }
   });
 
+  // ---- Your free creations (their own rows only; the database checks who is asking). Tap = full screen + Download.
+  async function loadMine() {
+    if (demo || !window.HansoraFreeApi) return;
+    var s = await window.HansoraFreeApi.session(); var client = window.HansoraFreeApi.client();
+    if (!s || !client || !s.user) return;
+    var res = await client.from('user_generations').select('kind,prompt,result_url,meta,created_at')
+      .eq('user_id', s.user.id).eq('meta->>source', 'free-gen').order('created_at', { ascending: false }).limit(18);
+    var list = ((res && res.data) || []).filter(function (r) { return r.result_url || String((r.meta || {}).status || '').toLowerCase() !== 'failed'; });
+    if (!list.length) return;
+    var grid = $('mineGrid'); grid.innerHTML = '';
+    list.forEach(function (row) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'mine-item' + (row.result_url ? '' : ' wait');
+      if (!row.result_url) { b.textContent = 'Creating…'; grid.appendChild(b); return; }
+      var m = document.createElement(row.kind === 'video' ? 'video' : 'img');
+      if (row.kind === 'video') { m.muted = true; m.playsInline = true; m.preload = 'metadata'; m.src = row.result_url + '#t=0.5'; } else { m.loading = 'lazy'; m.alt = row.prompt || 'Free image'; m.src = row.result_url; }
+      var tag = document.createElement('span'); tag.textContent = row.kind === 'video' ? 'VIDEO' : 'IMAGE';
+      b.append(m, tag);
+      b.addEventListener('click', function () { openViewer(row); });
+      grid.appendChild(b);
+    });
+    $('mine').hidden = false;
+  }
+  function openViewer(row) {
+    var box = $('viewerMedia'); box.innerHTML = '';
+    var m = document.createElement(row.kind === 'video' ? 'video' : 'img');
+    if (row.kind === 'video') { m.controls = true; m.playsInline = true; m.autoplay = true; m.loop = true; } else m.alt = row.prompt || 'Free image';
+    m.src = row.result_url; box.appendChild(m);
+    var dl = $('viewerDl'); dl.href = row.result_url; dl.setAttribute('download', 'hansora-free-' + row.kind + (row.kind === 'video' ? '.mp4' : '.webp'));
+    $('viewer').hidden = false;
+  }
+  $('viewerX').addEventListener('click', function () { var v = $('viewerMedia').querySelector('video'); if (v) v.pause(); $('viewer').hidden = true; });
+
   // Google's "Privacy choices" (only when Google says it is required, e.g. in Europe).
   function showPrivacyLink(on) { var a = $('privacyChoices'); if (a) a.hidden = !on; }
   if ($('privacyChoices')) $('privacyChoices').addEventListener('click', function (e) {
@@ -148,6 +180,7 @@
 
   render();
   refresh().then(function () {
+    loadMine().catch(function () {});
     // Google's consent check when the page opens (Google: before any ad request).
     if (!demo && server.enabled && server.signedIn && window.HansoraAds && window.HansoraAds.available()) {
       window.HansoraAds.prepare().then(function (c) { server.canRequestAds = c.canRequestAds; showPrivacyLink(c.privacyOptions); }).catch(function () {});

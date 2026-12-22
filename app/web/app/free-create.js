@@ -116,7 +116,19 @@
   }
 
   // Each photo goes to our own storage first (the server only accepts photos from there).
+  // The content check (OpenAI) reads only JPG, PNG, WebP and GIF: other photos (AVIF, HEIC…) become a JPG first.
+  async function asJpeg(file) {
+    if (/^image\/(jpeg|png|webp|gif)$/.test(file.type || '')) return file;
+    var bmp = await createImageBitmap(file);
+    var scale = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    var c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+    var blob = await new Promise(function (r) { c.toBlob(r, 'image/jpeg', 0.9); });
+    if (!blob) throw Object.assign(new Error('upload_failed'), { code: 'upload_failed' });
+    return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  }
   async function upload(file) {
+    file = await asJpeg(file);
     var signed = await api.call('sign-upload', { method: 'POST', body: JSON.stringify({ filename: file.name || 'photo.jpg', mime: file.type || 'image/jpeg' }) });
     var put = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type || 'image/jpeg' }, body: file });
     if (!put.ok || !signed.publicUrl) throw Object.assign(new Error('upload_failed'), { code: 'upload_failed' });

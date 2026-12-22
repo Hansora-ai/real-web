@@ -128,3 +128,12 @@ a.watch { text-decoration: none; }
 .ul-btn.ad small { background: linear-gradient(135deg, #a7f3d0, #34d399); color: #06281c; }
 .ul-status { min-height: 20px; margin: 12px 4px 0; font-size: 14px; color: #d6d8dc; }
 .ul-cancel { margin-top: 6px; padding: 10px 18px; border: 0; background: none; color: #a3a6ad; font: 600 15px Inter, sans-serif; cursor: pointer; }
+
+/* Price on the template preview: 1 ad per video, or 20⚡ unlocks the template for good. */
+.pv-price { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; font-size: 13.5px; font-weight: 700; }
+.pv-price span { padding: 6px 10px; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; }
+.pv-price span:first-child { background: linear-gradient(135deg, #a7f3d0, #34d399); color: #06281c; }
+.pv-price i { font-style: normal; color: rgba(255,255,255,.7); font-weight: 600; }
+
+.edit-more { background: linear-gradient(135deg, #6366f1, #a855f7) !important; color: #fff !important; border: 0 !important; font-weight: 800; }
+.tools button.t-edit span { color: #c4b5fd; }

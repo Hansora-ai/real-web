@@ -11,7 +11,7 @@ import { moderateFreeGeneration } from '../../lib/free-gen/moderation.mjs';
 import { moderateGeneration } from '../../lib/content-safety/creem-moderation.mjs';
 import { recordGenerationSpend } from '../../lib/payments/creem-spend.mjs';
 import { configured, readCredits, debit, giveBack } from '../../lib/motion-studio/store.mjs';
-import { readTemplateInput, screeningText, MAX_FRAMES, TEMPLATE_CREDITS } from '../../lib/templates/unlock.mjs';
+import { readTemplateInput, screeningText, MAX_FRAMES, TEMPLATE_CREDITS, countTemplateUse } from '../../lib/templates/unlock.mjs';
 
 const recent = new Map();
 const NOT_ENOUGH = `Not enough credits. Unlocking a template costs ${TEMPLATE_CREDITS * 10}⚡.`;
@@ -50,7 +50,10 @@ export async function handler(event, overrides = {}) {
     const frames = await deps.frames({ prompt: input.text, imageUrls: input.frames, maxImages: MAX_FRAMES });
     if (!frames.ok) return json(frames.status, { error: frames.status === 422 ? 'blocked' : 'check_unavailable', message: frames.message });
 
-    if (await owns(deps.request, user.id, input.template)) return json(200, { ok: true, run_id: input.runId, owned: true, cost: 0 });
+    if (await owns(deps.request, user.id, input.template)) {
+      await countTemplateUse(deps.request, input.template);
+      return json(200, { ok: true, run_id: input.runId, owned: true, cost: 0 });
+    }
 
     if ((await deps.readCredits(user.id)) < TEMPLATE_CREDITS) return json(402, { error: 'not_enough_credits', message: NOT_ENOUGH });
     const charged = await deps.debit(user.id, TEMPLATE_CREDITS);
@@ -63,6 +66,7 @@ export async function handler(event, overrides = {}) {
     }
     // Creem Customer Credits: the spend is debited from the user's Creem wallet with this moderation ID.
     await deps.recordSpend({ userId: user.id, moderationId: screened.moderationId, cost: TEMPLATE_CREDITS, tool: 'video-template', runId: input.runId });
+    await countTemplateUse(deps.request, input.template);
     return json(200, { ok: true, run_id: input.runId, owned: true, cost: TEMPLATE_CREDITS, credits: charged.credits });
   } catch (error) {
     console.error('template unlock failed', { message: error?.message });

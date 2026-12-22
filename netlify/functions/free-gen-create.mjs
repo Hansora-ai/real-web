@@ -4,13 +4,13 @@
 // accepted the job gives the item back. Website credits are never charged here (meta.charged is never set), so
 // kie-check can never refund credits for these rows, and no Creem spend is ever recorded.
 // Not a run-* function on purpose (see CLAUDE.md: free generations use OpenAI moderation, not Creem).
-import { createRequire } from 'node:module';
+import reapiClient from '../../lib/reapi/client.cjs';
+import aireiter from '../../lib/free-gen/aireiter.cjs';
 import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
 import { serviceInsert, serviceUpdate, supabaseRequest, rows } from '../../lib/automation/db.mjs';
 import { json, rpc, countryOf } from '../../lib/free-gen/server.mjs';
 import { moderateFreeGeneration } from '../../lib/free-gen/moderation.mjs';
 
-const require = createRequire(import.meta.url);
 export const RUN_ID = /^[A-Za-z0-9_-]{8,64}$/;
 export const RATIOS = new Set(['9:16', '1:1', '16:9', '3:4', '4:3']);
 export const MAX_PHOTOS = { image: 4, video: 1 };
@@ -46,8 +46,8 @@ const defaultDeps = () => ({
   moderate: moderateFreeGeneration,
   insert: serviceInsert,
   update: serviceUpdate,
-  submitImage: (payload) => require('../../lib/reapi/client.cjs').submitImage(payload),
-  submitVideo: (input) => require('../../lib/free-gen/aireiter.cjs').submit(input)
+  submitImage: (payload) => reapiClient.submitImage(payload),
+  submitVideo: (input) => aireiter.submit(input)
 });
 
 async function findRow(request, userId, runId) {

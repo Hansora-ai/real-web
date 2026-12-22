@@ -149,7 +149,7 @@
       or: 'or', email: 'Email', password: 'Password', signUp: 'Sign up', analyticsAria: 'Analytics preferences', analyticsQuestion: 'Allow anonymous analytics?', analyticsNotice: 'We use anonymous analytics. Reject to stop.',
       reject: 'Reject', acceptAnalytics: 'Accept analytics', continue: 'Continue', telegramFailure: 'Telegram login was not completed', telegramCancelled: 'Telegram login was cancelled or not completed. Please try again.',
       creatorOffer: 'Creator discount offer', pricingOffer: 'Hansora pricing offer', closeOffer: 'Close offer', openingGoogle: 'Opening Google login…', googleFailed: 'Google login failed.',
-      openingTelegram: 'Opening Telegram login…', tryAgain: 'Please try again.', enterCredentials: 'Enter email & password.', signingIn: 'Signing in…', loginFailed: 'Login failed.', notLoggedIn: 'Not logged in', notEnoughCredits: 'Not enough credits',
+      openingTelegram: 'Opening Telegram login…', tryAgain: 'Please try again.', enterCredentials: 'Enter email & password.', signingIn: 'Signing in…', loginFailed: 'Login failed.', notLoggedIn: 'Not logged in', notEnoughCredits: 'Not enough credits', getCredits: 'Get credits', getCreditsAria: 'You have 0 credits. Get credits', outOfCreditsTitle: 'You’re out of credits', outOfCreditsText: 'Top up to keep creating. Credits never expire.', starterCta: 'Get {credits} credits for {price}', seePacks: 'Choose a credit pack',
       emailPassword: 'Email & password', orEmail: 'OR', backToOptions: 'Back to options', repeatPassword: 'Repeat password', haveAccount: 'Already have an account? Log in', needAccount: 'New here? Sign up', createAccountButton: 'Create account', creatingAccount: 'Creating account…', passwordsDoNotMatch: 'Passwords do not match.', passwordTooShort: 'Password must contain at least 6 characters.', invalidEmail: 'Enter a valid email address.', invalidCredentials: 'Email or password is incorrect.', emailMayExist: 'This email may already have an account. Try logging in or use a different email.', verifyTitle: 'Check your inbox', verificationSent: 'Enter the verification code sent to', verificationCode: '6-digit code', verifyCode: 'Verify and continue', verifyingCode: 'Verifying code…', resendCode: 'Resend code', codeResent: 'A new verification code was sent.', signupFailed: 'Could not create the account.', verificationFailed: 'The verification code is invalid or expired.', emailNotConfirmed: 'Verify your email before logging in.',
       forgotPassword: 'Forgot password?', recoveryEmailTitle: 'Recover your password', recoveryEmailInstructions: 'Enter the email address used for your Hansora account.', sendRecoveryEmail: 'Send recovery email', sendingRecoveryEmail: 'Sending recovery email…', recoveryEmailSent: 'If an account exists for this email, a recovery link has been sent.', recoveryFailed: 'Could not send the recovery email. Please try again.', backToLogin: 'Back to login', resetPasswordTitle: 'Create a new password', recoveryInstructions: 'Enter and confirm your new password.', newPassword: 'New password', repeatNewPassword: 'Repeat new password', updatePassword: 'Update password', updatingPassword: 'Updating password…', passwordUpdated: 'Your password has been updated. You can continue using Hansora.', showPassword: 'Show password', hidePassword: 'Hide password'
     },
@@ -164,7 +164,7 @@
       or: 'կամ', email: 'Էլփոստ', password: 'Գաղտնաբառ', signUp: 'Գրանցվել', analyticsAria: 'Վերլուծական տվյալների կարգավորումներ', analyticsQuestion: 'Թույլատրե՞լ անանուն վերլուծությունը։', analyticsNotice: 'Մենք օգտագործում ենք անանուն վիճակագրություն։',
       reject: 'Մերժել', acceptAnalytics: 'Թույլատրել', continue: 'Շարունակել', telegramFailure: 'Telegram-ով մուտքը չի ավարտվել', telegramCancelled: 'Telegram-ով մուտքը չեղարկվել կամ չի ավարտվել։ Փորձեք կրկին։',
       creatorOffer: 'Զեղչային առաջարկ ստեղծողների համար', pricingOffer: 'Hansora-ի գնային առաջարկ', closeOffer: 'Փակել առաջարկը', openingGoogle: 'Բացվում է Google-ով մուտքը…', googleFailed: 'Google-ով մուտքը ձախողվեց։',
-      openingTelegram: 'Բացվում է Telegram-ով մուտքը…', tryAgain: 'Փորձեք կրկին։', enterCredentials: 'Մուտքագրեք էլփոստը և գաղտնաբառը։', signingIn: 'Մուտք է կատարվում…', loginFailed: 'Մուտքը ձախողվեց։', notLoggedIn: 'Մուտք չեք գործել', notEnoughCredits: 'Բավարար կրեդիտներ չկան',
+      openingTelegram: 'Բացվում է Telegram-ով մուտքը…', tryAgain: 'Փորձեք կրկին։', enterCredentials: 'Մուտքագրեք էլփոստը և գաղտնաբառը։', signingIn: 'Մուտք է կատարվում…', loginFailed: 'Մուտքը ձախողվեց։', notLoggedIn: 'Մուտք չեք գործել', notEnoughCredits: 'Բավարար կրեդիտներ չկան', getCredits: 'Գնել կրեդիտ', getCreditsAria: 'Դուք ունեք 0 կրեդիտ։ Գնել կրեդիտ', outOfCreditsTitle: 'Ձեր կրեդիտները սպառվել են', outOfCreditsText: 'Համալրեք՝ շարունակելու համար։ Կրեդիտները ժամկետ չունեն։', starterCta: 'Ստանալ {credits} կրեդիտ {price}-ով', seePacks: 'Ընտրել կրեդիտների փաթեթ',
       emailPassword: 'Էլփոստ և գաղտնաբառ', orEmail: 'ԿԱՄ', backToOptions: 'Վերադառնալ տարբերակներին', repeatPassword: 'Կրկնել գաղտնաբառը', haveAccount: 'Արդեն ունե՞ք հաշիվ։ Մուտք գործել', needAccount: 'Նոր օգտատե՞ր եք։ Գրանցվել', createAccountButton: 'Ստեղծել հաշիվ', creatingAccount: 'Հաշիվը ստեղծվում է…', passwordsDoNotMatch: 'Գաղտնաբառերը չեն համընկնում։', passwordTooShort: 'Գաղտնաբառը պետք է պարունակի առնվազն 6 նիշ։', invalidEmail: 'Մուտքագրեք վավեր էլփոստի հասցե։', invalidCredentials: 'Էլփոստը կամ գաղտնաբառը սխալ է։', emailMayExist: 'Այս էլփոստով հնարավոր է արդեն հաշիվ կա։ Փորձեք մուտք գործել կամ օգտագործեք այլ էլփոստ։', verifyTitle: 'Ստուգեք ձեր փոստը', verificationSent: 'Մուտքագրեք այս հասցեին ուղարկված հաստատման կոդը՝', verificationCode: '6-նիշ կոդ', verifyCode: 'Հաստատել և շարունակել', verifyingCode: 'Կոդը ստուգվում է…', resendCode: 'Կրկին ուղարկել կոդը', codeResent: 'Նոր հաստատման կոդն ուղարկվեց։', signupFailed: 'Չհաջողվեց ստեղծել հաշիվը։', verificationFailed: 'Հաստատման կոդը սխալ է կամ ժամկետանց։', emailNotConfirmed: 'Մուտք գործելուց առաջ հաստատեք ձեր էլփոստը։',
       forgotPassword: 'Մոռացե՞լ եք գաղտնաբառը', recoveryEmailTitle: 'Վերականգնել գաղտնաբառը', recoveryEmailInstructions: 'Մուտքագրեք ձեր Hansora հաշվի էլփոստի հասցեն։', sendRecoveryEmail: 'Ուղարկել վերականգնման նամակ', sendingRecoveryEmail: 'Վերականգնման նամակն ուղարկվում է…', recoveryEmailSent: 'Եթե այս էլփոստով հաշիվ կա, վերականգնման հղումն ուղարկվել է։', recoveryFailed: 'Չհաջողվեց ուղարկել վերականգնման նամակը։ Փորձեք կրկին։', backToLogin: 'Վերադառնալ մուտքին', resetPasswordTitle: 'Ստեղծեք նոր գաղտնաբառ', recoveryInstructions: 'Մուտքագրեք և հաստատեք ձեր նոր գաղտնաբառը։', newPassword: 'Նոր գաղտնաբառ', repeatNewPassword: 'Կրկնել նոր գաղտնաբառը', updatePassword: 'Թարմացնել գաղտնաբառը', updatingPassword: 'Գաղտնաբառը թարմացվում է…', passwordUpdated: 'Ձեր գաղտնաբառը թարմացվել է։ Կարող եք շարունակել օգտվել Hansora-ից։', showPassword: 'Ցուցադրել գաղտնաբառը', hidePassword: 'Թաքցնել գաղտնաբառը'
     },
@@ -179,15 +179,15 @@
       or: 'или', email: 'Эл. почта', password: 'Пароль', signUp: 'Зарегистрироваться', analyticsAria: 'Настройки аналитики', analyticsQuestion: 'Разрешить анонимную аналитику?', analyticsNotice: 'Мы собираем анонимную статистику.',
       reject: 'Отклонить', acceptAnalytics: 'Разрешить', continue: 'Продолжить', telegramFailure: 'Вход через Telegram не завершён', telegramCancelled: 'Вход через Telegram отменён или не завершён. Попробуйте ещё раз.',
       creatorOffer: 'Скидочное предложение для создателей', pricingOffer: 'Ценовое предложение Hansora', closeOffer: 'Закрыть предложение', openingGoogle: 'Открывается вход через Google…', googleFailed: 'Не удалось войти через Google.',
-      openingTelegram: 'Открывается вход через Telegram…', tryAgain: 'Попробуйте ещё раз.', enterCredentials: 'Введите эл. почту и пароль.', signingIn: 'Выполняется вход…', loginFailed: 'Не удалось войти.', notLoggedIn: 'Вход не выполнен', notEnoughCredits: 'Недостаточно кредитов',
+      openingTelegram: 'Открывается вход через Telegram…', tryAgain: 'Попробуйте ещё раз.', enterCredentials: 'Введите эл. почту и пароль.', signingIn: 'Выполняется вход…', loginFailed: 'Не удалось войти.', notLoggedIn: 'Вход не выполнен', notEnoughCredits: 'Недостаточно кредитов', getCredits: 'Пополнить', getCreditsAria: 'У вас 0 кредитов. Пополнить', outOfCreditsTitle: 'Кредиты закончились', outOfCreditsText: 'Пополните баланс, чтобы продолжить. Кредиты не сгорают.', starterCta: 'Получить {credits} кредитов за {price}', seePacks: 'Выбрать пакет кредитов',
       emailPassword: 'Эл. почта и пароль', orEmail: 'ИЛИ', backToOptions: 'Назад к вариантам', repeatPassword: 'Повторите пароль', haveAccount: 'Уже есть аккаунт? Войти', needAccount: 'Нет аккаунта? Зарегистрироваться', createAccountButton: 'Создать аккаунт', creatingAccount: 'Создаём аккаунт…', passwordsDoNotMatch: 'Пароли не совпадают.', passwordTooShort: 'Пароль должен содержать не менее 6 символов.', invalidEmail: 'Введите действительный адрес электронной почты.', invalidCredentials: 'Неверный адрес электронной почты или пароль.', emailMayExist: 'Возможно, для этой почты уже есть аккаунт. Попробуйте войти или используйте другую почту.', verifyTitle: 'Проверьте почту', verificationSent: 'Введите код подтверждения, отправленный на', verificationCode: '6-значный код', verifyCode: 'Подтвердить и продолжить', verifyingCode: 'Проверяем код…', resendCode: 'Отправить код ещё раз', codeResent: 'Новый код подтверждения отправлен.', signupFailed: 'Не удалось создать аккаунт.', verificationFailed: 'Код подтверждения неверен или истёк.', emailNotConfirmed: 'Подтвердите эл. почту перед входом.',
       forgotPassword: 'Забыли пароль?', recoveryEmailTitle: 'Восстановление пароля', recoveryEmailInstructions: 'Введите адрес электронной почты вашего аккаунта Hansora.', sendRecoveryEmail: 'Отправить письмо для восстановления', sendingRecoveryEmail: 'Отправляем письмо…', recoveryEmailSent: 'Если для этой почты есть аккаунт, ссылка для восстановления отправлена.', recoveryFailed: 'Не удалось отправить письмо для восстановления. Попробуйте ещё раз.', backToLogin: 'Вернуться ко входу', resetPasswordTitle: 'Создайте новый пароль', recoveryInstructions: 'Введите и подтвердите новый пароль.', newPassword: 'Новый пароль', repeatNewPassword: 'Повторите новый пароль', updatePassword: 'Обновить пароль', updatingPassword: 'Обновляем пароль…', passwordUpdated: 'Ваш пароль обновлён. Можно продолжать пользоваться Hansora.', showPassword: 'Показать пароль', hidePassword: 'Скрыть пароль'
     }
   };
 
   const NOTE_TRANSLATIONS = {
-    hy: { 'Video edit and motion control':'Տեսանյութի խմբագրում և շարժման կառավարում','Any sound from text':'Ցանկացած ձայն՝ տեքստից','Cheaper Seedance 2.5':'Ավելի մատչելի Seedance 2.5','1080p video with native audio':'1080p տեսանյութ՝ բնական ձայնով','Video up to 45 s with native audio':'Մինչև 45 վրկ տեսանյութ՝ բնական ձայնով','Newest Google images, up to 8K':'Google-ի նորագույն պատկերներ, մինչև 8K','Newest Seedream images':'Seedream-ի նորագույն պատկերներ','Fast low-cost images':'Արագ և մատչելի պատկերներ','Faster, cheaper Kling 4.0':'Ավելի արագ և մատչելի Kling 4.0','Transform video characters':'Փոխակերպել տեսանյութի կերպարները','Latest image generation':'Պատկերների նորագույն գեներացում','Fast image edits':'Պատկերների արագ խմբագրում','Low-cost 1K image edits':'Մատչելի 1K պատկերների խմբագրում','Pro image generation':'Պրոֆեսիոնալ պատկերների գեներացում','Pro controlled image edits':'Պրոֆեսիոնալ վերահսկվող խմբագրում','Light creative images':'Արագ ստեղծագործական պատկերներ','Stylized image model':'Ոճավորված պատկերների մոդել','Image generator':'Պատկերների գեներացում','Image and frame work':'Պատկերների և կադրերի ստեղծում','Image generation':'Պատկերների գեներացում','Creative image model':'Ստեղծագործական պատկերների մոդել','OpenAI image model':'OpenAI-ի պատկերների մոդել','Image editing':'Պատկերների խմբագրում','Increase image quality':'Բարձրացնել պատկերի որակը','Different angles chosen':'Ստեղծել տարբեր դիտանկյուններ','Extend image edges':'Ընդլայնել պատկերի եզրերը','Character creator':'Կերպարների ստեղծում','Product selling cards':'Վաճառող ապրանքային քարտեր','Cartoon prompt builder':'Մուլտֆիլմի prompt-ների ստեղծում','Cinematic video model':'Կինեմատոգրաֆիկ տեսանյութերի մոդել','Advanced video generation':'Տեսանյութերի առաջադեմ գեներացում','Fast cinematic video model':'Արագ կինեմատոգրաֆիկ տեսանյութերի մոդել','Fast text or image video model':'Տեքստից կամ պատկերից արագ տեսանյութ','Prompt, image, and video inputs':'Prompt, պատկեր և տեսանյութ որպես մուտքային տվյալներ','Edit uploaded video':'Խմբագրել ներբեռնված տեսանյութը','Change video background':'Փոխել տեսանյութի ֆոնը','Change video lighting':'Փոխել տեսանյութի լուսավորությունը','Video and audio model':'Տեսանյութի և ձայնի մոդել','Google video model':'Google-ի տեսանյութերի մոդել','Cinematic video':'Կինեմատոգրաֆիկ տեսանյութ','Video with sound':'Ձայնով տեսանյութ','Fast Kling video model':'Kling-ի արագ տեսանյութերի մոդել','First and last frame control':'Առաջին և վերջին կադրերի կառավարում','Motion transfer':'Շարժման փոխանցում','Video transformation':'Տեսանյութի ձևափոխում','Increase video quality':'Բարձրացնել տեսանյութի որակը','Talking avatar video':'Խոսող avatar տեսանյութ','Add your kid in cartoon':'Ավելացնել ձեր երեխային մուլտֆիլմում','Generate voice from text':'Տեքստից ձայն գեներացնել','Separate clean vocals':'Առանձնացնել մաքուր վոկալը','Transform a voice':'Փոխակերպել ձայնը','Create music tracks':'Ստեղծել երաժշտական թրեքեր','Analyse hooks and ideas':'Վերլուծել հուկերն ու գաղափարները' },
-    ru: { 'Any sound from text':'Любой звук из текста','Cheaper Seedance 2.5':'Seedance 2.5 дешевле','1080p video with native audio':'Видео 1080p со встроенным звуком','Video up to 45 s with native audio':'Видео до 45 с со встроенным звуком','Newest Google images, up to 8K':'Новейшие изображения Google, до 8K','Newest Seedream images':'Новейшие изображения Seedream','Fast low-cost images':'Быстрые и недорогие изображения','Faster, cheaper Kling 4.0':'Kling 4.0 быстрее и дешевле','Transform video characters':'Преобразовать персонажей видео','Latest image generation':'Новейшая генерация изображений','Fast image edits':'Быстрое редактирование изображений','Low-cost 1K image edits':'Доступное редактирование изображений 1K','Pro image generation':'Профессиональная генерация изображений','Pro controlled image edits':'Профессиональное управляемое редактирование','Light creative images':'Быстрые креативные изображения','Stylized image model':'Модель для стилизованных изображений','Image generator':'Генерация изображений','Image and frame work':'Работа с изображениями и кадрами','Image generation':'Генерация изображений','Creative image model':'Креативная модель изображений','OpenAI image model':'Модель изображений OpenAI','Image editing':'Редактирование изображений','Increase image quality':'Повысить качество изображения','Different angles chosen':'Создать разные ракурсы','Extend image edges':'Расширить границы изображения','Character creator':'Создание персонажей','Product selling cards':'Продающие карточки товаров','Cartoon prompt builder':'Создание prompt для мультфильмов','Cinematic video model':'Модель кинематографичного видео','Advanced video generation':'Продвинутая генерация видео','Fast cinematic video model':'Быстрая модель кинематографичного видео','Fast text or image video model':'Быстрое видео из текста или изображения','Prompt, image, and video inputs':'Prompt, изображение и видео на входе','Edit uploaded video':'Редактировать загруженное видео','Change video background':'Изменить фон видео','Change video lighting':'Изменить освещение видео','Video and audio model':'Модель видео и аудио','Google video model':'Видеомодель Google','Cinematic video':'Кинематографичное видео','Video with sound':'Видео со звуком','Fast Kling video model':'Быстрая видеомодель Kling','First and last frame control':'Управление первым и последним кадрами','Motion transfer':'Перенос движения','Video transformation':'Преобразование видео','Increase video quality':'Повысить качество видео','Talking avatar video':'Видео с говорящим avatar','Add your kid in cartoon':'Добавить ребёнка в мультфильм','Generate voice from text':'Генерировать голос из текста','Separate clean vocals':'Отделить чистый вокал','Transform a voice':'Преобразовать голос','Create music tracks':'Создавать музыкальные треки','Analyse hooks and ideas':'Анализировать хуки и идеи' }
+    hy: { 'Video edit and motion control':'Տեսանյութի խմբագրում և շարժման կառավարում','Meta video with sound, from text, photos or videos':'Meta-ի տեսանյութ՝ ձայնով, տեքստից, լուսանկարներից կամ տեսանյութերից','Newest Kling, up to 45 s with sound':'Նորագույն Kling, մինչև 45 վ՝ ձայնով','Any sound from text':'Ցանկացած ձայն՝ տեքստից','Cheaper Seedance 2.5':'Ավելի մատչելի Seedance 2.5','Newest Seedance, up to 4K':'Seedance-ի նորագույն մոդելը՝ մինչև 4K','Faster, cheaper Seedance 2.6':'Ավելի արագ և մատչելի Seedance 2.6','1080p video with native audio':'1080p տեսանյութ՝ բնական ձայնով','Video up to 45 s with native audio':'Մինչև 45 վրկ տեսանյութ՝ բնական ձայնով','Newest Google images, up to 8K':'Google-ի նորագույն պատկերներ, մինչև 8K','Newest Seedream images':'Seedream-ի նորագույն պատկերներ','Fast low-cost images':'Արագ և մատչելի պատկերներ','Faster, cheaper Kling 4.0':'Ավելի արագ և մատչելի Kling 4.0','Transform video characters':'Փոխակերպել տեսանյութի կերպարները','Latest image generation':'Պատկերների նորագույն գեներացում','Fast image edits':'Պատկերների արագ խմբագրում','Low-cost 1K image edits':'Մատչելի 1K պատկերների խմբագրում','Pro image generation':'Պրոֆեսիոնալ պատկերների գեներացում','Pro controlled image edits':'Պրոֆեսիոնալ վերահսկվող խմբագրում','Light creative images':'Արագ ստեղծագործական պատկերներ','Stylized image model':'Ոճավորված պատկերների մոդել','Image generator':'Պատկերների գեներացում','Image and frame work':'Պատկերների և կադրերի ստեղծում','Image generation':'Պատկերների գեներացում','Creative image model':'Ստեղծագործական պատկերների մոդել','OpenAI image model':'OpenAI-ի պատկերների մոդել','Image editing':'Պատկերների խմբագրում','Increase image quality':'Բարձրացնել պատկերի որակը','Different angles chosen':'Ստեղծել տարբեր դիտանկյուններ','Extend image edges':'Ընդլայնել պատկերի եզրերը','Character creator':'Կերպարների ստեղծում','Product selling cards':'Վաճառող ապրանքային քարտեր','Cartoon prompt builder':'Մուլտֆիլմի prompt-ների ստեղծում','Cinematic video model':'Կինեմատոգրաֆիկ տեսանյութերի մոդել','Advanced video generation':'Տեսանյութերի առաջադեմ գեներացում','Fast cinematic video model':'Արագ կինեմատոգրաֆիկ տեսանյութերի մոդել','Fast text or image video model':'Տեքստից կամ պատկերից արագ տեսանյութ','Prompt, image, and video inputs':'Prompt, պատկեր և տեսանյութ որպես մուտքային տվյալներ','Edit uploaded video':'Խմբագրել ներբեռնված տեսանյութը','Change video background':'Փոխել տեսանյութի ֆոնը','Change video lighting':'Փոխել տեսանյութի լուսավորությունը','Video and audio model':'Տեսանյութի և ձայնի մոդել','Google video model':'Google-ի տեսանյութերի մոդել','Cinematic video':'Կինեմատոգրաֆիկ տեսանյութ','Video with sound':'Ձայնով տեսանյութ','Fast Kling video model':'Kling-ի արագ տեսանյութերի մոդել','First and last frame control':'Առաջին և վերջին կադրերի կառավարում','Motion transfer':'Շարժման փոխանցում','Video transformation':'Տեսանյութի ձևափոխում','Increase video quality':'Բարձրացնել տեսանյութի որակը','Talking avatar video':'Խոսող avatar տեսանյութ','Add your kid in cartoon':'Ավելացնել ձեր երեխային մուլտֆիլմում','Generate voice from text':'Տեքստից ձայն գեներացնել','Separate clean vocals':'Առանձնացնել մաքուր վոկալը','Transform a voice':'Փոխակերպել ձայնը','Create music tracks':'Ստեղծել երաժշտական թրեքեր','Analyse hooks and ideas':'Վերլուծել հուկերն ու գաղափարները' },
+    ru: { 'Meta video with sound, from text, photos or videos':'Видео от Meta со звуком, из текста, фото или видео','Newest Kling, up to 45 s with sound':'Новейший Kling, до 45 с со звуком','Any sound from text':'Любой звук из текста','Cheaper Seedance 2.5':'Seedance 2.5 дешевле','Newest Seedance, up to 4K':'Новейший Seedance, до 4K','Faster, cheaper Seedance 2.6':'Seedance 2.6 быстрее и дешевле','1080p video with native audio':'Видео 1080p со встроенным звуком','Video up to 45 s with native audio':'Видео до 45 с со встроенным звуком','Newest Google images, up to 8K':'Новейшие изображения Google, до 8K','Newest Seedream images':'Новейшие изображения Seedream','Fast low-cost images':'Быстрые и недорогие изображения','Faster, cheaper Kling 4.0':'Kling 4.0 быстрее и дешевле','Transform video characters':'Преобразовать персонажей видео','Latest image generation':'Новейшая генерация изображений','Fast image edits':'Быстрое редактирование изображений','Low-cost 1K image edits':'Доступное редактирование изображений 1K','Pro image generation':'Профессиональная генерация изображений','Pro controlled image edits':'Профессиональное управляемое редактирование','Light creative images':'Быстрые креативные изображения','Stylized image model':'Модель для стилизованных изображений','Image generator':'Генерация изображений','Image and frame work':'Работа с изображениями и кадрами','Image generation':'Генерация изображений','Creative image model':'Креативная модель изображений','OpenAI image model':'Модель изображений OpenAI','Image editing':'Редактирование изображений','Increase image quality':'Повысить качество изображения','Different angles chosen':'Создать разные ракурсы','Extend image edges':'Расширить границы изображения','Character creator':'Создание персонажей','Product selling cards':'Продающие карточки товаров','Cartoon prompt builder':'Создание prompt для мультфильмов','Cinematic video model':'Модель кинематографичного видео','Advanced video generation':'Продвинутая генерация видео','Fast cinematic video model':'Быстрая модель кинематографичного видео','Fast text or image video model':'Быстрое видео из текста или изображения','Prompt, image, and video inputs':'Prompt, изображение и видео на входе','Edit uploaded video':'Редактировать загруженное видео','Change video background':'Изменить фон видео','Change video lighting':'Изменить освещение видео','Video and audio model':'Модель видео и аудио','Google video model':'Видеомодель Google','Cinematic video':'Кинематографичное видео','Video with sound':'Видео со звуком','Fast Kling video model':'Быстрая видеомодель Kling','First and last frame control':'Управление первым и последним кадрами','Motion transfer':'Перенос движения','Video transformation':'Преобразование видео','Increase video quality':'Повысить качество видео','Talking avatar video':'Видео с говорящим avatar','Add your kid in cartoon':'Добавить ребёнка в мультфильм','Generate voice from text':'Генерировать голос из текста','Separate clean vocals':'Отделить чистый вокал','Transform a voice':'Преобразовать голос','Create music tracks':'Создавать музыкальные треки','Analyse hooks and ideas':'Анализировать хуки и идеи' }
   };
 
   function copy(key) {
@@ -509,10 +509,14 @@
   const VIDEO_MENU_ITEMS = [
     { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Video edit and motion control' },
     { label: 'Seedance 2.5', id: 'seedance25', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cinematic video model' },
-    { label: 'Seedance 2.5 Flash', id: 'seedance25-flash', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cheaper Seedance 2.5' },
     { label: 'HappyWan', id: 'happywan', icon: 'HW', logoUrl: '/icons/happywan.svg', note: 'Video up to 45 s with native audio', badge: 'NEW' },
+    { label: 'Seedance 2.6', id: 'seedance26', icon: 'S26', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Newest Seedance, up to 4K', badge: 'NEW' },
+    { label: 'Seedance 2.6 Flash', id: 'seedance26-flash', icon: 'S26', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Faster, cheaper Seedance 2.6', badge: 'NEW' },
+    { label: 'Seedance 2.5 Flash', id: 'seedance25-flash', icon: 'S2', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/5.png', note: 'Cheaper Seedance 2.5' },
     { label: 'MAGI-2', id: 'magi-2', icon: 'M2', logoUrl: '/icons/magi.svg', note: '1080p video with native audio', badge: 'NEW' },
-    { label: 'Kling 4.0 Flash', id: 'kling40-flash', icon: 'K4', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Faster, cheaper Kling 4.0', badge: 'NEW' },
+    { label: 'Kling 4.5', id: 'kling45', icon: 'K45', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Newest Kling, up to 45 s with sound' },
+    { label: 'Muse Video 2', id: 'muse-video-2', icon: 'MV2', logoUrl: '/icons/muse.svg', note: 'Meta video with sound, from text, photos or videos' },
+    { label: 'Kling 4.0 Flash', id: 'kling40-flash', icon: 'K4', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Faster, cheaper Kling 4.0' },
     { label: 'Kling 4.0', id: 'kling40', icon: 'K4', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/14.png', note: 'Image, video and voice references' },
     { label: 'Gemini Omni Flash 1.2', id: 'gemini-omni-flash-1-2', icon: 'GO', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/3.png', note: 'Newest Gemini video, up to 15 s' },
     { label: 'Gemini Omni Flash 1.1', id: 'gemini-omni-flash-1-1', icon: 'GO', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/3.png', note: 'Prompt, image, and video inputs' },
@@ -2935,6 +2939,64 @@
         }
       }
       @media (max-width:560px){ .hansora-mega-grid{ grid-template-columns:1fr; } }
+      .site-header .credits-pill.is-empty{
+        cursor:pointer;
+        gap:6px;
+        background:#dc2626 !important;
+        color:#fff !important;
+        border:1px solid #f87171 !important;
+        font-weight:800;
+        box-shadow:0 0 16px rgba(220,38,38,.55);
+        animation:hansoraCreditsPulse 2.4s ease-in-out infinite;
+      }
+      .site-header .credits-pill.is-empty:hover,
+      .site-header .credits-pill.is-empty:focus-visible{ background:#b91c1c !important; outline:none; }
+      .site-header .credits-pill .credits-pill-cta{ white-space:nowrap; }
+      @keyframes hansoraCreditsPulse{ 0%,100%{ box-shadow:0 0 10px rgba(220,38,38,.45); } 50%{ box-shadow:0 0 22px rgba(239,68,68,.85); } }
+      @media (prefers-reduced-motion:reduce){ .site-header .credits-pill.is-empty{ animation:none; } }
+      @media (max-width:520px){ .site-header .credits-pill.is-empty .credits-pill-balance{ display:none; } }
+      @media (max-width:430px){ html.hansora-credits-empty .site-header .hansora-mobile-pricing{ display:none !important; } }
+      html.hansora-offer-is-open #hansoraAnalyticsConsent,
+      html.hansora-offer-is-open .hsa-launcher,
+      html.hansora-offer-is-open .hsa-panel{ display:none !important; }
+      .hansora-ooc-bar{
+        position:sticky;
+        top:0;
+        z-index:60;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:14px;
+        padding:14px 70px 14px 18px;
+        background:linear-gradient(90deg,#7f1d1d,#4c1d95);
+        border-bottom:1px solid rgba(255,255,255,.18);
+        color:#fff;
+        font-family:Inter,system-ui,sans-serif;
+        box-shadow:0 10px 30px rgba(0,0,0,.45);
+      }
+      .hansora-ooc-copy{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+      .hansora-ooc-copy strong{ font-size:18px; line-height:1.2; }
+      .hansora-ooc-copy span{ font-size:13px; opacity:.85; }
+      .hansora-ooc-buy{
+        flex:0 0 auto;
+        border:0;
+        border-radius:14px;
+        padding:12px 18px;
+        background:linear-gradient(90deg,#a855f7,#38bdf8);
+        color:#fff;
+        font:800 15px Inter,system-ui,sans-serif;
+        cursor:pointer;
+        box-shadow:0 8px 24px rgba(168,85,247,.45);
+      }
+      .hansora-ooc-buy:disabled{ opacity:.7; cursor:wait; }
+      .hansora-ooc-flash{ outline:3px solid #facc15 !important; outline-offset:4px; transition:outline-color .3s; }
+      @media (max-width:640px){
+        .hansora-ooc-bar{ flex-direction:column; align-items:stretch; padding:14px 60px 14px 14px; }
+        .hansora-ooc-copy strong{ font-size:17px; }
+        .hansora-ooc-buy{ width:100%; padding:14px 16px; font-size:16px; }
+      }
+      html.hansora-pricing-popup #hansoraAnalyticsConsent,
+      html.hansora-pricing-popup .hsa-launcher{ display:none !important; }
       .hansora-offer-modal{
         position:fixed;
         inset:0;
@@ -3267,9 +3329,48 @@
     const navCredits = el('navCredits');
     if (navCredits) {
       navCredits.dataset.internalCredits = String(n);
-      navCredits.textContent = formatCredits(n);
+      renderCreditsPill(navCredits, n);
     }
     updateVideoLandingLink();
+  }
+
+  // At 0 credits the balance in the header turns into a red "Get credits" button that opens the pricing popup.
+  function isOutOfCredits(value) {
+    return toDisplayCredits(value) < 1;
+  }
+
+  function renderCreditsPill(pill, value) {
+    document.documentElement.classList.toggle('hansora-credits-empty', isOutOfCredits(value));
+    if (!isOutOfCredits(value)) {
+      pill.classList.remove('is-empty');
+      pill.removeAttribute('role');
+      pill.removeAttribute('tabindex');
+      pill.removeAttribute('aria-label');
+      pill.textContent = formatCredits(value);
+      return;
+    }
+    pill.classList.add('is-empty');
+    pill.setAttribute('role', 'button');
+    pill.setAttribute('tabindex', '0');
+    pill.setAttribute('aria-label', copy('getCreditsAria'));
+    pill.innerHTML = `<span class="credits-pill-balance">${formatCredits(value)}</span><span class="credits-pill-cta">${copy('getCredits')}</span>`;
+  }
+
+  function bindCreditsPill() {
+    const pill = el('navCredits');
+    if (!pill || pill.dataset.getCreditsBound === '1') return;
+    pill.dataset.getCreditsBound = '1';
+    // Show the cached balance in its final form right away (the session check updates it a moment later).
+    if (readCache('loggedIn') === '1') renderCreditsPill(pill, Number(readCache('credits', '0')));
+    const open = function (event) {
+      if (!pill.classList.contains('is-empty')) return;
+      if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      recordRegisteredClickEvent('out_of_credits_header_clicked', { elementType: 'button', elementId: 'navCredits', label: 'red Get credits button in the header' });
+      showOutOfCreditsPopup('header_button');
+    };
+    pill.addEventListener('click', open);
+    pill.addEventListener('keydown', open);
   }
 
   function authProfileForUser(user) {
@@ -3376,6 +3477,7 @@
     if (header) header.classList.remove('auth-checking');
     if (loginBtn) loginBtn.style.display = 'inline-flex';
     if (navCredits) navCredits.style.display = 'none';
+    document.documentElement.classList.remove('hansora-credits-empty');
     if (navAvatar) navAvatar.style.display = 'none';
     if (navMenu) navMenu.classList.remove('is-open');
     clearCache();
@@ -4164,6 +4266,71 @@
     }
   }
 
+  // Inside the out-of-credits popup (the pricing page with ?offer_popup=1&reason=no_credits): a bar at the very top
+  // says why it opened and has one button. It buys the $4.99 starter when this visitor can still get it, and
+  // otherwise scrolls to the credit packs. Every Buy click inside the popup is recorded.
+  function addOutOfCreditsBar() {
+    let params;
+    try { params = new URLSearchParams(location.search || ''); } catch (_) { return; }
+    if (params.get('offer_popup') !== '1' || !document.body) return;
+    const noCredits = params.get('reason') === 'no_credits';
+    document.addEventListener('click', function (event) {
+      const button = event.target && event.target.closest && event.target.closest('.buy-credits, .buy-subscription, .plan-buy, [data-cgo-buy], .cgo-starter-link, .hansora-ooc-buy');
+      if (!button) return;
+      recordRegisteredClickEvent(noCredits ? 'out_of_credits_popup_buy_clicked' : 'pricing_popup_buy_clicked', {
+        elementType: 'button', elementId: 'hansoraSignupOffer',
+        label: String(button.getAttribute('data-credits') || button.getAttribute('data-plan-id') || button.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      });
+    }, true);
+    if (!noCredits || document.getElementById('hansoraOutOfCreditsBar')) return;
+
+    const bar = document.createElement('section');
+    bar.id = 'hansoraOutOfCreditsBar';
+    bar.className = 'hansora-ooc-bar';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = `
+      <div class="hansora-ooc-copy">
+        <strong>⚡ ${copy('outOfCreditsTitle')}</strong>
+        <span>${copy('outOfCreditsText')}</span>
+      </div>
+      <button type="button" class="hansora-ooc-buy">${copy('seePacks')}</button>`;
+    document.body.insertBefore(bar, document.body.firstChild);
+    const buy = bar.querySelector('.hansora-ooc-buy');
+
+    const starter = function () {
+      const offer = window.HansoraWelcomeOffer;
+      return offer && typeof offer.starterInfo === 'function' ? offer.starterInfo() : null;
+    };
+    const showStarter = function () {
+      const info = starter();
+      if (!info) return false;
+      buy.textContent = copy('starterCta').replace('{credits}', info.credits).replace('{price}', info.price);
+      buy.dataset.mode = 'starter';
+      return true;
+    };
+    // The welcome offer loads on its own a moment later; switch the button to $4.99 as soon as it is known.
+    let tries = 0;
+    const poll = setInterval(function () {
+      tries += 1;
+      if (showStarter() || tries > 20) clearInterval(poll);
+    }, 400);
+
+    buy.addEventListener('click', function () {
+      const offer = window.HansoraWelcomeOffer;
+      if (buy.dataset.mode === 'starter' && starter() && offer && typeof offer.buyStarter === 'function') {
+        offer.buyStarter(buy);
+        return;
+      }
+      const pack = document.querySelector('.buy-credits[data-credits]');
+      const card = pack && (pack.closest('.rounded-2xl, .plan-cell') || pack);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('hansora-ooc-flash');
+        setTimeout(function () { card.classList.remove('hansora-ooc-flash'); }, 1800);
+      }
+    });
+  }
+
   function offerPendingKey(user) {
     return user && user.id ? `${SIGNUP_OFFER_PENDING_PREFIX}${user.id}` : '';
   }
@@ -4230,6 +4397,40 @@
     resumeSignupOffer(user);
   }
 
+  let lastOutOfCreditsPopupAt = 0;
+  function showOutOfCreditsPopup(source) {
+    // Several signals can fire for one failed run (the tool's own call and its error text): open it once.
+    if (Date.now() - lastOutOfCreditsPopupAt < 4000) return;
+    lastOutOfCreditsPopupAt = Date.now();
+    const user = currentUser || { id: 'pricing-offer' };
+    showSignupOffer(user, true, 'no_credits', source);
+  }
+
+  // Tools that only print "Not enough credits" (in any of the three languages) open the same popup, so nobody is
+  // left at a dead end. Only text that appears after the page loaded counts, and only for signed-in visitors.
+  const OUT_OF_CREDITS_TEXT = /not enough credits|insufficient credits|недостаточно кредитов|не хватает кредитов|բավարար կրեդիտներ չկան|կրեդիտները բավարար չեն/i;
+  function watchOutOfCreditsMessages() {
+    if (inOfferPopupFrame() || !document.body || !window.MutationObserver) return;
+    if (/\/(?:automation[^/]*|pricing[^/]*|video-upscale-pricing[^/]*)$/i.test(location.pathname)) return;
+    let lastSeen = 0;
+    const check = function (node) {
+      if (!currentUser || !node) return;
+      const host = node.nodeType === 3 ? node.parentElement : node;
+      if (!host || host.closest('script,style,noscript,#hansoraSignupOffer,#siteHeader,.site-header')) return;
+      const text = node.nodeType === 3 ? node.nodeValue : node.textContent;
+      if (!text || text.length > 600 || !OUT_OF_CREDITS_TEXT.test(text)) return;
+      if (Date.now() - lastSeen < 60000) return;
+      lastSeen = Date.now();
+      showOutOfCreditsPopup('tool_message');
+    };
+    new MutationObserver(function (mutations) {
+      for (const mutation of mutations) {
+        if (mutation.type === 'characterData') check(mutation.target);
+        else mutation.addedNodes.forEach(check);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
   function closeSignupOffer(user) {
     const modal = document.getElementById('hansoraSignupOffer');
     if (!modal) return;
@@ -4241,15 +4442,20 @@
     }
     modal.classList.add('is-closing');
     modal.classList.remove('is-open');
+    document.documentElement.classList.remove('hansora-offer-is-open');
     setTimeout(function () {
       if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
     }, 280);
   }
 
-  function showSignupOffer(user, force) {
+  // reason: 'no_credits' when the visitor ran out of credits (the popup then opens with an "out of credits" bar and a
+  // direct $4.99 button); empty for the after-signup offer.
+  function showSignupOffer(user, force, reason, source) {
     if (!user || !user.id || inOfferPopupFrame() || isCourseLandingPath()) return;
     if (!force && isSignupOfferDismissed(user)) return;
     if (document.getElementById('hansoraSignupOffer')) return;
+    const noCredits = reason === 'no_credits';
+    const frameUrl = siteHref(SIGNUP_OFFER_URL) + (noCredits ? '&reason=no_credits' : '');
 
     const modal = document.createElement('div');
     modal.id = 'hansoraSignupOffer';
@@ -4259,10 +4465,15 @@
     modal.setAttribute('aria-label', copy('creatorOffer'));
     modal.innerHTML = `
       <div class="hansora-offer-panel">
-        <iframe class="hansora-offer-frame" src="${siteHref(SIGNUP_OFFER_URL)}" title="${copy('pricingOffer')}"></iframe>
+        <iframe class="hansora-offer-frame" src="${frameUrl}" title="${copy('pricingOffer')}"></iframe>
         <button class="hansora-offer-close" type="button" aria-label="${copy('closeOffer')}">×</button>
       </div>`;
     document.body.appendChild(modal);
+    // The cookie notice and the chat bubble sit above everything; hide them while the popup is open.
+    document.documentElement.classList.add('hansora-offer-is-open');
+    recordRegisteredClickEvent(noCredits ? 'out_of_credits_popup_shown' : 'pricing_popup_shown', {
+      elementType: 'offer', elementId: 'hansoraSignupOffer', label: noCredits ? `out-of-credits popup opened from ${source || 'tool'}` : 'pricing popup opened'
+    });
 
     const close = modal.querySelector('.hansora-offer-close');
     if (close) close.addEventListener('click', function () { closeSignupOffer(user); });
@@ -5136,9 +5347,9 @@
         const user = currentUser || { id: 'debug' };
         showSignupOffer(user, true);
       },
+      // The tool pages call this when a generation needs more credits than the visitor has.
       showPricingOfferNow: function () {
-        const user = currentUser || { id: 'pricing-offer' };
-        showSignupOffer(user, true);
+        showOutOfCreditsPopup('tool');
       },
       resetSignupOffer: function () {
         const user = currentUser;
@@ -5173,7 +5384,10 @@
     applyTelegramViewportFix();
     injectHeaderStyles();
     injectHeader();
+    bindCreditsPill();
     injectAuthModal();
+    watchOutOfCreditsMessages();
+    addOutOfCreditsBar();
     if (!document.getElementById('hansoraFeedbackScript')) {
       const feedbackScript = document.createElement('script');
       feedbackScript.id = 'hansoraFeedbackScript';

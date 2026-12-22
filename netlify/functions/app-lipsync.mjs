@@ -9,10 +9,9 @@
 // rows in user_generations. The photo is checked with OpenAI moderation (fail closed), never with Creem, and no Creem
 // spend is recorded. Not a run-* function on purpose (run-* functions are moderated by Creem, see CLAUDE.md).
 // After these checks the request goes to the existing submitter in run-heygen-avatar.js (charge, HeyGen, refunds).
-import { createRequire } from 'node:module';
+import heygenAvatar from './run-heygen-avatar.js';
 import { moderateFreeGeneration } from '../../lib/free-gen/moderation.mjs';
 
-const require = createRequire(import.meta.url);
 const LIPSYNC_PROVIDERS = ['heygen-avatar-iv', 'heygen-avatar-iii'];
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
@@ -61,7 +60,7 @@ function defaultDeps() {
     if (!res.ok) throw new Error(`supabase_${res.status}`);
     return res.json();
   };
-  const avatar = require('./run-heygen-avatar.js');
+  const avatar = heygenAvatar;
   return {
     async verifyUser(token) {
       if (!supabaseUrl || !key) return '';

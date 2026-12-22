@@ -2212,4 +2212,31 @@ await Promise.all([
   document.fonts.load('800 32px "Noto Sans Armenian"'),
 ]);
 draw();
-migrateDraft().catch(()=>{}).then(renderRecent);
+const draftReady = migrateDraft().catch(()=>{}).then(renderRecent);
+
+// Opened from a video template ("Edit more" on its result): the finished template video is handed over through this
+// phone's IndexedDB (app/templates.js) and starts a new project here, ready for music, text, captions and trims.
+if (/[?&]from=template\b/.test(location.search)) {
+  (async () => {
+    const file = await new Promise((resolve) => {
+      try {
+        const open = indexedDB.open("hansora-handoff", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("files");
+        open.onerror = () => resolve(null);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("files", "readwrite"), store = tx.objectStore("files"), get = store.get("template");
+          get.onsuccess = () => { resolve(get.result || null); store.delete("template"); };
+          get.onerror = () => resolve(null);
+        };
+      } catch { resolve(null); }
+    });
+    if (!file) return;
+    await draftReady;
+    // A fresh project for the template video (the last project stays saved on this phone).
+    if (p.clips.length || assets.size) $("new-video").click();
+    const asset = await loadAsset(file, "video");
+    assets.set(asset.id, asset); addToTimeline(asset.id);
+    editMode(true);
+    toast(tr("Your template video is ready to edit."));
+  })().catch(() => toast(tr("The template video could not be opened. Please export it again.")));
+}
