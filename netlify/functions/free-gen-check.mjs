@@ -1,13 +1,12 @@
 // Free generations: follow one free image/video until it is finished. The provider check, the safety check of the
 // finished image and saving to history are kie-check's (same as every paid generation). This adds only the free
 // balance: a failed or blocked result gives the item back (once), a finished one is settled.
-import { createRequire } from 'node:module';
+import kieCheck from './kie-check.js';
 import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
 import { supabaseRequest, serviceUpdate, rows } from '../../lib/automation/db.mjs';
 import { json, rpc } from '../../lib/free-gen/server.mjs';
 import { RUN_ID } from './free-gen-create.mjs';
 
-const require = createRequire(import.meta.url);
 // A free job that is still not finished after this long is closed and the item given back.
 const GIVE_UP_MINUTES = { image: 20, video: 30 };
 const FAILED_MESSAGE = 'This free generation did not work. Nothing was used, please try again.';
@@ -17,7 +16,7 @@ const defaultDeps = () => ({
   authenticate: authenticateRequest,
   request: supabaseRequest,
   update: serviceUpdate,
-  kieCheck: (event) => require('./kie-check.js').handler(event),
+  kieCheck: (event) => kieCheck.handler(event),
   now: () => Date.now()
 });
 
