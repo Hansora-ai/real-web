@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's dark background (same as backgroundColor in capacitor.config.ts). -->
+    <color name="hansoraBackground">#08090c</color>
+</resources>
