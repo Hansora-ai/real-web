@@ -348,7 +348,8 @@ function renderUI() {
   const total = captionCost(targets.reduce((sum, id) => sum + assets.get(id).duration, 0));
   // Balances are shown ×10 across the site (see header.js), so the price is too.
   const shown = Number((total * (window.HansoraHeader?.creditDisplayMultiplier || 10)).toFixed(2));
-  $("generate-label").textContent = targets.length ? tr("Auto captions · {0}⚡", {0: shown}) : tr("Auto captions");
+  const freeAd = /[?&]free=1\b/.test(location.search) && !!window.HansoraFreeGen?.visible?.();
+  $("generate-label").textContent = !targets.length ? tr("Auto captions") : freeAd ? tr("Auto captions · 1 ad") : tr("Auto captions · {0}⚡", {0: shown});
   $("reverse").disabled = busy || assets.get(currentClip()?.assetId)?.kind !== "video";
   const layerSelected=p.layers.some(l=>l.id===selectedOverlay);
   $("move-left").textContent=layerSelected?"↓":"←";$("move-right").textContent=layerSelected?"↑":"→";
@@ -808,8 +809,11 @@ async function generate() {
   try {
     captionStatus(tr("Making captions…")); toast(tr("Making captions…"));
     // One charge for the whole project; one single-use token per video.
-    const r = await fetch("/.netlify/functions/caption-studio-token", { method: "POST", headers, body: JSON.stringify({ seconds: targets.map((id) => assets.get(id).duration) }) });
+    // Opened from the app's Free page (?free=1): paid with 1 watched ad (up to 2 minutes), not credits.
+    const free = /[?&]free=1\b/.test(location.search) && !!window.HansoraFreeGen?.visible?.();
+    const r = await fetch(`/.netlify/functions/${free ? "free-gen-captions" : "caption-studio-token"}`, { method: "POST", headers, body: JSON.stringify({ seconds: targets.map((id) => assets.get(id).duration) }) });
     const data = await r.json().catch(() => ({}));
+    if (!r.ok && free) throw Error(data.error === "none_left" ? "No watched ads left. Watch an ad on the Free page first." : data.message || "Could not start free captions.");
     if (!r.ok) throw Error(data.error || "Could not start auto captions.");
     window.HansoraHeader?.refreshCredits?.()?.catch?.(() => {});
     const tokens = data.tokens || [data.token];

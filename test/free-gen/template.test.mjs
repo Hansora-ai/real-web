@@ -60,16 +60,49 @@ function creditDeps(extra = {}) {
       readCredits: async () => 10,
       debit: async (uid, cost) => { calls.push(['debit', cost]); return { ok: true, credits: 10 - cost }; },
       recordSpend: async (input) => { calls.push(['spend', input.moderationId, input.cost]); },
+      request: async () => (extra.owned ? [{ template: 'monthly-dump' }] : []),
+      insert: async (table, value) => { calls.push(['insert', table, value.template]); return value; },
+      giveBack: async (uid, n) => { calls.push(['giveBack', n]); },
       ...extra
     }
   };
 }
 
-test('credit unlock: Creem, then frames, then 30⚡ charged and the Creem spend recorded', async () => {
+test('credit unlock: Creem, then frames, then 20⚡ charged once, kept for good, Creem spend recorded', async () => {
   const { calls, deps } = creditDeps();
   const res = await creditTemplate(post(good), deps);
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(calls, [['creem', 'video-template'], ['frames'], ['debit', 3], ['spend', 'mod_1', 3]]);
+  assert.deepEqual(calls, [['creem', 'video-template'], ['frames'], ['debit', 2], ['insert', 'template_unlocks', 'monthly-dump'], ['spend', 'mod_1', 2]]);
+});
+
+test('credit unlock: an owned template is still checked but never charged again', async () => {
+  const { calls, deps } = creditDeps({ owned: true });
+  const res = await creditTemplate(post(good), { ...deps, authenticate: async () => ({ id: 'owner-1' }) });
+  assert.equal(res.statusCode, 200);
+  assert.equal(JSON.parse(res.body).cost, 0);
+  assert.deepEqual(calls, [['creem', 'video-template'], ['frames']]);
+  const check = await creditTemplate(post({ check: true, template: 'monthly-dump' }), { ...deps, authenticate: async () => ({ id: 'owner-2' }) });
+  assert.equal(JSON.parse(check.body).owned, true);
+});
+
+test('credit unlock: credits are given back when the purchase cannot be saved', async () => {
+  const { calls, deps } = creditDeps({ insert: async () => { throw new Error('db'); } });
+  const res = await creditTemplate(post(good), { ...deps, authenticate: async () => ({ id: 'owner-3' }) });
+  assert.equal(res.statusCode, 502);
+  assert.deepEqual(calls.slice(-1), [['giveBack', 2]]);
+});
+
+test('free captions: 1 ad for up to 2 minutes, one token per video', async () => {
+  const { handler: captions } = await import('../../netlify/functions/free-gen-captions.mjs');
+  const spends = [];
+  const deps = { authenticate: async () => USER, token: async () => 'tok', request: async (path, opts) => { spends.push(opts.body.p_kind); return { ok: true, uses: 0 }; } };
+  const ok = await captions(post({ seconds: [50, 60] }), deps);
+  assert.equal(ok.statusCode, 200);
+  assert.deepEqual(JSON.parse(ok.body).tokens, ['tok', 'tok']);
+  assert.deepEqual(spends, ['captions']);
+  const long = await captions(post({ seconds: [130] }), deps);
+  assert.equal(long.statusCode, 400);
+  assert.equal(spends.length, 1);
 });
 
 test('credit unlock: nothing is charged when Creem or the frame check says no', async () => {
@@ -85,7 +118,7 @@ test('credit unlock: nothing is charged when Creem or the frame check says no', 
 });
 
 test('credit unlock: not enough credits is refused before charging', async () => {
-  const { calls, deps } = creditDeps({ readCredits: async () => 2 });
+  const { calls, deps } = creditDeps({ readCredits: async () => 1 });
   const res = await creditTemplate(post(good), { ...deps, authenticate: async () => ({ id: 'poor-user' }) });
   assert.equal(res.statusCode, 402);
   assert.equal(calls.some((c) => c[0] === 'debit'), false);

@@ -25,8 +25,9 @@ That check must stay fail closed (no key or no answer means nothing is generated
 uploaded photo before anything is spent, and finished images still go through `result-check.cjs`. Free generations
 never charge or refund website credits and never record a Creem spend. Do not name them `run-*`.
 Ad uses also unlock video template exports (`free-gen-template`): the on-screen text and a frame of every clip get the
-same OpenAI check first. Template exports paid with credits (`template-unlock`) go through Creem moderation, the same
-frame check, and record the Creem spend.
+same OpenAI check first. Template exports paid with credits (`template-unlock`, 20⚡, unlocks that template for good) go through Creem
+moderation and the same frame check on every export, and record the Creem spend when charged. Free auto captions
+(`free-gen-captions`, 1 ad = up to 2 minutes) are speech to text and need no image check.
 
 ### Exception: app-only tools paid with credits bought in the app
 

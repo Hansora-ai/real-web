@@ -30,8 +30,8 @@
     meter.setAttribute('aria-valuenow', String(state.adsToday));
     meter.firstElementChild.style.width = Math.min(100, (state.adsToday / Math.max(1, offer.dailyAds)) * 100) + '%';
     $('usesNote').textContent = state.uses > 0
-      ? 'Tap what you want to make below. Your uses last 24 hours after your last ad.'
-      : 'Each ad you watch to the end = 1 free use. Uses last 24 hours.';
+      ? 'Tap what you want to make below. Watched ads stay 24 hours after your last one.'
+      : 'Watch an ad to the end, then spend it on what you want below. Watched ads stay 24 hours.';
 
     // A tile is "Ready" when the uses (or free images/videos already earned) are enough for it.
     var images = state.images + state.uses * offer.imagesPerAd;
@@ -39,7 +39,9 @@
     var tiles = {
       image: images > 0 ? images + (images === 1 ? ' image' : ' images') : '',
       video: !server.videoOn && server.loaded ? 'Soon' : videos > 0 ? 'Ready' : state.uses > 0 ? (offer.adsPerVideo - state.uses) + ' more' : '',
-      template: state.uses > 0 ? 'Ready' : ''
+      template: state.uses > 0 ? 'Ready' : '',
+      captions: state.uses > 0 ? 'Ready' : '',
+      bg: images > 0 ? 'Ready' : ''
     };
     Object.keys(tiles).forEach(function (k) {
       var el = document.querySelector('.perk[data-perk=' + k + ']');
@@ -114,7 +116,7 @@
         await wait(i < 3 ? 1500 : 3000);
         var st = await refresh();
         if (st && st.ads_today > before) {
-          toast('Done! +1 free use. Pick what to make below.');
+          toast('Done! +1 ad. Pick what to make below.');
           return;
         }
       }

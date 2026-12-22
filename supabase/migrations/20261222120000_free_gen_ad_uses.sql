@@ -4,6 +4,7 @@
 --   image    -> 1 use becomes images_per_ad free images (taken one by one)
 --   video    -> ads_per_video uses become 1 free video
 --   template -> 1 use unlocks one video template export (made on the phone, no AI)
+--   captions -> 1 use = auto captions for up to 2 minutes of video (speech to text)
 -- The old per-kind offers ('image', 'video') keep working exactly as before. Credits are never involved.
 
 alter table public.free_gen_wallets add column if not exists uses integer not null default 0 check (uses >= 0);
@@ -15,7 +16,7 @@ alter table public.free_gen_offers add constraint free_gen_offers_kind_check che
 alter table public.free_gen_ad_rewards drop constraint if exists free_gen_ad_rewards_kind_check;
 alter table public.free_gen_ad_rewards add constraint free_gen_ad_rewards_kind_check check (kind in ('image', 'video', 'use'));
 alter table public.free_gen_spends drop constraint if exists free_gen_spends_kind_check;
-alter table public.free_gen_spends add constraint free_gen_spends_kind_check check (kind in ('image', 'video', 'template'));
+alter table public.free_gen_spends add constraint free_gen_spends_kind_check check (kind in ('image', 'video', 'template', 'captions'));
 -- How many uses a spend took (0 for spends paid from free images/videos already in the wallet).
 alter table public.free_gen_spends add column if not exists uses_taken integer not null default 0;
 
@@ -158,7 +159,7 @@ declare
   add_images integer := 0;
   add_videos integer := 0;
 begin
-  if p_kind not in ('image', 'video', 'template') then return jsonb_build_object('ok', false, 'reason', 'invalid_kind'); end if;
+  if p_kind not in ('image', 'video', 'template', 'captions') then return jsonb_build_object('ok', false, 'reason', 'invalid_kind'); end if;
   select * into s from public.free_gen_settings where id = 1;
   if not coalesce(s.generation_enabled, false) then return jsonb_build_object('ok', false, 'reason', 'off'); end if;
   if p_kind = 'video' and not coalesce(s.video_enabled, false) then return jsonb_build_object('ok', false, 'reason', 'video_off'); end if;
@@ -174,7 +175,7 @@ begin
   live := public.free_gen_live_uses(w);
   if p_kind = 'image' and w.images < 1 then need := 1; add_images := greatest(1, n.images_per_ad); end if;
   if p_kind = 'video' and w.videos < 1 then need := greatest(1, n.ads_per_video); add_videos := 1; end if;
-  if p_kind = 'template' then need := 1; end if;
+  if p_kind in ('template', 'captions') then need := 1; end if;
   if live < need then return jsonb_build_object('ok', false, 'reason', 'none_left', 'uses', live, 'needed', need); end if;
   update public.free_gen_wallets
     set images = images + add_images - case when p_kind = 'image' then 1 else 0 end,
@@ -182,9 +183,9 @@ begin
         uses = live - need,
         updated_at = now()
     where user_id = p_user;
-  -- A template export is made on the phone right away: nothing to wait for.
+  -- Template exports and captions start right away on the phone: nothing to wait for.
   insert into public.free_gen_spends (run_id, user_id, kind, uses_taken, status, settled_at)
-    values (p_run, p_user, p_kind, need, case when p_kind = 'template' then 'done' else 'reserved' end, case when p_kind = 'template' then now() else null end);
+    values (p_run, p_user, p_kind, need, case when p_kind in ('template', 'captions') then 'done' else 'reserved' end, case when p_kind in ('template', 'captions') then now() else null end);
   return jsonb_build_object('ok', true, 'uses_taken', need, 'uses', live - need);
 end;
 $$;
@@ -221,3 +222,14 @@ grant execute on function public.free_gen_refund(text, uuid) to service_role;
 grant execute on function public.free_gen_status(uuid, text) to service_role;
 grant execute on function public.free_gen_issue_offer(uuid, text, text, text) to service_role;
 grant execute on function public.free_gen_grant(text, uuid, uuid, text, text) to service_role;
+
+-- Video templates bought with credits (20⚡) stay unlocked for that person for good (template-unlock).
+create table if not exists public.template_unlocks (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  template text not null check (length(template) between 2 and 40),
+  run_id text,
+  created_at timestamptz not null default now(),
+  primary key (user_id, template)
+);
+alter table public.template_unlocks enable row level security;
+revoke all on public.template_unlocks from anon, authenticated;

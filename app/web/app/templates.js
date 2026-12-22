@@ -325,11 +325,11 @@ $('edBack').addEventListener('click', goBack);
 $('dlBtn').addEventListener('click', async () => {
   stopPlay(); $('textSheet').hidden = true;
   if (project.shots.every((s) => s.item.sample) && !confirm('You are still using the sample clips. Save this video anyway?')) return;
-  // Unlock once per edit (1 free ad use or 30⚡). The server checks a frame of every clip and the text first.
+  // Unlock once per edit (1 watched ad, or 20⚡ which unlocks the template for good). The server checks a frame of every clip and the text first.
   if (!project.unlocked) {
     const frames = project.shots.slice(0, 12).map((s) => s.item.thumb || thumb(s.item, 240).toDataURL('image/jpeg', 0.7));
     project.runId = project.runId || 'tpl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-    const ok = await window.HansoraTemplateUnlock.open({ runId: project.runId, template: tpl.id, name: tpl.name, texts: tpl.fields.map((f) => project.values[f.key] || ''), frames });
+    const ok = await window.HansoraTemplateUnlock.open({ toast, runId: project.runId, template: tpl.id, name: tpl.name, texts: tpl.fields.map((f) => project.values[f.key] || ''), frames });
     if (!ok) return;
     project.unlocked = true;
   }

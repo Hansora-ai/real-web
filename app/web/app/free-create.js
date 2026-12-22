@@ -16,7 +16,10 @@
   var left = demo ? (type === 'video' ? 1 : 8) : 0; // the server sends the real number
   var server = { loaded: false, signedIn: null, on: false };
   var busy = false;
-  var maxPhotos = type === 'video' ? 1 : 4;
+  // Remove background (Free page tile): one photo, a fixed instruction, the same free image model.
+  var bg = type === 'image' && /[?&]tool=bg\b/.test(location.search);
+  var BG_PROMPT = 'Remove the background completely. Keep the main subject exactly as it is, same pose, colors and details, and place it on a clean pure white background with soft natural edges.';
+  var maxPhotos = bg ? 1 : type === 'video' ? 1 : 4;
   var ratio = type === 'video' ? '9:16' : '1:1';
   var photos = []; // { url (preview on this phone), file }
 
@@ -34,14 +37,26 @@
   $('photosHint').textContent = 'Optional · up to ' + maxPhotos;
   $('goSub').textContent = 'Uses 1 free ' + word(1);
   $('recentTitle').textContent = 'Your free ' + word(2);
+  if (bg) {
+    document.title = 'Remove background · Hansora';
+    $('barTitle').textContent = 'Remove background';
+    $('title').textContent = 'Remove background';
+    $('prompt').value = BG_PROMPT;
+    $('form').style.display = 'none';
+    ratio = 'same'; // not a known shape: the server sends none, so the photo keeps its own shape
+    $('ratios').style.display = 'none';
+    if ($('ratios').previousElementSibling && $('ratios').previousElementSibling.classList.contains('label')) $('ratios').previousElementSibling.style.display = 'none';
+    $('photosLabel').textContent = 'Your photo';
+    $('photosHint').textContent = 'Add 1 photo';
+  }
 
   function render() {
     $('left').textContent = left + ' free ' + word(left) + ' left';
     $('add').hidden = photos.length >= maxPhotos;
     var off = server.loaded && server.signedIn !== false && !server.on;
     var needLogin = server.loaded && server.signedIn === false;
-    $('go').disabled = busy || (!needLogin && (off || !$('prompt').value.trim() || left < 1));
-    $('goText').textContent = busy ? 'Creating…' : needLogin ? 'Log in to start' : off ? 'Not available right now' : left < 1 ? 'No free ' + word(2) + ' left' : 'Generate';
+    $('go').disabled = busy || (!needLogin && (off || !$('prompt').value.trim() || left < 1 || (bg && !photos.length)));
+    $('goText').textContent = busy ? 'Creating…' : needLogin ? 'Log in to start' : off ? 'Not available right now' : left < 1 ? 'No free ' + word(2) + ' left' : bg && !photos.length ? 'Add a photo first' : bg ? 'Remove background' : 'Generate';
     document.querySelectorAll('#ratios button').forEach(function (b) {
       var on = b.dataset.r === ratio;
       b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
