@@ -556,12 +556,25 @@ test('Muse Video 2 price: $0.012 per second at 720p with a 30% margin, shown ×1
 test('Muse Video 2 sends only documented fields, with the content filter on',()=>{
  const text=buildMuse({prompt:'A dog on a beach',duration:5,aspect_ratio:'9:16'}).payload;
  assert.deepEqual(text,{model:'muse-video-2',prompt:'A dog on a beach',aspect_ratio:'9:16',duration:5,resolution:'720p',content_filter:true});
- const photos=buildMuse({prompt:'Push in',duration:8,image_urls:[source+'.png',source+'2.png']}).payload;
- assert.deepEqual(photos.image_urls,[source+'.png',source+'2.png']);assert.equal(photos.aspect_ratio,'auto');assert.equal('generation_type' in photos,false);
+ // Images, videos and audio are references (reAPI generation_type "reference").
+ const refs=buildMuse({prompt:'@Image1 dances to @Audio1 like @Video1',duration:8,image_urls:[source+'.png',source+'2.png'],reference_video_urls:[source],reference_audio_urls:[source+'.mp3']}).payload;
+ assert.deepEqual(refs,{model:'muse-video-2',prompt:'@Image1 dances to @Audio1 like @Video1',aspect_ratio:'auto',duration:8,resolution:'720p',generation_type:'reference',image_urls:[source+'.png',source+'2.png'],reference_videos:[source],reference_audios:[source+'.mp3'],content_filter:true});
+ // Frames: a first frame, or a first and last frame.
+ const firstOnly=buildMuse({prompt:'Push in',first_frame_url:source+'.png'}).payload;
+ assert.deepEqual([firstOnly.generation_type,firstOnly.first_frame,'last_frame' in firstOnly,'image_urls' in firstOnly],['first_frame',source+'.png',false,false]);
+ const both=buildMuse({prompt:'Morph',first_frame_url:source+'.png',last_frame_url:source+'2.png'}).payload;
+ assert.deepEqual([both.generation_type,both.first_frame,both.last_frame],['first_last',source+'.png',source+'2.png']);
+ assert.throws(()=>buildMuse({prompt:'x',last_frame_url:source+'.png'}),/first frame/);
+ assert.throws(()=>buildMuse({prompt:'x',first_frame_url:source+'.png',reference_audio_urls:[source+'.mp3']}),/cannot be combined/);
  assert.throws(()=>buildMuse({duration:5}),/prompt/);
- assert.throws(()=>buildMuse({prompt:'x',image_urls:Array(11).fill(source+'.png')}),/10 photos/);
- assert.throws(()=>buildMuse({prompt:'x',reference_video_urls:[source]}),/photos only/);
+ assert.throws(()=>buildMuse({prompt:'x',image_urls:Array(21).fill(source+'.png')}),/20 images/);
+ assert.throws(()=>buildMuse({prompt:'x',reference_video_urls:Array(6).fill(source)}),/5 videos/);
  assert.throws(()=>buildMuse({prompt:'x',aspect_ratio:'2:1'}));assert.throws(()=>buildMuse({prompt:'x'.repeat(20001)}));
+});
+
+test('Muse Video 2 reference video is measured on the server and adds nothing to the price',async()=>{
+ const res=await launchMuse(event({resolution:'720p',duration:5,reference_video_urls:[source],expected_credits:9}));
+ assert.equal(res.statusCode,201,res.body);assert.equal(posts[0].generation_type,'reference');assert.equal(posts[0].reference_videos.length,1);assert.equal(await balance(),999.1);
 });
 
 test('Muse Video 2 requires the shown price, debits it once and completes through the reAPI checker',async()=>{
