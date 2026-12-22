@@ -6677,6 +6677,8 @@ function createResultCard(data) {
           .from('user_generations')
           .select('provider, kind, prompt, result_url, meta, created_at')
           .eq('user_id', currentUser.id)
+          // Only images and videos are shown here: audio, 3D and other results must not fill the list and hide them.
+          .or('kind.is.null,kind.in.(image,video)')
           .order('created_at', { ascending: false })
           .limit(Math.max(40, recentLimit * 4));
 
