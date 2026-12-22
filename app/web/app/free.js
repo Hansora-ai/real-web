@@ -151,10 +151,14 @@
       if (row.kind === 'video') { m.muted = true; m.playsInline = true; m.preload = 'metadata'; m.src = row.result_url + '#t=0.5'; } else { m.loading = 'lazy'; m.alt = row.prompt || 'Free image'; m.src = row.result_url; }
       var tag = document.createElement('span'); tag.textContent = row.kind === 'video' ? 'VIDEO' : 'IMAGE';
       b.append(m, tag);
-      b.addEventListener('click', function () { openViewer(row); });
+      b.addEventListener('click', function () { location.href = previewLink(row); });
       grid.appendChild(b);
     });
     $('mine').hidden = false;
+  }
+  // The same full-screen preview as the Create page (Create video, Recreate, Download, Report).
+  function previewLink(row) {
+    return '/search-models.html?' + new URLSearchParams({ open: row.result_url, kind: row.kind === 'video' ? 'video' : 'image', prompt: row.prompt || '', at: row.created_at || '' }).toString();
   }
   function openViewer(row) {
     var box = $('viewerMedia'); box.innerHTML = '';

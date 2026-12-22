@@ -159,6 +159,9 @@
         if (run.kind === 'video') { media.controls = true; media.playsInline = true; media.loop = true; media.preload = 'metadata'; } else media.alt = 'Your free image';
         media.src = run.url;
         pic.appendChild(media);
+        // Tap: the same full-screen preview as the Create page (Create video, Recreate, Download, Report).
+        if (run.kind !== 'video') { pic.style.cursor = 'pointer'; pic.onclick = function () { location.href = '/search-models.html?' + new URLSearchParams({ open: run.url, kind: 'image', prompt: run.prompt || '' }).toString(); }; }
+        else { var openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'rc-open'; openBtn.textContent = 'Preview'; openBtn.onclick = function () { location.href = '/search-models.html?' + new URLSearchParams({ open: run.url, kind: 'video', prompt: run.prompt || '' }).toString(); }; el.appendChild(openBtn); }
       }
       state.textContent = 'Ready'; state.className = 'rc-state ready';
       if (!acts.querySelector('.rc-get')) {
