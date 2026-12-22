@@ -170,17 +170,20 @@ test('Kling 4.5: only on request, frames from photos, website price', () => {
   assert.match(getModel('kling45').recommendation || JSON.stringify(getModel('kling45')), /asks for Kling 4.5/);
 });
 
-test('Muse Video 2: step 4 option, 720p price, photos only (the first opens the video)', () => {
+test('Muse Video 2: step 4 option, 720p price, frames or image, video and audio references', () => {
   assert.equal(quote('muse-video-2', { duration: 10 }).displayedCredits, 18);
+  assert.equal(quote('muse-video-2', { duration: 10, has_video_input: true, source_video_duration: 20 }).displayedCredits, 18);
   assert.equal(quote('muse-video-2', { duration: 45 }).settings.duration, 30);
   assert.equal(quote('muse-video-2', {}).settings.resolution, '720p');
-  assert.match(VIDEO_SELECTION_GUIDE, /   - Normal quality, lowest price: Muse Video 2, 720p/);
+  assert.match(VIDEO_SELECTION_GUIDE, /   - Normal quality, lowest price: Muse Video 2, 720p \(up to 30 seconds\)\n/);
   assert.doesNotMatch(VIDEO_SELECTION_GUIDE, /High quality, smooth motion: Kling 4\.0/);
   assert.match(VIDEO_SELECTION_GUIDE, /Kling 4\.0 720p or 1080p \(high quality, smooth motion\)/);
   const text = buildGenerationPayload('muse-video-2', { prompt: 'A knight', duration: 12 }, 'u', 'r');
-  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.image_urls], [12, '720p', 'auto', []]);
-  const photos = buildGenerationPayload('muse-video-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png', 'https://cdn.test/b.png'], first_frame_url: 'https://cdn.test/f.png', aspect_ratio: '9:16' }, 'u', 'r');
-  assert.deepEqual(photos.image_urls, ['https://cdn.test/f.png', 'https://cdn.test/a.png', 'https://cdn.test/b.png']);
-  assert.equal(photos.aspect_ratio, '9:16');
-  assert.throws(() => buildGenerationPayload('muse-video-2', { prompt: 'x', video_urls: ['https://cdn.test/v.mp4'] }, 'u', 'r'), /photos_only/);
+  assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.reference_image_urls, text.first_frame_url], [12, '720p', 'auto', [], undefined]);
+  // Images are references unless ChatGPT passes a frame explicitly.
+  const refs = buildGenerationPayload('muse-video-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png', 'https://cdn.test/b.png'], video_urls: ['https://cdn.test/v.mp4'], audio_urls: ['https://cdn.test/s.mp3'], aspect_ratio: '9:16' }, 'u', 'r');
+  assert.deepEqual([refs.reference_image_urls, refs.reference_video_urls, refs.reference_audio_urls, refs.first_frame_url, refs.aspect_ratio], [['https://cdn.test/a.png', 'https://cdn.test/b.png'], ['https://cdn.test/v.mp4'], ['https://cdn.test/s.mp3'], undefined, '9:16']);
+  const frames = buildGenerationPayload('muse-video-2', { prompt: 'A knight', first_frame_url: 'https://cdn.test/f.png', last_frame_url: 'https://cdn.test/l.png' }, 'u', 'r');
+  assert.deepEqual([frames.first_frame_url, frames.last_frame_url, frames.reference_image_urls], ['https://cdn.test/f.png', 'https://cdn.test/l.png', []]);
+  assert.throws(() => buildGenerationPayload('muse-video-2', { prompt: 'x', first_frame_url: 'https://cdn.test/f.png', video_urls: ['https://cdn.test/v.mp4'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
 });
