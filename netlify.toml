@@ -65,6 +65,10 @@
 [functions."kling4-sweep"]
   timeout = 60
 
+# Hansora Photo to 3D: every 2 minutes, saves finished 3D models and refunds failed or stuck ones (lib/photo-to-3d/run.mjs)
+[functions."photo-to-3d-sweep"]
+  timeout = 60
+
 [functions."henshin-check"]
   timeout = 60
 
@@ -501,3 +505,10 @@ function = "link-preview"
   from = "/media/generation-history/*"
   to = "https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/generation-history/:splat"
   status = 200
+
+# Video template sample clips, music and previews (loaded by the phone app from hansora.co). They never change in place.
+[[headers]]
+  for = "/templates-media/*"
+  [headers.values]
+  Access-Control-Allow-Origin = "*"
+  Cache-Control = "public, max-age=604800"

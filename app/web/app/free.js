@@ -11,10 +11,10 @@
 
   // Shown until the server answers (and in the browser design preview).
   var offer = { adsPerVideo: 3, imagesPerAd: 2, dailyAds: 4 };
-  var state = { adsToday: 0, videoProgress: 0, images: 0, videos: 0 };
+  var state = { adsToday: 0, uses: 0, images: 0, videos: 0 };
   var demo = /[?&]demo=1\b/.test(location.search);
-  // Design check only: ?preview=1&demo=1 shows a user who already earned free generations.
-  if (demo) state = { adsToday: 4, videoProgress: 0, images: 8, videos: 1 };
+  // Design check only: ?preview=1&demo=1 shows a user who already watched ads today.
+  if (demo) state = { adsToday: 3, uses: 3, images: 0, videos: 0 };
   var server = { loaded: false, enabled: false, videoOn: true, signedIn: null, canRequestAds: false };
   var busy = false;
 
@@ -23,43 +23,40 @@
       var v = offer[el.getAttribute('data-n')];
       if (v != null) el.textContent = String(v);
     });
+    $('usesCount').textContent = String(state.uses);
     $('todayCount').textContent = state.adsToday + ' of ' + offer.dailyAds;
     var meter = $('todayMeter');
     meter.setAttribute('aria-valuemax', String(offer.dailyAds));
     meter.setAttribute('aria-valuenow', String(state.adsToday));
     meter.firstElementChild.style.width = Math.min(100, (state.adsToday / Math.max(1, offer.dailyAds)) * 100) + '%';
+    $('usesNote').textContent = state.uses > 0
+      ? 'Tap what you want to make below. Watched ads stay 24 hours after your last one.'
+      : 'Watch an ad to the end, then spend it on what you want below. Watched ads stay 24 hours.';
 
-    var steps = $('videoSteps');
-    steps.innerHTML = '';
-    // One numbered circle per ad; a circle fills with colour once that ad is watched.
-    for (var i = 0; i < offer.adsPerVideo; i++) {
-      var dot = document.createElement('i');
-      dot.textContent = String(i + 1);
-      if (i < state.videoProgress) dot.className = 'on';
-      steps.appendChild(dot);
-    }
-    $('videoLabel').textContent = state.videoProgress + ' of ' + offer.adsPerVideo + ' ads watched';
-
-    // Earned and not used yet: a Create button above "Watch ad" (which then becomes the second choice).
-    var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
-    $('haveVideo').hidden = state.videos < 1;
-    $('haveVideoLeft').textContent = plural(state.videos, 'video', 'videos') + ' ready';
-    $('haveVideo').querySelector('b').textContent = state.videos === 1 ? 'Create your free video' : 'Create your free videos';
-    $('haveImage').hidden = state.images < 1;
-    $('haveImageLeft').textContent = plural(state.images, 'image', 'images') + ' ready';
-    document.querySelector('.watch[data-offer=video]').classList.toggle('ghost', state.videos > 0);
-    document.querySelector('.watch[data-offer=image]').classList.toggle('ghost', state.images > 0);
+    // A tile is "Ready" when the uses (or free images/videos already earned) are enough for it.
+    var images = state.images + state.uses * offer.imagesPerAd;
+    var videos = state.videos + Math.floor(state.uses / Math.max(1, offer.adsPerVideo));
+    var tiles = {
+      image: images > 0 ? images + (images === 1 ? ' image' : ' images') : '',
+      video: !server.videoOn && server.loaded ? 'Soon' : videos > 0 ? 'Ready' : state.uses > 0 ? (offer.adsPerVideo - state.uses) + ' more' : '',
+      template: state.uses > 0 ? 'Ready' : '',
+      captions: state.uses > 0 ? 'Ready' : '',
+      bg: images > 0 ? 'Ready' : ''
+    };
+    Object.keys(tiles).forEach(function (k) {
+      var el = document.querySelector('.perk[data-perk=' + k + ']');
+      el.querySelector('[data-state]').textContent = tiles[k];
+      el.classList.toggle('ready', /ready|image/i.test(tiles[k]));
+    });
 
     var left = state.adsToday >= offer.dailyAds;
-    var label = left ? 'Come back tomorrow' : busy ? 'Loading ad…' : 'Watch ad';
+    var label = left ? 'Come back tomorrow' : busy ? 'Loading ad…' : state.uses > 0 ? 'Watch another ad' : 'Watch ad';
     if (server.loaded && server.signedIn === false) label = 'Log in to start';
     else if (server.loaded && !server.enabled) label = 'Not available right now';
-    document.querySelectorAll('.watch').forEach(function (b) {
-      var videoSoon = b.dataset.offer === 'video' && server.loaded && server.signedIn !== false && server.enabled && !server.videoOn;
-      b.disabled = busy || videoSoon || (server.loaded && server.signedIn !== false && (!server.enabled || left)) || (!server.loaded && left);
-      b.lastElementChild.textContent = videoSoon ? 'Coming soon' : label;
-    });
-    if (server.loaded && !server.videoOn) $('haveVideo').hidden = true;
+    var b = $('watch');
+    b.disabled = busy || (server.loaded && server.signedIn !== false && (!server.enabled || left)) || (!server.loaded && left);
+    b.classList.toggle('ghost', state.uses > 0);
+    b.lastElementChild.textContent = label;
   }
 
   // ---- Server (sign-in and calls: free-api.js)
@@ -69,7 +66,7 @@
     // Free videos have their own switch on the server (off until checked with real videos).
     server.videoOn = st.video_enabled === true;
     offer = { adsPerVideo: st.ads_per_video || offer.adsPerVideo, imagesPerAd: st.images_per_ad || offer.imagesPerAd, dailyAds: st.daily_ads != null ? st.daily_ads : offer.dailyAds };
-    state = { adsToday: st.ads_today || 0, videoProgress: st.video_progress || 0, images: st.images || 0, videos: st.videos || 0 };
+    state = { adsToday: st.ads_today || 0, uses: st.uses || 0, images: st.images || 0, videos: st.videos || 0 };
   }
   async function refresh() {
     if (demo) return null;
@@ -86,19 +83,21 @@
     t.textContent = text;
     t.classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2600);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, Math.max(2600, text.length * 60));
   }
 
   var REASONS = {
     daily_limit: 'You reached today\u2019s limit. Come back tomorrow.',
     off: 'Free generations are not available right now.',
     too_many_open: 'Please wait a moment and try again.',
+    // AdMob error 3 ("no fill"): Google had no ad to give right now.
+    no_fill: 'There\u2019s no ad to show right now. We\u2019re filling the app with ads as soon as possible, please check back later.',
     consent_required: 'Ads can\u2019t be shown without your privacy choice.',
     ads_unavailable: 'Free generations work in the Hansora app on Android for now.'
   };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
-  async function watchAd(kind) {
+  async function watchAd() {
     if (busy) return;
     if (demo || !window.HansoraAds) { toast('Preview: ads are not connected here.'); return; }
     if (server.signedIn === false) { location.href = '/app/login.html?' + new URLSearchParams({ returnTo: '/app/free.html' }); return; }
@@ -108,7 +107,7 @@
       if (!server.canRequestAds) { var c = await window.HansoraAds.prepare(); server.canRequestAds = c.canRequestAds; showPrivacyLink(c.privacyOptions); }
       if (!server.canRequestAds) throw Object.assign(new Error('consent_required'), { code: 'consent_required' });
       var before = state.adsToday;
-      var ticket = await call('free-gen-offer', { method: 'POST', body: JSON.stringify({ kind: kind, platform: window.HansoraAds.platform }) });
+      var ticket = await call('free-gen-offer', { method: 'POST', body: JSON.stringify({ kind: 'use', platform: window.HansoraAds.platform }) });
       var result = await window.HansoraAds.watch(ticket.offer, ticket.user_id);
       if (!result.rewarded) { toast('Watch the whole ad to get your reward.'); return; }
       toast('Thanks for watching! Adding your reward…');
@@ -117,7 +116,7 @@
         await wait(i < 3 ? 1500 : 3000);
         var st = await refresh();
         if (st && st.ads_today > before) {
-          toast(kind === 'image' ? 'Done! Your free images are ready.' : (state.videoProgress === 0 && state.videos > 0 ? 'Done! Your free video is ready.' : 'Done! One step closer to your free video.'));
+          toast('Done! +1 ad. Pick what to make below.');
           return;
         }
       }
@@ -129,8 +128,10 @@
       busy = false; render();
     }
   }
-  document.querySelectorAll('.watch').forEach(function (b) {
-    b.addEventListener('click', function () { watchAd(b.dataset.offer); });
+  $('watch').addEventListener('click', function () { watchAd(); });
+  // Video while free videos are off: say so instead of opening the page.
+  document.querySelector('.perk[data-perk=video]').addEventListener('click', function (e) {
+    if (server.loaded && !server.videoOn) { e.preventDefault(); toast('Free videos are coming soon.'); }
   });
 
   // Google's "Privacy choices" (only when Google says it is required, e.g. in Europe).

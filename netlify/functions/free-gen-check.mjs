@@ -28,7 +28,7 @@ async function findRow(request, userId, runId) {
 
 async function status(request, userId) {
   const s = await rpc('free_gen_status', { p_user: userId, p_country: null }, request).catch(() => null);
-  return s ? { images: s.images, videos: s.videos } : null;
+  return s ? { images: s.images, videos: s.videos, uses: s.uses || 0, images_per_ad: s.images_per_ad, ads_per_video: s.ads_per_video } : null;
 }
 
 export async function handler(event, overrides = {}) {

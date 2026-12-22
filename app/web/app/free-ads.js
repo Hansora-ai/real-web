@@ -54,7 +54,13 @@
     if (!available()) throw new Error('ads_unavailable');
     if (!consent || !consent.canRequestAds) throw new Error('consent_required');
     await started;
-    await AdMob.prepareRewardVideoAd({ adId: AD_UNITS[platform], isTesting: TEST, ssv: { userId: userId, customData: offer } });
+    try {
+      await AdMob.prepareRewardVideoAd({ adId: AD_UNITS[platform], isTesting: TEST, ssv: { userId: userId, customData: offer } });
+    } catch (error) {
+      // Google's load error 3 = "no fill": the request was fine but Google had no ad to give right now.
+      var code = String((error && error.code) || '');
+      throw Object.assign(new Error(code === '3' ? 'no_fill' : 'ad_failed_to_load'), { code: code === '3' ? 'no_fill' : 'ad_failed_to_load', adCode: code });
+    }
     return new Promise(function (resolve, reject) {
       var rewarded = false, handles = [], done = false;
       function finish(fn, value) {

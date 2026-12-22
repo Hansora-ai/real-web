@@ -1,7 +1,7 @@
 // The video templates. Each one is a design that draws a frame from the user's shots (photos or videos, in the
 // order and length set in the editor) and its texts. Sample media was made with Hansora for the gallery previews.
 // Fields of a template:
-//   min/max: how many clips it takes; samples: the clips shown in the preview; shot: seconds per clip;
+//   min/max: how many clips it takes (always equal: every template takes an exact number); samples: the clips shown in the preview; shot: seconds per clip;
 //   intro/outro: seconds before the first clip and after the last; keep: which clips stay on screen (project.mjs);
 //   fields: the texts the user can change; draw(ctx, f): one frame (f comes from project.mjs frameInfo).
 import {
@@ -9,7 +9,9 @@ import {
   tape, text, reveal, typed, scribble, snow, sparkle, piecePath,
 } from './engine.mjs';
 
-export const MEDIA_BASE = '/app/templates/media/';
+// Sample clips, music and gallery previews are served by hansora.co (not inside the app, to keep the download small).
+// The site sends Access-Control-Allow-Origin: *, so the clips can be drawn into the export canvas.
+export const MEDIA_BASE = 'https://hansora.co/templates-media/';
 
 // Warm light drifting over the picture.
 function leak(ctx, t, a = 1) {
@@ -50,7 +52,7 @@ export const TEMPLATES = [
   // 1 ─ Photos fly in big, then settle into a numbered grid on paper.
   {
     id: 'monthly-dump', name: 'Monthly dump', category: 'Recap', music: 'golden-hour.mp3',
-    min: 6, max: 12, shot: 0.9, intro: 0.7, outro: 1.9, keep: 'past',
+    min: 9, max: 9, shot: 0.9, intro: 0.7, outro: 1.9, keep: 'past',
     samples: ['cappuccino.jpg', 'snowstreet.jpg', 'candles.jpg', 'market.jpg', 'cheers.jpg', 'socks.jpg', 'taxi.jpg', 'skates.jpg', 'tree.jpg'],
     fields: [{ key: 'left', label: 'Top left', value: '// my december' }, { key: 'right', label: 'Top right', value: 'moments' }, { key: 'end', label: 'Ending', value: 'see you next month' }],
     draw(ctx, f) {
@@ -81,7 +83,7 @@ export const TEMPLATES = [
   // 2 ─ A film strip rolls through the clips.
   {
     id: 'film-roll', name: 'Film roll', category: 'Vlog', music: 'slow-sunday.mp3',
-    min: 4, max: 10, shot: 1.3, intro: 0.8, outro: 1.6, keep: 'window',
+    min: 6, max: 6, shot: 1.3, intro: 0.8, outro: 1.6, keep: 'window',
     samples: ['miami.mp4', 'beach.jpg', 'van.jpg', 'rooftop.jpg', 'mountain.jpg', 'festival.jpg'],
     fields: [{ key: 'title', label: 'Title', value: 'in moments' }, { key: 'date', label: 'Date', value: 'SUMMER 2026' }],
     draw(ctx, f) {
@@ -115,7 +117,7 @@ export const TEMPLATES = [
   // 3 ─ Polaroids drop onto kraft paper with tape.
   {
     id: 'scrapbook', name: 'Scrapbook', category: 'Lifestyle', music: 'slow-sunday.mp3',
-    min: 3, max: 8, shot: 1.1, intro: 0.7, outro: 1.8, keep: 'past',
+    min: 5, max: 5, shot: 1.1, intro: 0.7, outro: 1.8, keep: 'past',
     samples: ['family.jpg', 'birthday.jpg', 'puppy.jpg', 'beach.jpg', 'cheers.jpg'],
     fields: [{ key: 'title', label: 'Title', value: 'best days ever' }, { key: 'note', label: 'Note on the first photo', value: 'summer 26 ♡' }],
     draw(ctx, f) {
@@ -142,7 +144,7 @@ export const TEMPLATES = [
   // 4 ─ Each clip assembles from jigsaw pieces.
   {
     id: 'puzzle', name: 'Puzzle reveal', category: 'Trends', music: 'no-limits.mp3',
-    min: 2, max: 6, shot: 1.8, videoBoost: 1.1, intro: 0.5, outro: 0.9, keep: 'window',
+    min: 4, max: 4, shot: 1.8, videoBoost: 1.1, intro: 0.5, outro: 0.9, keep: 'window',
     samples: ['rooftop.jpg', 'mountain.jpg', 'beach.jpg', 'van.jpg'],
     fields: [{ key: 'title', label: 'Title', value: 'PIECES OF SUMMER' }],
     draw(ctx, f) {
@@ -180,7 +182,7 @@ export const TEMPLATES = [
   // 5 ─ The product repeats in a 3x3 mosaic, merges into one, then ends on an arch card with the price.
   {
     id: 'product-mosaic', name: 'Product mosaic', category: 'Sell products', music: 'velvet.mp3',
-    min: 2, max: 6, shot: 1.4, intro: 1.7, outro: 2.2, keep: 'window', outroAll: true,
+    min: 4, max: 4, shot: 1.4, intro: 1.7, outro: 2.2, keep: 'window', outroAll: true,
     samples: ['perfume.mp4', 'perfume.jpg', 'serum.jpg', 'candle.jpg'],
     fields: [{ key: 'brand', label: 'Brand', value: 'LUMÉ' }, { key: 'line', label: 'Line', value: 'eau de parfum' }, { key: 'price', label: 'Price', value: '$49' }, { key: 'cta', label: 'Button', value: 'Shop now' }],
     draw(ctx, f) {
@@ -231,7 +233,7 @@ export const TEMPLATES = [
   // 6 ─ A search bar types a wish, image results pop in, the first one fills the screen.
   {
     id: 'search', name: 'Search results', category: 'Sell products', music: 'golden-hour.mp3',
-    min: 2, max: 6, shot: 0.55, videoBoost: 1, intro: 2.4, outro: 2.3, keep: 'always',
+    min: 4, max: 4, shot: 0.55, videoBoost: 1, intro: 2.4, outro: 2.3, keep: 'always',
     samples: ['perfume.jpg', 'candle.jpg', 'serum.jpg', 'perfume.mp4'],
     fields: [{ key: 'brand', label: 'Brand', value: 'Maison Lumé' }, { key: 'query', label: 'Search text', value: 'i want to smell like heaven' }, { key: 'end', label: 'Ending', value: 'Found it.' }],
     draw(ctx, f) {
@@ -271,7 +273,7 @@ export const TEMPLATES = [
   // 7 ─ Magazine page: a big hero picture, a strip of all the looks, bold collection text.
   {
     id: 'editorial', name: 'Editorial', category: 'Fashion', music: 'velvet.mp3',
-    min: 3, max: 8, shot: 1.2, intro: 0.6, outro: 1.3, keep: 'always',
+    min: 4, max: 4, shot: 1.2, intro: 0.6, outro: 1.3, keep: 'always',
     samples: ['trench.jpg', 'coat.jpg', 'blackcoat.jpg', 'sneakers.jpg'],
     fields: [{ key: 'brand', label: 'Brand', value: 'atelier nord' }, { key: 'top', label: 'Title', value: 'ESSENTIALS COLLECTION' }, { key: 'sub', label: 'Subtitle', value: 'AUTUMN 2026' }],
     draw(ctx, f) {
@@ -301,7 +303,7 @@ export const TEMPLATES = [
   // 8 ─ Photos step down the page diagonally, three at a time; ends on the cafe's name.
   {
     id: 'cafe-steps', name: 'Coffee steps', category: 'Food', music: 'slow-sunday.mp3',
-    min: 3, max: 9, shot: 0.9, intro: 0.4, outro: 2.0, keep: 'past',
+    min: 6, max: 6, shot: 0.9, intro: 0.4, outro: 2.0, keep: 'past',
     samples: ['latte.jpg', 'croissant.jpg', 'barista.jpg', 'cafe.mp4', 'cappuccino.jpg', 'flatlay.jpg'],
     fields: [{ key: 'tag', label: 'Small label', value: '( our mornings )' }, { key: 'name', label: 'Name', value: 'Cafe Aurora' }, { key: 'line', label: 'Line', value: 'freshly made every morning' }, { key: 'hours', label: 'Hours', value: 'OPEN DAILY 8 — 18' }],
     draw(ctx, f) {
@@ -335,7 +337,7 @@ export const TEMPLATES = [
   // 9 ─ A phone lock screen with an alarm, then the day plays on the phone.
   {
     id: 'morning-phone', name: 'Morning routine', category: 'Vlog', music: 'slow-sunday.mp3',
-    min: 2, max: 8, shot: 1.3, intro: 1.8, outro: 1.6, keep: 'window',
+    min: 4, max: 4, shot: 1.3, intro: 1.8, outro: 1.6, keep: 'window',
     samples: ['bedroom2.jpg', 'cafe.mp4', 'latte.jpg', 'flatlay.jpg'],
     fields: [{ key: 'time', label: 'Clock', value: '07:00' }, { key: 'date', label: 'Date', value: 'Monday, 21 December' }, { key: 'note', label: 'Alarm text', value: 'good morning, slow down' }, { key: 'end', label: 'Ending', value: 'slow mornings' }],
     draw(ctx, f) {
@@ -378,7 +380,7 @@ export const TEMPLATES = [
   // 10 ─ A whole year scattered on black, one photo after another.
   {
     id: 'my-year', name: 'My year', category: 'Recap', music: 'golden-hour.mp3',
-    min: 6, max: 14, shot: 0.55, videoBoost: 1.6, intro: 0.8, outro: 2.2, keep: 'past',
+    min: 10, max: 10, shot: 0.55, videoBoost: 1.6, intro: 0.8, outro: 2.2, keep: 'past',
     samples: ['beach.jpg', 'mountain.jpg', 'van.jpg', 'rooftop.jpg', 'festival.jpg', 'puppy.jpg', 'birthday.jpg', 'cheers.jpg', 'skates.jpg', 'taxi.jpg'],
     fields: [{ key: 'a', label: 'First line', value: 'My year' }, { key: 'b', label: 'Second line', value: 'in moments' }],
     draw(ctx, f) {
@@ -404,7 +406,7 @@ export const TEMPLATES = [
   // 11 ─ A green Christmas card with a window, falling snow and twinkling lights.
   {
     id: 'christmas-card', name: 'Christmas card', category: 'Holidays', music: 'snow-lights.mp3',
-    min: 2, max: 8, shot: 1.6, intro: 0.7, outro: 1.6, keep: 'window',
+    min: 4, max: 4, shot: 1.6, intro: 0.7, outro: 1.6, keep: 'window',
     samples: ['christmas.mp4', 'tree.jpg', 'market.jpg', 'family.jpg'],
     fields: [{ key: 'title', label: 'Title', value: 'Merry Christmas' }, { key: 'from', label: 'From', value: 'love, the Millers' }],
     draw(ctx, f) {
@@ -435,7 +437,7 @@ export const TEMPLATES = [
   // 12 ─ The clip plays inside giant letters, the letters grow until it fills the screen, ends on the offer.
   {
     id: 'big-sale', name: 'Big sale', category: 'Sell products', music: 'no-limits.mp3',
-    min: 2, max: 6, shot: 1.0, intro: 1.9, outro: 2.0, keep: 'window',
+    min: 4, max: 4, shot: 1.0, intro: 1.9, outro: 2.0, keep: 'window',
     samples: ['blackcoat.jpg', 'sneakers.jpg', 'trench.jpg', 'coat.jpg'],
     fields: [{ key: 'word', label: 'Big word', value: 'SALE' }, { key: 'kicker', label: 'Small line', value: 'BLACK FRIDAY WEEK' }, { key: 'offer', label: 'Offer', value: '-30%' }, { key: 'line', label: 'Line', value: 'on everything' }, { key: 'cta', label: 'Button', value: 'Shop now' }],
     draw(ctx, f) {
@@ -469,7 +471,7 @@ export const TEMPLATES = [
 
 export const byId = (id) => TEMPLATES.find((t) => t.id === id);
 export const CATEGORIES = ['All', ...new Set(TEMPLATES.map((t) => t.category))];
-export const clipsLabel = (t) => (t.min === t.max ? `${t.min} clips` : `${t.min}–${t.max} clips`);
+export const clipsLabel = (t) => `${t.max} clips`;
 
 // Draws one frame (preview and export). f comes from project.mjs frameInfo.
 export function drawFrame(ctx, tpl, f) {

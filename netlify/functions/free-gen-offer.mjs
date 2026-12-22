@@ -12,7 +12,8 @@ export async function handler(event, deps = {}) {
     if (!user) return json(401, { error: 'authentication_required' });
     let body; try { body = JSON.parse(event.body || '{}'); } catch (_) { return json(400, { error: 'invalid_json' }); }
     const kind = String(body.kind || '');
-    if (kind !== 'image' && kind !== 'video') return json(400, { error: 'invalid_kind' });
+    // 'use': the general "Watch ad" button (1 ad = 1 use for images, video or templates). 'image'/'video': older app versions.
+    if (kind !== 'image' && kind !== 'video' && kind !== 'use') return json(400, { error: 'invalid_kind' });
     const platform = body.platform === 'ios' || body.platform === 'android' ? body.platform : null;
     const result = await rpc('free_gen_issue_offer', { p_user: user.id, p_kind: kind, p_country: countryOf(event), p_platform: platform }, deps.request);
     if (!result || !result.ok) return json(409, { error: (result && result.reason) || 'not_available' });

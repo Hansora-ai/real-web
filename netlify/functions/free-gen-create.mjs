@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module';
 import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
 import { serviceInsert, serviceUpdate, supabaseRequest, rows } from '../../lib/automation/db.mjs';
-import { json, rpc } from '../../lib/free-gen/server.mjs';
+import { json, rpc, countryOf } from '../../lib/free-gen/server.mjs';
 import { moderateFreeGeneration } from '../../lib/free-gen/moderation.mjs';
 
 const require = createRequire(import.meta.url);
@@ -81,7 +81,7 @@ export async function handler(event, overrides = {}) {
     const check = await deps.moderate({ prompt, imageUrls });
     if (!check.ok) return json(check.status, { error: check.status === 422 ? 'blocked' : 'check_unavailable', message: check.message });
 
-    const spend = await rpc('free_gen_spend', { p_user: user.id, p_kind: kind, p_run: runId }, deps.request);
+    const spend = await rpc('free_gen_spend', { p_user: user.id, p_kind: kind, p_run: runId, p_country: countryOf(event) }, deps.request);
     if (!spend || !spend.ok) return json(409, { error: (spend && spend.reason) || 'not_available' });
     if (spend.already) return json(409, { error: 'run_conflict' });
     spent = { runId, userId: user.id };

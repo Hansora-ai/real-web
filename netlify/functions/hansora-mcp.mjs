@@ -14,6 +14,8 @@ import { VIDEO_SIZES, imageFactorFor, normalizeSize, sizesFor } from '../../lib/
 import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
 import { quoteEdit, startEdit, editorConfigured, refundIfStuck as editRefundIfStuck, WORK_FIELDS as EDIT_WORK_FIELDS, ASPECT_CHOICES as EDIT_ASPECTS, SOURCE as EDIT_SOURCE, MODEL_ID as EDIT_MODEL_ID, MODEL_NAME as EDIT_MODEL_NAME } from '../../lib/video-editor/remote.mjs';
 import { MAX_INPUT_SECONDS as EDIT_MAX_SECONDS, MAX_CLIPS as EDIT_MAX_CLIPS } from '../../lib/video-editor/plan.mjs';
+import { quote as quote3d, start as start3d, checkRun as check3dRun, configured as threeDConfigured, WORK_FIELDS as THREE_D_WORK_FIELDS, SOURCE as THREE_D_SOURCE, MODEL_ID as THREE_D_MODEL_ID, MODEL_NAME as THREE_D_MODEL_NAME } from '../../lib/photo-to-3d/run.mjs';
+import { QUALITIES as THREE_D_QUALITIES, TEXTURE_SIZES as THREE_D_TEXTURES, FORMATS as THREE_D_FORMATS, DETAILS as THREE_D_DETAILS, VIEWS as THREE_D_VIEWS, MAX_PHOTOS as THREE_D_MAX_PHOTOS } from '../../lib/photo-to-3d/options.mjs';
 import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
 import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
@@ -157,9 +159,9 @@ function creditFailureMessage(meta) {
 const MOTION_WORK_FIELDS = ['code', 'face', 'words', 'frames', 'transcript', 'usage', 'images', 'provider'];
 export function publicGeneration(generation) {
   const source = generation?.meta?.source;
-  if (source !== 'motion-studio' && source !== EDIT_SOURCE) return generation;
+  if (source !== 'motion-studio' && source !== EDIT_SOURCE && source !== THREE_D_SOURCE) return generation;
   const meta = { ...generation.meta };
-  for (const key of source === EDIT_SOURCE ? EDIT_WORK_FIELDS : MOTION_WORK_FIELDS) delete meta[key];
+  for (const key of source === EDIT_SOURCE ? EDIT_WORK_FIELDS : source === THREE_D_SOURCE ? THREE_D_WORK_FIELDS : MOTION_WORK_FIELDS) delete meta[key];
   return { ...generation, meta };
 }
 
@@ -677,6 +679,31 @@ function editMessage({ error, seconds, credits, max_clips: maxClips, clip }) {
     default: return 'Hansora could not read these clips. Ask the user to send MP4 or MOV clips and try again.';
   }
 }
+
+function threeDProblem(error, message, extra = {}) {
+  const { ok, moderation, ...rest } = extra || {};
+  const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} ${rest.refunded ? 'The credits were given back.' : 'Nothing was charged.'} Tell the user this in one short line.`, ...rest, error };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
+function threeDMessage({ error, credits, option }) {
+  switch (error) {
+    case 'photo_missing': case 'file_needed': return 'No photo reached Hansora. Ask the user to attach a photo of the object and call quote_3d_model again.';
+    case 'too_many_photos': return `Up to ${THREE_D_MAX_PHOTOS} photos of the same object can be used (front, back, left, right, top, bottom).`;
+    case 'views_needed': return 'Several photos were attached. Ask the user which side each photo shows (front, back, left, right, top or bottom), then call quote_3d_model again with views in the same order as the photos.';
+    case 'views_invalid': return 'Each photo needs its own side (front, back, left, right, top or bottom), one per photo, in the same order as the photos.';
+    case 'front_needed': return 'One of the photos must show the front of the object. Ask the user which photo is the front.';
+    case 'bad_option': return `This ${String(option || 'choice').replace(/_/g, ' ')} is not available. Offer the choices listed in the tool description.`;
+    case 'photo_too_large': return 'This photo is too large. Photos can be up to 30 MB each.';
+    case 'photo_not_saved': return 'Hansora could not read the attached photo. Ask the user to attach it again as a JPG or PNG.';
+    case 'price_changed': return `The verified price for this 3D model is ${credits} credits. Ask the user again before starting.`;
+    case 'insufficient_credits': return `This 3D model needs ${credits} credits, and the Hansora balance is lower. ${ACCOUNT_LINE}`;
+    case 'moderation_blocked': return 'This request can not be made with Hansora.';
+    case 'provider_rejected': return 'The 3D model could not be started with these photos. Ask the user for a clear, well-lit photo of the object and try again.';
+    case 'unavailable': return 'Photo to 3D is not available right now. Try again later.';
+    default: return 'The 3D model could not be started. Try again in a moment.';
+  }
+}
+const THREE_D_NOTES = { stl_has_no_colour: 'STL has no colours, so this model is a plain shape.', detail_needs_high: 'Fine or smooth detail needs high quality or above, so it was left out.' };
 
 function upscaleProblem(error, message, extra = {}) {
   const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...extra };
@@ -1697,6 +1724,64 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     } catch (error) { return toolError(error, 'create'); }
   });
 
+  // Hansora Photo to 3D (lib/photo-to-3d/run.mjs): the photos are saved and priced for the user's choices, then KIE
+  // Seed3D makes the model in the background. Creem moderation runs before the charge; a failed run is refunded.
+  server.registerTool('quote_3d_model', {
+    title: 'Check photos for a 3D model and its price',
+    description: `Saves the photos of one object the user attached and returns the exact price in credits for their choices, with a file_ref for start_3d_model. Nothing is charged. Pass the photos as image_files (1 to ${THREE_D_MAX_PHOTOS}); with more than one, pass views with the side each photo shows, in the same order. Choices: quality (low, medium, high, xhigh, ultra; default medium), texture (colours from the photo, default true), texture_resolution (4k or 8k, default 4k), file_format (glb default; usdz for iPhone, stl for 3D printing without colours, 3mf for colour printing, obj or fbx for Blender, Unity and games, usd), detail (micro or smooth, only from high quality up). After it, tell the user the credits and ask before calling start_3d_model.`,
+    // Choices are plain text, read leniently by cleanOptions ("4K", "GLB", "" all work): a strict list made ChatGPT's
+    // calls fail before they reached Hansora. Unknown values get a clear answer from quote_3d_model instead.
+    inputSchema: z.object({
+      image_files: z.array(openAIFileSchema).min(1).max(THREE_D_MAX_PHOTOS).describe('The photos of the object the user attached in ChatGPT, the front first.'),
+      views: z.array(z.string().max(20).nullable()).max(THREE_D_MAX_PHOTOS).nullish().describe(`The side each photo shows (${THREE_D_VIEWS.join(', ')}), in the same order as image_files. Not needed for a single photo (it is the front).`),
+      quality: z.string().max(20).nullish().describe(`Shape detail: ${THREE_D_QUALITIES.join(', ')} (default medium; ultra is the finest and much slower).`),
+      texture: z.union([z.boolean(), z.string().max(10)]).nullish().describe('Colours from the photo (default true). false gives a plain shape and costs less.'),
+      texture_resolution: z.string().max(10).nullish().describe(`Colour sharpness when texture is on: ${THREE_D_TEXTURES.join(' or ')} (default 4k).`),
+      file_format: z.string().max(10).nullish().describe(`${THREE_D_FORMATS.join(', ')} (default glb; stl has no colours).`),
+      detail: z.string().max(10).nullish().describe(`Only from high quality up: ${THREE_D_DETAILS.join(' or ')} (micro keeps fine surface detail, smooth gives smooth surfaces). Leave out otherwise.`)
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { 'openai/fileParams': ['image_files'] }
+  }, async (input) => {
+    try {
+      if (!threeDConfigured()) return threeDProblem('unavailable', threeDMessage({ error: 'unavailable' }));
+      let stored;
+      try { stored = await storeGenerationFiles({ image_files: input.image_files }); } catch (error) {
+        return /too_large/.test(String(error?.message)) ? threeDProblem('photo_too_large', threeDMessage({ error: 'photo_too_large' })) : threeDProblem('photo_not_saved', threeDMessage({ error: 'photo_not_saved' }));
+      }
+      const quoted = quote3d({ photoUrls: stored.image_urls || [], views: input.views, choices: { quality: input.quality, texture: input.texture, texture_resolution: input.texture_resolution, file_format: input.file_format, detail: input.detail } });
+      if (!quoted.ok) return threeDProblem(quoted.error, threeDMessage(quoted), quoted);
+      const notes = quoted.notes.map((note) => THREE_D_NOTES[note]).filter(Boolean);
+      return jsonText({
+        ok: true, charged: false, file_ref: quoted.file_ref, credits: quoted.credits, photos: quoted.views.length, views: quoted.views, choices: quoted.options, summary: quoted.summary,
+        ...(notes.length ? { notes } : {}),
+        next_step: `Nothing was charged yet. Tell the user in one short line that this 3D model (${quoted.summary}) costs ${quoted.credits} credits${notes.length ? ` (${notes.join(' ')})` : ''}, that they can change quality, colours or format, and ask if they want to go ahead. When they agree, call start_3d_model with file_ref exactly as given and credits ${quoted.credits}.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('start_3d_model', {
+    title: 'Make the 3D model with Hansora',
+    description: 'Starts the 3D model the user agreed to, with the file_ref and credits from quote_3d_model. The card shows the progress and then the 3D model, which the user can turn, open in a full 3D viewer and download (usually a few minutes).',
+    inputSchema: z.object({
+      file_ref: z.string().min(8).max(1000).describe('The file_ref from quote_3d_model, exactly as given.'),
+      credits: z.coerce.number().int().positive().describe('The credits from quote_3d_model that the user agreed to.')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: generationToolMeta('Starting Hansora 3D model…', 'Hansora 3D model started')
+  }, async (input) => {
+    try {
+      const started = await start3d({ userId, ref: input.file_ref, credits: input.credits });
+      if (!started.ok) return threeDProblem(started.error, threeDMessage(started), started);
+      return jsonText({
+        ok: true, generated: true, run_id: started.run_id, status: 'processing', model_id: THREE_D_MODEL_ID, model_name: THREE_D_MODEL_NAME,
+        media_type: '3d', kind: '3d', credits_used: started.credits_used,
+        message: `The 3D model started for ${started.credits_used} credits. It usually takes a few minutes.`,
+        next_step: `The 3D model started (${started.credits_used} credits). The card shows the model by itself when it is ready; tell the user in one short line and do not call get_generation on your own.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
   server.registerTool('open_image_to_video_upload_card', {
     title: 'Open image-to-video upload card',
     description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
@@ -2370,6 +2455,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       let generation = await getGeneration(userId, run_id);
       if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === EDIT_SOURCE && await editRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
+      if (generation?.meta?.source === THREE_D_SOURCE && !generation.result_url && await check3dRun({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
@@ -2519,6 +2605,6 @@ export default async function hansoraMcp(request, context) {
 // Every address in lib/hansora-mcp/apps.mjs (APP_PATHS), written out in full: the build copies this object as text.
 // /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
 // Hansora Photo Animator, /ads/app/mcp Hansora Ads, /upscaler/app/mcp Hansora Upscaler, /ugc/app/mcp Hansora UGC Avatar
-// and /video-editor/app/mcp Hansora Video Editor (/music/mcp, /audio/mcp, /photo-animator/mcp, /ads/mcp, /upscaler/mcp,
-// /ugc/mcp, /video-editor/mcp: their developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp'] };
+// /video-editor/app/mcp Hansora Video Editor and /photo-to-3d/app/mcp Hansora Photo to 3D (/music/mcp, /audio/mcp,
+// /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp, /video-editor/mcp, /photo-to-3d/mcp: their developer-mode test connectors).
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp', '/photo-to-3d/app/mcp', '/photo-to-3d/mcp'] };
