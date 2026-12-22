@@ -1190,6 +1190,7 @@ function needsProviderCheck(generation) {
   if (!/^(processing|pending|queued|running|)$/i.test(String(meta.status || ''))) return false;
   if (meta.checker && meta.checker !== 'kie-check') return false;
   if (meta.source_feature === 'henshin') return false;
+  if (meta.source === THREE_D_SOURCE) return false; // saved by lib/photo-to-3d/run.mjs, never by kie-check
   const age = Date.now() - Date.parse(generation.created_at || '');
   return Number.isFinite(age) && age > PROVIDER_CHECK_AFTER_MS;
 }
