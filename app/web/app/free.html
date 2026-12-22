@@ -38,6 +38,11 @@
       <a class="perk bg" data-perk="bg" href="/app/free-create.html?type=image&amp;tool=bg"><span class="perk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke-dasharray="3 3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 21c.9-3 3-4.6 5.5-4.6s4.6 1.6 5.5 4.6"/></svg></span><b>Remove background</b><small>1 ad = 2 photos</small><span class="perk-state" data-state></span></a>
   </div>
 
+  <section class="mine" id="mine" hidden>
+    <div class="mine-head"><h3>Your free creations</h3><a href="/usage.html">See all</a></div>
+    <div class="mine-grid" id="mineGrid"></div>
+  </section>
+
   <h3>How it works</h3>
   <ol class="how">
     <li><b>1</b><span>Tap <b style="all:unset;font-weight:700">Watch ad</b> and watch the short ad until the end. It is added to your ads.</span></li>
@@ -56,6 +61,7 @@
   <p class="fine">Free generations use third-party AI, the same as paid ones. See <a href="/acceptable-use.html">Acceptable Use</a> and <a href="/policy.html">Privacy</a>.</p>
   <p class="fine"><a href="#" id="privacyChoices" hidden>Ad privacy choices</a></p>
 </div>
+<div class="viewer" id="viewer" hidden><button class="viewer-x" id="viewerX" type="button" aria-label="Close">✕</button><div class="viewer-media" id="viewerMedia"></div><div class="viewer-acts"><a class="viewer-dl" id="viewerDl" href="#" download>Download</a></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/app/vendor/supabase-js-2.118.0.js"></script>

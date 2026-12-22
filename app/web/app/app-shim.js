@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.22-4';
+  var HANSORA_BUILD = '2026.12.22-5';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): ON in the Android app only. The server's free_gen_settings can still turn it off.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
@@ -765,6 +765,9 @@
       var text = (el.textContent || '').trim();
       var label = text || el.getAttribute('aria-label') || el.getAttribute('title') || el.dataset.tooltip || '';
       if (!DL.test(label) && !(el.dataset.previewAction === 'download') && !/(^|\s)result-shortcut-download(\s|$)/.test(el.className)) return;
+      // Small "Get" buttons on result cards: no Report there (it doesn't fit the card). The card opens the full-screen
+      // preview, whose Download button has Report next to it, so every result can still be reported in the app.
+      if (/^get$/i.test(text) && document.getElementById('previewOverlay')) return;
       var media = mediaNear(el); if (!media && !el.getAttribute('href')) return;
       el.dataset.hsFlagged = '1';
       var b = document.createElement('button');

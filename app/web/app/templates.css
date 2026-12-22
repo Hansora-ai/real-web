@@ -134,3 +134,5 @@ a.watch { text-decoration: none; }
 .pv-price span { padding: 6px 10px; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; }
 .pv-price span:first-child { background: linear-gradient(135deg, #a7f3d0, #34d399); color: #06281c; }
 .pv-price i { font-style: normal; color: rgba(255,255,255,.7); font-weight: 600; }
+
+.edit-more { background: linear-gradient(135deg, #6366f1, #a855f7) !important; color: #fff !important; border: 0 !important; font-weight: 800; }

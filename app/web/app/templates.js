@@ -347,6 +347,23 @@ $('dlBtn').addEventListener('click', async () => {
   } finally { $('busy').hidden = true; }
 });
 $('cancel').addEventListener('click', cancelExport);
+// Edit more: the finished video opens in the full editor (Caption Studio) for music, text, captions and trims.
+// It is handed over through this phone's IndexedDB; nothing is uploaded.
+$('editMore').addEventListener('click', async () => {
+  if (!resultUrl) return;
+  try {
+    const blob = await (await fetch(resultUrl)).blob();
+    const file = new File([blob], `hansora-${tpl.id}.mp4`, { type: 'video/mp4' });
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('hansora-handoff', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('files');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => { const tx = open.result.transaction('files', 'readwrite'); tx.objectStore('files').put(file, 'template'); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); };
+    });
+    $('video').pause();
+    location.href = '/caption-studio.html?from=template';
+  } catch (e) { toast('The editor could not be opened. Save the video and add it in the editor instead.'); }
+});
 $('resBack').addEventListener('click', goBack);
 $('again').addEventListener('click', () => {
   $('video').pause();
