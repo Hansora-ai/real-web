@@ -10,6 +10,7 @@ import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
 import { config as offerConfig, db as offerDb, starterAvailable } from "../../lib/business/chatgpt-offer.mjs";
 import { adCookies } from "../../lib/ads/openai-conversions.mjs";
+import { recordCheckoutClick } from "../../lib/payments/creem-buy-clicks.mjs";
 
 const SITE = "https://hansora.co";
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -66,13 +67,16 @@ export default async function handler(request) {
 
     const creem = creemClient();
     const account = await ensureCreemAccount(user.id, { client: creem, email: user.email });
+    const successUrl = returnUrl(body.return_url);
     const checkout = await creem.createCheckout({
       productId,
       customerId: account.customer_id,
-      successUrl: returnUrl(body.return_url),
+      successUrl,
       metadata: { user_id: user.id, ...(planId ? { plan_id: planId } : { credits: String(body.credits) }), source: starter ? "hansora_welcome_starter" : body.source === "automation" || plan?.automation ? "automation" : "hansora_web", ...adMetadata(request) },
       requestId: `hansora_${user.id}_${Date.now()}`,
     });
+    // Analytics for the reports and the "you didn't finish your purchase" email; never blocks the checkout.
+    await recordCheckoutClick({ userId: user.id, email: user.email, productId, checkoutId: checkout.id, returnUrl: successUrl });
     return json(200, { url: checkout.checkout_url });
   } catch (error) {
     console.error("creem_checkout_failed", JSON.stringify({ message: error?.message, status: error?.status, code: error?.code }));

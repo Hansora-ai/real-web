@@ -5,6 +5,7 @@ import { verifyWebhookSignature } from "../../lib/payments/creem.mjs";
 import { handleCheckoutCompleted, handleRefundCreated } from "../../lib/payments/creem-webhook.mjs";
 import { handleSubscriptionEvent, isSubscriptionEvent } from "../../lib/payments/creem-subscriptions.mjs";
 import { notifySale } from "../../lib/business/sale-alert.mjs";
+import { markCheckoutPaid } from "../../lib/payments/creem-buy-clicks.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -17,7 +18,10 @@ export default async function handler(request) {
   try {
     const supabase = { supabaseUrl: String(process.env.SUPABASE_URL || "").replace(/\/+$/, ""), serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE || "" };
     let result = { ok: true, ignored: event?.eventType || "unknown" };
-    if (event?.eventType === "checkout.completed") result = await handleCheckoutCompleted(event, { notifySale: (sale) => notifySale(sale, supabase) });
+    if (event?.eventType === "checkout.completed") {
+      result = await handleCheckoutCompleted(event, { notifySale: (sale) => notifySale(sale, supabase) });
+      await markCheckoutPaid(event);
+    }
     else if (event?.eventType === "refund.created") result = await handleRefundCreated(event);
     else if (isSubscriptionEvent(event?.eventType)) result = await handleSubscriptionEvent(event, { notifySale: (sale) => notifySale(sale, supabase) });
     console.info("creem_webhook", JSON.stringify({ type: event?.eventType, id: event?.id, ...result }));
