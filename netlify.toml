@@ -257,6 +257,10 @@ function = "link-preview"
   [headers.values]
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
 [[headers]]
+  for = "/models-tailwind.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
   for = "/pricing-polish.css"
   [headers.values]
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"

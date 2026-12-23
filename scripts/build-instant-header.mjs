@@ -15,7 +15,7 @@ const MOUNT = /<div id="sharedHeader"><\/div>/;
 const SUFFIX = { en: '', ru: '_ru', hy: '_arm' };
 
 // Shared files whose address gets a content hash. Payment scripts are left out on purpose.
-export const ASSETS = /^(?:header\.(?:js|css)|(?!automation-)[a-z0-9-]+-pricing\.js|video-upscale-ui\.js|search-models-tailwind\.css|home-epic\.(?:js|css)|models-epic\.css|pricing-polish\.css|henshin\.css)$/;
+export const ASSETS = /^(?:header\.(?:js|css)|(?!automation-)[a-z0-9-]+-pricing\.js|video-upscale-ui\.js|search-models-tailwind\.css|home-epic\.(?:js|css)|models-(?:epic|tailwind)\.css|pricing-polish\.css|henshin\.css)$/;
 
 function between(source, start, end, from = 0) {
   const a = source.indexOf(start, from);

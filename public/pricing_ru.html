@@ -884,6 +884,12 @@ img, video { max-width: 100%; height: auto; }
 @keyframes hsGiftGlow{0%,100%{box-shadow:0 0 14px rgba(34,197,94,.35)}50%{box-shadow:0 0 26px rgba(34,197,94,.7)}}
 @media (prefers-reduced-motion:reduce){.hs-gift-badge{animation:none}}
 </style>
+<style id="hansora-offer-hold">
+#hansoraOfferHold { margin: 0 auto 34px; max-width: 900px; min-height: 250px; }
+#hansoraOfferHold[hidden], html[data-payment-mode="ru"] #hansoraOfferHold, html[data-pricing-plan-mode="monthly"] #hansoraOfferHold { display: none; }
+@media (max-width: 700px) { #hansoraOfferHold { margin-bottom: 26px; min-height: 351px; } }
+@media (max-width: 374px) { #hansoraOfferHold { min-height: 411px; } }
+</style>
 </head>
 <body>
 <div id="sharedHeader"></div>
@@ -919,6 +925,50 @@ img, video { max-width: 100%; height: auto; }
 <button class="pricing-choice-btn" type="button" data-pricing-choice="monthly" aria-pressed="false">Ежемесячно <span class="monthly-unlimited-badge">Безлимитные модели</span></button>
 </div>
 </div>
+<!-- Keeps the place of the welcome offer banner (chatgpt-offer.js) free, so the packs do not jump down when it appears.
+Only for people who are about to see it; it goes away the moment the banner is in, or shortly after loading if none comes. -->
+<div id="hansoraOfferHold" hidden aria-hidden="true"></div>
+<script>
+(function(){
+  var hold = document.getElementById("hansoraOfferHold"), watch = null;
+  function read(key){ try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (_) { return null; } }
+  function running(saved){ return Boolean(saved && saved.active && Date.parse(saved.expires_at) > Date.now()); }
+  // Same rules as load() in chatgpt-offer.js, from what this browser already knows.
+  function expected(){
+    var signedIn = "", known = null;
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i) || "", saved = null;
+      if (/^sb-.*-auth-token$/.test(key)) {
+        saved = read(key) || {};
+        var session = saved.currentSession || saved.session || saved;
+        if (session.user && session.user.id && session.access_token) signedIn = session.user.id;
+      } else if (/^hansora:cgoffer:[0-9a-f-]{36}$/i.test(key)) {
+        saved = read(key);
+        if (saved && !running(known)) known = saved;
+      }
+    }
+    if (signedIn) return running(read("hansora:cgoffer:" + signedIn));
+    if (known) return running(known);
+    var preview = read("hansora:cgoffer:preview"), anon = read("hansora:cgoffer:anon"), hours = 8;
+    if (preview && preview.data && Date.now() - preview.at < 3600000) {
+      if (!preview.data.enabled) return false;
+      hours = Number(preview.data.offer_hours) || hours;
+    }
+    return !(anon && anon.started_at) || Number(anon.started_at) + hours * 3600000 > Date.now();
+  }
+  function done(){
+    if (watch) watch.disconnect();
+    if (hold && hold.parentNode) hold.parentNode.removeChild(hold);
+  }
+  try {
+    if (!expected()) return done();
+    hold.hidden = false;
+    watch = new MutationObserver(function(){ if (document.querySelector(".cgo-strip")) done(); });
+    watch.observe(hold.parentNode, { childList: true });
+    window.addEventListener("load", function(){ setTimeout(done, 2500); });
+  } catch (_) { done(); }
+})();
+</script>
 <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-7" data-payg-offers="">
 <!-- Plan 100 -->
 <div class="rounded-2xl border border-white/10 bg-gradient-to-b from-white/10 via-white/5 to-white/[.03] shadow-soft p-6 flex flex-col relative overflow-hidden">
@@ -927,7 +977,7 @@ img, video { max-width: 100%; height: auto; }
 <div class="text-sm text-white/60">90 + 0 кредитов</div>
 <span class="rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-300/20 px-3 py-1 text-xs font-bold">Экономия $5</span>
 </div>
-<div class="mt-3 text-5xl font-extrabold tracking-tight">90 <span class="text-2xl align-baseline text-white">кредитов</span></div>
+<div class="mt-3 text-5xl font-extrabold tracking-tight">900 <span class="text-2xl align-baseline text-white">кредитов</span></div>
 <div class="mt-4 flex items-end gap-3">
 <div class="text-4xl font-extrabold text-white">$9.99</div>
 <div class="pb-1 text-lg font-semibold text-white/45 line-through">$14.99</div>
@@ -957,7 +1007,7 @@ img, video { max-width: 100%; height: auto; }
 <div class="hs-gift-badge">🎁 +200 в подарок</div>
 <span class="rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-300/20 px-3 py-1 text-xs font-bold">Экономия $10</span>
 </div>
-<div class="mt-3 text-5xl font-extrabold tracking-tight">200 <span class="text-2xl align-baseline text-white">кредитов</span></div>
+<div class="mt-3 text-5xl font-extrabold tracking-tight">2 000 <span class="text-2xl align-baseline text-white">кредитов</span></div>
 <div class="hs-gift-split">1 800 + <b>200 в подарок</b></div>
 <div class="mt-4 flex items-end gap-3">
 <div class="text-4xl font-extrabold text-white">$19.99</div>
@@ -987,7 +1037,7 @@ img, video { max-width: 100%; height: auto; }
 <div class="hs-gift-badge">🎁 +600 в подарок</div>
 <span class="rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-300/20 px-3 py-1 text-xs font-bold">Экономия $25</span>
 </div>
-<div class="mt-3 text-5xl font-extrabold tracking-tight">500 <span class="text-2xl align-baseline text-white">кредитов</span></div>
+<div class="mt-3 text-5xl font-extrabold tracking-tight">5 100 <span class="text-2xl align-baseline text-white">кредитов</span></div>
 <div class="hs-gift-split">4 500 + <b>600 в подарок</b></div>
 <div class="mt-4 flex items-end gap-3">
 <div class="text-4xl font-extrabold text-white">$49.99</div>
@@ -1018,7 +1068,7 @@ img, video { max-width: 100%; height: auto; }
 <div class="hs-gift-badge">🎁 +1 500 в подарок</div>
 <span class="rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-300/20 px-3 py-1 text-xs font-bold">Экономия $50</span>
 </div>
-<div class="mt-3 text-5xl font-extrabold tracking-tight">1000 <span class="text-2xl align-baseline text-white">кредитов</span></div>
+<div class="mt-3 text-5xl font-extrabold tracking-tight">10 500 <span class="text-2xl align-baseline text-white">кредитов</span></div>
 <div class="hs-gift-split">9 000 + <b>1 500 в подарок</b></div>
 <div class="mt-4 flex items-end gap-3">
 <div class="text-4xl font-extrabold text-white">$99.99</div>
