@@ -4362,7 +4362,11 @@ svg.download-progress-spinner circle { fill:none;stroke:currentColor;stroke-widt
           class="inline-flex items-center justify-center gap-2 btn-brand px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
         >
           <span class="text-xs opacity-80 hidden sm:inline">Модель</span>
-          <span id="modelButtonLabel" class="truncate max-w-[150px] sm:max-w-[180px]">Nano Banana</span>
+          <span id="modelButtonLabel" class="truncate max-w-[150px] sm:max-w-[180px]">GPT Image 2.5</span>
+          <script>
+            // The page opens on GPT Image 2.5 (setMode below). A link to another model shows its name once it is chosen.
+            if (/[?&](?:model|type|mode|category)=/.test(location.search)) document.getElementById('modelButtonLabel').textContent = '\u00a0';
+          </script>
           <span id="modelUnlimitedBadge" class="subscription-unlimited-badge model-unlimited-badge is-hidden" aria-label="Безлимитно с вашим месячным планом">
             <span class="subscription-infinity" aria-hidden="true">∞</span>
             <span>Безлимитно</span>
@@ -4793,7 +4797,7 @@ svg.download-progress-spinner circle { fill:none;stroke:currentColor;stroke-widt
         <!-- Cost + Run -->
         <div class="flex flex-col items-end gap-2 md:w-1/3">
           <div id="costLabel" class="text-[11px] text-indigo-200/80"></div>
-          <div class="generation-action-buttons">
+          <div class="generation-action-buttons credit-only">
             <button
               id="unlimitedRunBtn"
               class="unlimited-run-btn hidden items-center justify-center rounded-full px-5 py-2 text-xs sm:text-sm font-black whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"

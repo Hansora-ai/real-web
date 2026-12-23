@@ -1,7 +1,7 @@
 [build]
   publish = "public"
   functions = "netlify/runtime-functions"
-  command = "npm run build:functions"
+  command = "npm run build:functions && node scripts/build-instant-header.mjs"
 
 # The compatibility adapter and LiveKit SDK require Node 22.
 [build.environment]
@@ -10,7 +10,7 @@
 # PR preview of the phone-app branch only: the preview link shows the app (app/web). See app/scripts/netlify-preview.mjs.
 # Production (hansora.co) and other PR previews are unchanged.
 [context.deploy-preview]
-  command = "npm run build:functions && node app/scripts/netlify-preview.mjs"
+  command = "npm run build:functions && node scripts/build-instant-header.mjs && node app/scripts/netlify-preview.mjs"
 
 [functions]
   node_bundler = "esbuild"
@@ -223,6 +223,105 @@ function = "link-preview"
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
 [[headers]]
   for = "/automation-*.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+
+# Shared files the browser may keep between pages. scripts/build-instant-header.mjs puts a hash of the content in their
+# address, so a changed file is still loaded right after a deploy. Keep this list the same as ASSETS there.
+[[headers]]
+  for = "/header.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/header.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/video-upscale-ui.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/search-models-tailwind.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/home-epic.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/home-epic.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/models-epic.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/models-tailwind.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/pricing-polish.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/henshin.css"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/gemini-omni-12-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/happywan-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/image-upscale-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/kling4-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/kling45-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/magi-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/muse2-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/new-image-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/seedance-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/seedance26-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/sfx-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/transcription-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/video-upscale-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/wan-pricing.js"
   [headers.values]
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
 
