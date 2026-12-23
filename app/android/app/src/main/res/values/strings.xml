@@ -7,4 +7,8 @@
     <!-- AdMob app ID. For now Google's official SAMPLE ID, which only serves test ads. Replace it with Hansora's own
          AdMob app ID (ca-app-pub-…~…) before ads go live; test/free-generations-ads.test.mjs reminds us. -->
     <string name="admob_app_id">ca-app-pub-1384495018475694~1579103029</string>
+    <!-- Meta app (developers.facebook.com → the app → Settings → Basic / Advanced). Both are made to be inside apps; never put
+         the App Secret here. While they are empty, nothing is sent to Meta. -->
+    <string name="facebook_app_id" translatable="false">1654445405878107</string>
+    <string name="facebook_client_token" translatable="false">7f33ac1eff24efc002d050dc7a9d42c3</string>
 </resources>

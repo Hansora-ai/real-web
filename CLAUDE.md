@@ -35,7 +35,9 @@ Lipsync Avatar (`netlify/functions/app-lipsync.mjs`) is not sold on the website.
 in the phone app and may only spend credits bought in the app (Apple / Google Play, `payments.transaction_id` starting
 with `app:`). A user with no app purchase is refused; a user who also bought on the website may use at most what they
 bought in the app. It uses the same OpenAI check as free generations (fail closed) instead of Creem, records no Creem
-spend, and is not named `run-*`. The public `run-heygen-avatar` entry stays refused. Voice Changer is removed everywhere.
+spend, and is not named `run-*`. The public `run-heygen-avatar` entry stays refused. Kid Cartoon
+(`netlify/functions/app-kid-cartoon.mjs`, rules in `lib/app-credits/`) follows exactly the same rules; both tools share
+one limit of app-bought credits. `run-kid-cartoon-seedance-2` only forwards there for app versions up to 1.2.0. Voice Changer is removed everywhere.
 
 ## Creem Customer Credits
 

@@ -19,7 +19,7 @@ test('website requests are refused before anything is read or charged; the app s
     assert.equal(JSON.parse(out.body).error, 'tool_retired');
   }
   assert.equal(calls.length, 0);
-  const app = await handler({ httpMethod: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ uid: 'u', image_urls: ['https://x/a.png'] }) });
+  const app = await handler({ httpMethod: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ uid: 'u', run_id: 'r1', image_urls: ['https://x/a.png'] }) });
   assert.notEqual(app.statusCode, 410);
   assert.ok(calls.length > 0, 'the app request goes on to sign-in checks');
 });

@@ -92,6 +92,7 @@
       var product = await storeProduct(id, subscription);
       if (!product) { message('This package is not available in ' + storeName + ' yet.'); return; }
       await Purchases.purchaseStoreProduct({ product: product });
+      try { if (window.HansoraMetaEvents) window.HansoraMetaEvents.purchase(product); } catch (_) {}
       message(subscription ? 'Thank you! Your plan is active and the credits are being added.' : 'Thank you! Your credits are being added.');
       waitForCredits();
     } catch (error) {

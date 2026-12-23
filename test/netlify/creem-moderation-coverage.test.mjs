@@ -25,7 +25,10 @@ const NOT_IMAGE_OR_VIDEO = {
 const CHARGES = /debit|chargeCredits|deduct|charge_credits|hansora_charge/;
 // Phone-app-only tools paid with credits bought in the app (Apple / Google Play), never with Creem-sold credits.
 // They use OpenAI moderation instead of Creem (owner's decision, see CLAUDE.md) and must not be named run-*.
-const APP_ONLY_OPENAI = { 'app-lipsync': 'Lipsync Avatar in the phone app, only with credits bought in the app' };
+const APP_ONLY_OPENAI = {
+  'app-lipsync': 'Lipsync Avatar in the phone app, only with credits bought in the app',
+  'app-kid-cartoon': 'Kid Cartoon in the phone app, only with credits bought in the app',
+};
 
 test('app-only tools check content with OpenAI (fail closed) and are not run-* functions', async () => {
   for (const name of Object.keys(APP_ONLY_OPENAI)) {

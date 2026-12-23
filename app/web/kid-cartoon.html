@@ -1815,7 +1815,7 @@
         const imageUrls = await uploadReferences();
         const runId = `${user.id}-${Date.now()}`;
         setStatus('Submitting cartoon video request...');
-        const res = await fetch('/.netlify/functions/run-kid-cartoon-seedance-2', {
+        const res = await fetch('/.netlify/functions/app-kid-cartoon', {
           method: 'POST',
           headers: Object.assign(
             { 'Content-Type': 'application/json', 'X-USER-ID': user.id },
@@ -1835,6 +1835,13 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
+          // Kid Cartoon can only use credits bought in the app (lib/app-credits/kid-cartoon.mjs).
+          if (data.error === 'app_purchase_required' || data.error === 'app_credits_limit') {
+            setStatus(data.message, 'bad');
+            setTimeout(() => { window.location.href = '/pricing.html'; }, 2600);
+            return;
+          }
+          if (data.message) throw new Error(data.message);
           const details = typeof data.details === 'string' ? data.details : (data.error ? '' : JSON.stringify(data.details || data));
           throw new Error(data.error || details || 'Request failed.');
         }
