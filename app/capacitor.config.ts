@@ -12,6 +12,7 @@ const config: CapacitorConfig = {
   appendUserAgent: 'HansoraApp',
   ios: {
     contentInset: 'never', scheme: 'Hansora',
+    // Push notifications (@capacitor/push-notifications) are Android-only until the iPhone app has its own push key.
     // Rewarded ads (@capacitor-community/admob) are Android-only for now: the iPhone app stays as it is until the
     // App Store privacy answers are updated for Google's ad SDK. Every other plugin is listed here.
     includePlugins: [

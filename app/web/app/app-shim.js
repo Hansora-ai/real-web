@@ -15,7 +15,7 @@
   // The app's version: shown at the bottom of the menus, and printed by the update command, so we always know
   // which version a phone runs. Change it with every update.
   try { localStorage.removeItem('hansora.language.v1'); } catch (_) {}
-  var HANSORA_BUILD = '2026.12.22-10';
+  var HANSORA_BUILD = '2026.12.23-1';
   window.HANSORA_BUILD = HANSORA_BUILD;
   // Free generations (rewarded ads): ON in the Android app only. The server's free_gen_settings can still turn it off.
   // For checking the design only: open /app/free.html?preview=1 once (?preview=0 turns the preview off again).
@@ -33,6 +33,15 @@
       try { return localStorage.getItem('hansora.freeGen.preview') === '1'; } catch (_) { return false; }
     }
   };
+  // Meta install ads (Android only): installs and purchases, see meta-events.js. Web trackers below stay blocked.
+  if (native && Cap.getPlatform() === 'android' && document.head) {
+    var metaEvents = document.createElement('script');
+    metaEvents.src = '/app/meta-events.js'; metaEvents.async = true;
+    document.head.appendChild(metaEvents);
+    var push = document.createElement('script'); // notifications, see push.js
+    push.src = '/app/push.js'; push.async = true;
+    document.head.appendChild(push);
+  }
   var root = document.documentElement;
   root.classList.add('hansora-app', 'hansora-app-' + (native ? Cap.getPlatform() : 'web'));
 
