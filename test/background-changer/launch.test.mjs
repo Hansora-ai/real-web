@@ -74,6 +74,7 @@ for (const tier of engine.TIER_IDS) {
     assert.equal(sent.generate_audio ?? sent.audio, false);
     assert.match(sent.prompt, /a calm library/);
     assert.match(sent.prompt, /@Video 1/);
+    if (sent.model.startsWith('magi-2')) assert.equal(sent.aspect_ratio, '9:16', 'the video shape, not the 16:9 default');
   });
 }
 
@@ -86,4 +87,14 @@ test('background_change refuses other models and more than one video before anyt
   assert.equal(two.reply.status, 400);
   assert.match(two.reply.body.error, /exactly one video/);
   assert.equal(two.seen.reserved, null);
+});
+
+test('the price check answers with the measured length and shape and starts nothing', async () => {
+  const bytes = await sampleVideo(6);
+  const { reply, seen } = await launch('magi-2', { prompt: 'Background change price check', reference_video_urls: [SOURCE], background_change: true, expected_credits: -1 }, bytes);
+  assert.equal(reply.status, 409);
+  assert.ok(Math.abs(reply.body.input_seconds - 6) < 0.2);
+  assert.deepEqual([reply.body.source_width, reply.body.source_height], [360, 640]);
+  assert.equal(seen.reserved, null);
+  assert.equal(seen.submitted, null);
 });

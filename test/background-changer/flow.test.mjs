@@ -55,20 +55,8 @@ test('MAGI-2 gets the nearest of its shapes; the others keep the video shape', (
   assert.equal(engine.imageAspect(1080, 1350), '4:5');
 });
 
-test('the analysis is read from Claude\'s answer; anything unreadable is refused', () => {
-  const scene = engine.parseAnalysis(`Here it is:\n${JSON.stringify(SCENE_JSON)}\nDone.`);
-  assert.equal(scene.suitable, true);
-  assert.equal(scene.suggestions.length, 3);
-  assert.match(scene.keep, /desk with a laptop/);
-  assert.equal(engine.parseAnalysis('no json here'), null);
-  assert.equal(engine.parseAnalysis('{"suitable": true}'), null);
-  const slides = engine.parseAnalysis('{"suitable": false, "problem": "a screen recording of slides", "summary": "slides"}');
-  assert.equal(slides.suitable, false);
-  assert.match(slides.problem, /screen recording/);
-});
-
 test('the prompt locks the people frame by frame, keeps the camera, and adds depth, matched light and clean edges', () => {
-  const scene = engine.parseAnalysis(JSON.stringify(SCENE_JSON));
+  const scene = { ...SCENE_JSON };
   const prompt = engine.buildPrompt(scene, { background: 'a quiet Japanese garden at dawn' });
   const lock = prompt.split('\n\n')[0];
   assert.match(lock, /@Video 1.*frame by frame/);
@@ -93,55 +81,30 @@ test('the prompt locks the people frame by frame, keeps the camera, and adds dep
   assert.doesNotMatch(general, /\(\)/);
 });
 
-test('analyze: a real video is measured and 4 frames go to Claude; the scene is saved for this user only', async () => {
-  const bytes = await sampleVideo();
+test('analyze: the measured length prices every level; the video is saved for this user only', async () => {
   const stored = new Map();
-  let asked = null;
   const fakeStore = async (uid, id, name, data) => { const url = `https://supabase.test/storage/v1/object/generation-history/${uid}/${id}/${name}`; stored.set(url, Buffer.from(data)); return url; };
+  const looked = await engine.analyze({ userId: 'user-1', videoUrl: STORED('v1.mp4'), seconds: 6.04, width: 720, height: 1280 }, { store: fakeStore });
+  assert.equal(looked.ok, true);
+  assert.match(looked.video_ref, engine.SCENE_REF);
+  assert.deepEqual(looked.video, { seconds: 6.04, width: 720, height: 1280 });
+  assert.equal(looked.prices[0].prices['1080p'], engine.priceFor('lite', '1080p', looked.video));
+  const [savedUrl, savedBytes] = [...stored.entries()][0];
+  assert.match(savedUrl, new RegExp(`/user-1/bgc-${looked.video_ref.slice(5)}/scene\\.json$`));
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => (String(url) === STORED('v1.mp4') ? new Response(bytes, { headers: { 'content-length': String(bytes.length) } }) : new Response('', { status: 404 }));
+  globalThis.fetch = async (url) => (String(url) === savedUrl ? new Response(savedBytes) : new Response('', { status: 404 }));
   try {
-    const looked = await engine.analyze({ userId: 'user-1', videoUrl: STORED('v1.mp4'), note: 'something calm' }, { store: fakeStore, ask: async (frames, note) => { asked = { frames, note }; return engine.parseAnalysis(JSON.stringify(SCENE_JSON)); } });
-    assert.equal(looked.ok, true);
-    assert.match(looked.video_ref, engine.SCENE_REF);
-    assert.equal(Math.round(looked.video.seconds), 6);
-    assert.deepEqual([looked.video.width, looked.video.height, looked.video.has_sound], [360, 640, true]);
-    assert.equal(asked.frames.length, 4);
-    for (const frame of asked.frames) assert.equal(frame.bytes.subarray(0, 2).toString('hex'), 'ffd8', 'JPEG');
-    assert.ok(asked.frames[0].at < asked.frames[3].at);
-    assert.equal(asked.note, 'something calm');
-    assert.equal(looked.prices.length, 3);
-    // Saved under the user's own folder, read back only by that user.
-    const [savedUrl, savedBytes] = [...stored.entries()][0];
-    assert.match(savedUrl, new RegExp(`/user-1/bgc-${looked.video_ref.slice(5)}/scene\\.json$`));
-    globalThis.fetch = async (url) => (String(url) === savedUrl ? new Response(savedBytes) : new Response('', { status: 404 }));
-    const mine = await engine.readScene('user-1', looked.video_ref);
-    assert.equal(mine.video_url, STORED('v1.mp4'));
+    assert.equal((await engine.readScene('user-1', looked.video_ref)).video_url, STORED('v1.mp4'));
     assert.equal(await engine.readScene('user-2', looked.video_ref), null);
     assert.equal(await engine.readScene('user-1', 'bgc1_../../x'), null);
-    // Claude unreachable: the change still works with the general instructions.
-    globalThis.fetch = async (url) => (String(url) === STORED('v1.mp4') ? new Response(bytes) : new Response('', { status: 404 }));
-    const general = await engine.analyze({ userId: 'user-1', videoUrl: STORED('v1.mp4') }, { store: fakeStore, ask: async () => { throw new Error('down'); } });
-    assert.equal(general.ok, true);
-    assert.equal(general.scene.general, true);
   } finally { globalThis.fetch = realFetch; }
-});
-
-test('analyze: videos shorter than 4 s or longer than 30 s are refused before anything else', async () => {
-  const short = await sampleVideo({ seconds: 2 });
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(short);
-  try {
-    const looked = await engine.analyze({ userId: 'user-1', videoUrl: STORED('short.mp4') }, { store: async () => { throw new Error('must not save'); }, ask: async () => { throw new Error('must not ask'); } });
-    assert.equal(looked.ok, false);
-    assert.equal(looked.error, 'video_length');
-    assert.equal(Math.round(looked.seconds), 2);
-  } finally { globalThis.fetch = realFetch; }
-  assert.equal((await engine.analyze({ userId: 'u', videoUrl: 'https://evil.test/v.mp4' })).error, 'video_missing');
+  assert.equal((await engine.analyze({ userId: 'u', videoUrl: STORED('s.mp4'), seconds: 2 }, { store: async () => { throw new Error('must not save'); } })).error, 'video_length');
+  assert.equal((await engine.analyze({ userId: 'u', videoUrl: STORED('l.mp4'), seconds: 31 }, { store: async () => { throw new Error('must not save'); } })).error, 'video_length');
+  assert.equal((await engine.analyze({ userId: 'u', videoUrl: 'https://evil.test/v.mp4', seconds: 6 })).error, 'video_missing');
 });
 
 test('plan: the chosen level becomes the launcher request with the measured price and the original sound kept', () => {
-  const saved = { video_url: STORED('v.mp4'), video: { seconds: 9.4, width: 1080, height: 1920 }, scene: engine.parseAnalysis(JSON.stringify(SCENE_JSON)) };
+  const saved = { video_url: STORED('v.mp4'), video: { seconds: 9.4, width: 1080, height: 1920 }, scene: { ...SCENE_JSON } };
   const standard = engine.plan(saved, { tier: 'standard', background: 'a rooftop garden at sunset' });
   assert.equal(standard.ok, true);
   assert.equal(standard.resolution, '720p');
@@ -186,6 +149,7 @@ test('ChatGPT app: Hansora Background Changer shows its own tools; Hansora AI do
   assert.deepEqual(startTool._meta['openai/fileParams'], ['image_files']);
   assert.equal(surface.tools.find((t) => t.name === 'make_background')._meta['openai/outputTemplate'], 'ui://hansora/generation-v9.html');
   assert.match(surface.instructions, /own sound stay/);
+  assert.match(surface.instructions, /near, middle and far layers/);
   assert.match(surface.instructions, /never changes or swaps faces/);
   assert.doesNotMatch(surface.instructions, /MAGI|HappyWan|Seedance|Nano Banana/);
   const main = await appSurface('https://hansora.co/mcp');
@@ -195,19 +159,22 @@ test('ChatGPT app: Hansora Background Changer shows its own tools; Hansora AI do
 test('ChatGPT app: analyze_video → start_background_change sends one moderated request to the chosen model at the agreed price', async () => {
   const bytes = await sampleVideo();
   const realFetch = globalThis.fetch;
-  const saved = new Map(), runs = [];
+  const saved = new Map(), runs = [], checks = [];
   let videoUrl = '';
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
     if (href.startsWith('https://files.openai.test/')) return new Response(bytes, { headers: { 'Content-Type': 'video/mp4' } });
     if (href.startsWith('https://supabase.test/storage/v1/object/media/') && init.method === 'POST') { videoUrl = href.replace('/object/media/', '/object/public/media/'); return new Response('{}'); }
     if (videoUrl && href === videoUrl) return new Response(bytes);
-    if (href === 'https://api.reapi.ai/v1/messages') return Response.json({ content: [{ type: 'text', text: JSON.stringify(SCENE_JSON) }] });
     if (href.startsWith('https://supabase.test/storage/v1/object/generation-history/')) {
       if (init.method === 'POST') { saved.set(href, Buffer.from(init.body)); return new Response('{}'); }
       return saved.has(href) ? new Response(saved.get(href)) : new Response('', { status: 404 });
     }
-    if (href === 'https://hansora.co/.netlify/functions/safe-run') { runs.push(JSON.parse(init.body)); return Response.json({ ok: true, submitted: true, status: 'pending' }, { status: 201 }); }
+    if (href === 'https://hansora.co/.netlify/functions/safe-run') {
+      const call = JSON.parse(init.body);
+      if (call.payload.expected_credits === -1) { checks.push(call); return Response.json({ ok: false, displayed_credits: 1, input_seconds: 6.04, source_width: 360, source_height: 640 }, { status: 409 }); }
+      runs.push(call); return Response.json({ ok: true, submitted: true, status: 'pending' }, { status: 201 });
+    }
     return new Response('{}', { status: 404 });
   };
   const opened = await openApp(`https://hansora.co${APPS.backgroundChanger.path}`);
@@ -215,8 +182,11 @@ test('ChatGPT app: analyze_video → start_background_change sends one moderated
     const looked = (await opened.call('analyze_video', { video_files: [{ download_url: 'https://files.openai.test/v', file_id: 'file_v', mime_type: 'video/mp4', file_name: 'v.mp4' }], wish: 'something calm' })).structuredContent;
     assert.equal(looked.ok, true, JSON.stringify(looked));
     assert.equal(looked.charged, false);
-    assert.equal(looked.ideas.length, 3);
-    assert.equal(looked.prices[1].prices['720p'], engine.priceFor('standard', '720p', { seconds: looked.video.seconds, width: 360, height: 640 }));
+    assert.equal(looked.video.seconds, 6.04);
+    assert.equal(looked.prices[1].prices['720p'], engine.priceFor('standard', '720p', { seconds: 6.04 }));
+    assert.equal(checks.length, 1);
+    assert.equal(checks[0].target_endpoint, '/.netlify/functions/run-magi-2');
+    assert.equal(checks[0].payload.background_change, true);
     assert.equal(runs.length, 0, 'nothing started or charged by looking');
     const price = looked.prices[1].prices['720p'];
     const wrong = await opened.call('start_background_change', { video_ref: looked.video_ref, level: 'standard', background: 'a calm library', credits: price + 1 });
@@ -233,7 +203,7 @@ test('ChatGPT app: analyze_video → start_background_change sends one moderated
     assert.equal(run.payload.background_change, true);
     assert.equal(run.payload.run_id, started.run_id);
     assert.match(run.prompt, /a calm library/);
-    assert.match(run.prompt, /desk with a laptop/);
+    assert.match(run.prompt, /every person and every object in front of the background/);
     const stranger = await opened.call('start_background_change', { video_ref: 'bgc1_000000000000000000000000', level: 'standard', background: 'x', credits: price });
     assert.equal(stranger.structuredContent.error, 'video_ref_unknown');
   } finally { await opened.close(); globalThis.fetch = realFetch; }

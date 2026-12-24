@@ -1810,8 +1810,8 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   // Hansora Background Changer (lib/background-changer/engine.mjs): the video is understood first (free), then the
   // new background is made through the chosen model's run-* function (Creem moderation, one charge, refund on failure).
   server.registerTool('analyze_video', {
-    title: 'Look at a video before changing its background',
-    description: `Saves the video the user attached (${BG_MIN_SECONDS}–${BG_MAX_SECONDS} seconds) and looks at it: what must stay (people and the objects they touch), the camera, the light and the depth. Returns a video_ref, 3 background ideas that fit this video, and the exact prices of each quality level. Nothing is charged.`,
+    title: 'Check a video and its price',
+    description: `Saves the video the user attached (${BG_MIN_SECONDS}–${BG_MAX_SECONDS} seconds), measures it and returns a video_ref and the exact price of each level and quality for start_background_change. Nothing is charged.`,
     inputSchema: z.object({
       video_files: z.array(openAIFileSchema).min(1).max(1).describe('The video the user attached in ChatGPT.'),
       wish: z.string().max(1500).nullish().describe('What the user already said about the new background, if anything.')
@@ -1819,7 +1819,6 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { 'openai/fileParams': ['video_files'] }
   }, async (input) => {
-    const startedAt = Date.now();
     try {
       let stored;
       try { stored = await storeGenerationFiles({ video_files: input.video_files }); } catch (error) {
@@ -1827,23 +1826,31 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       }
       const videoUrl = (stored.video_urls || [])[0];
       if (!videoUrl) return bgProblem('video_missing');
-      const looked = await bgAnalyze({ userId, videoUrl, note: input.wish || '', deadline: startedAt + 48000 });
+      // The MAGI-2 launcher measures the video and answers with the price without starting anything (409).
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      const check = await submitRun({ origin, token, userId, endpoint: BG_TIERS.lite.runner, model: getModel(BG_TIERS.lite.modelId), prompt: 'Background change price check', usageMode: 'credits', timeoutMs: 20000,
+        payload: { prompt: 'Background change price check', reference_video_urls: [videoUrl], background_change: true, expected_credits: -1, run_id: `${userId}-mcp-bgc-price-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, uid: userId } });
+      const measured = Number(check.result?.input_seconds);
+      if (check.response.status !== 409 || !Number.isFinite(measured)) {
+        const reason = String(check.result?.error || check.result?.message || '');
+        if (/4.30 seconds|duration/i.test(reason)) return bgProblem('video_length');
+        if (/exceeds/i.test(reason)) return bgProblem('video_too_large');
+        if (check.result?.code === 'CONTENT_POLICY_BLOCKED') return contentBlockedResult(getModel(BG_TIERS.lite.modelId), check.result);
+        return bgProblem('video_not_saved', { reason: reason.slice(0, 200) });
+      }
+      const looked = await bgAnalyze({ userId, videoUrl, seconds: measured, width: Number(check.result?.source_width) || null, height: Number(check.result?.source_height) || null });
       if (!looked.ok) return bgProblem(looked.error, looked);
-      const { scene, video, prices } = looked;
-      if (!scene.suitable) return bgProblem('not_suitable', { problem: scene.problem });
+      const { video, prices } = looked;
       const imageCredits = quote(BG_IMAGE_MODEL, { resolution: BG_IMAGE_RESOLUTION, aspect_ratio: bgImageAspect(video.width, video.height) }).displayedCredits;
+      const levels = `Lite ${prices[0].prices[prices[0].default_resolution]} (1080p), Standard ${prices[1].prices[prices[1].default_resolution]} (720p), Cinema ${prices[2].prices[prices[2].default_resolution]} (720p) credits`;
       return jsonText({
         ok: true, charged: false, video_ref: looked.video_ref,
-        video: { seconds: video.seconds, shape: `${video.width}x${video.height}`, has_sound: video.has_sound },
-        scene: { summary: scene.summary, keeps: scene.keep, background_now: scene.background_now, camera: scene.camera, light: scene.light },
-        ideas: scene.suggestions,
+        video: { seconds: video.seconds },
         prices, background_picture_credits: imageCredits,
         next_step: [
           'Nothing was charged.',
-          scene.general ? 'Tell the user in one short line that the video is ready for a new background.' : `Tell the user in one short line what you see (${scene.summary || 'the video'}) and that the people and their sound stay as filmed.`,
-          scene.suggestions.length ? 'Offer the 3 ideas as a short numbered list (title and a few words each).' : 'Suggest 3 short background ideas that fit the video.',
-          `The user can also describe their own background, attach a background picture, or have Hansora make a background picture that matches this video's camera and light (${imageCredits} credits, with make_background).`,
-          `Then show the 3 levels with the price of their default quality: Lite ${prices[0].prices[prices[0].default_resolution]} (1080p), Standard ${prices[1].prices[prices[1].default_resolution]} (720p), Cinema ${prices[2].prices[prices[2].default_resolution]} (720p) credits; mention in a few words that Standard and Cinema also come in other qualities (prices in prices). Ask which background and level they want.`
+          'If the user already said the background and the level: tell them the price for that level and quality in one short line and ask to go ahead; when they agree, call start_background_change.',
+          `Otherwise suggest 3 short background ideas as a numbered list, say they can also describe their own, attach a background picture, or have a matching background picture made (${imageCredits} credits), and show the levels: ${levels}; Standard and Cinema also come in other qualities (see prices). Ask which background and level they want.`
         ].join(' ')
       });
     } catch (error) { return toolError(error); }
@@ -1887,7 +1894,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       video_ref: z.string().min(8).max(80).describe('The video_ref from analyze_video.'),
       level: z.string().max(20).describe('lite, standard or cinema.'),
       quality: z.string().max(10).nullish().describe('lite: 1080p; standard: 480p, 720p (default) or 1080p; cinema: 720p (default), 1080p or 4k.'),
-      background: z.string().max(1500).nullish().describe('The new background as a vivid description. Optional with a background picture, then it can add details.'),
+      background: z.string().max(1500).nullish().describe('Always write this yourself as a detailed background prompt, even when the user said only a few words: the place and time of day; near, middle and far layers with concrete details for real depth; background focus and blur like a real camera; light coming from the same direction, colour and softness as the light on the person; and a background that moves with the camera. No people in focus, no readable text or logos. With a background picture, describe how to use it with the same depth and light.'),
       image_files: z.array(openAIFileSchema).max(1).nullish().describe('A background picture the user attached in ChatGPT.'),
       background_run_id: z.string().max(200).nullish().describe('The run_id of a background picture from make_background.'),
       credits: z.coerce.number().positive().describe('The price from analyze_video for this level and quality that the user agreed to.')
@@ -1916,7 +1923,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
       let submitted;
       try {
-        submitted = await submitRun({ origin, token, userId, endpoint: planned.model.runner, model, prompt: planned.prompt, usageMode: 'credits', payload, timeoutMs: 50000 });
+        submitted = await submitRun({ origin, token, userId, endpoint: planned.model.runner, model, prompt: planned.prompt, usageMode: 'credits', payload, timeoutMs: 22000 });
       } catch (error) {
         if (!/abort|timeout/i.test(String(error?.name) + String(error?.message))) throw error;
         return jsonText({ ok: true, run_id: runId, status: 'queued', media_type: 'video', credits: planned.credits, next_step: `The background change is starting (${planned.credits} credits). The card follows it; do not start it again.` });
