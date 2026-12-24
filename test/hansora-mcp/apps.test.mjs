@@ -276,7 +276,9 @@ test('voice and music without enough credits answer like images and videos: insu
       const opened = await openApp(url);
       try {
         const result = await opened.call('create_audio', args);
-        assert.equal(result.isError, true);
+        // A choice for the user, not a failure: not marked isError (OpenAI counts that as a tool error).
+        assert.notEqual(result.isError, true);
+        assert.equal(result.structuredContent.ok, false);
         const value = JSON.parse(result.content[0].text);
         assert.equal(value.error, 'insufficient_credits');
         assert.equal(value.credits_used, 0);
@@ -293,7 +295,9 @@ test('a sound effect without enough credits also gives the account line', async 
     const opened = await openApp(MUSIC_URL);
     try {
       const result = await opened.call('create_generation', { model_id: 'sound-effects', prompt: 'a door creak', duration: 3 });
-      assert.equal(result.isError, true);
+      // A choice for the user, not a failure: not marked isError (OpenAI counts that as a tool error).
+      assert.notEqual(result.isError, true);
+      assert.equal(result.structuredContent.ok, false);
       const value = JSON.parse(result.content[0].text);
       assert.equal(value.error, 'insufficient_credits');
       assert.match(value.next_step, /hansora\.co\/\?from=chatgpt_credits/);

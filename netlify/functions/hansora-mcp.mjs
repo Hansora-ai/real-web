@@ -26,7 +26,7 @@ import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfi
 import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
-import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
+import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, choiceResult, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 // Models that add a reference video's length to the price (on every platform that offers them).
@@ -119,7 +119,7 @@ async function audioCreditsRefused(userId, model, credits) {
     message: `Not enough credits for ${model.name}.${required !== null ? ` It needs ${required} credits` : ''}${available !== null ? `${required !== null ? ' and' : ' The'} balance is ${available}` : ''}${required !== null || available !== null ? '.' : ''}`,
     next_step: `Nothing was generated and no credits were used. Do not retry on your own; tell the user in one short line and let them choose how to continue. ${ACCOUNT_LINE}`
   };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+  return choiceResult(value);
 }
 
 // A run started a moment ago may not have its row yet (slow submit or database); it is starting, not missing.
@@ -493,7 +493,7 @@ function firstVideoFallbackResult(model, option, reason) {
       `Then tell the user in one short line that their first video is being made with ${option.model_name}.`
     ].join(' ')
   };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+  return choiceResult(value);
 }
 
 // Sends a run to Hansora's runner (safe-run checks content and credits first).
@@ -1013,7 +1013,7 @@ async function firstPaidVideoChoice(userId, model, input, balanceInternal) {
       `Only if the user named ${model.name} themselves, or people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before instead of asking.`
     ].join(' ')
   };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+  return choiceResult(value);
 }
 // A new user's first video goes to their half of the first-video test (credits.mjs firstVideoPlan): Grok Video
 // (720p, 6 s) or Wan 3.0 (480p, 5 s, text only). ChatGPT is told the plan through the account, and a first video sent
@@ -1055,7 +1055,7 @@ async function firstVideoOnGrok(userId, input, balanceInternal) {
       photos ? newSceneStep(balanceInternal) : ''
     ].filter(Boolean).join(' ')
   };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+  return choiceResult(value);
 }
 
 // An image that failed on the provider's side (a temporary issue, not the prompt or photo) is made once more on a

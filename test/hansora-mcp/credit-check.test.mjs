@@ -72,7 +72,9 @@ test('an over-budget request is refused before anything is submitted, in display
     model_id: 'grok-video', prompt: 'A cat doctor explainer', duration: 30, resolution: '1080p'
   }, { credits: 3, rest: returningUser });
   assert.equal(submitted.length, 0);
-  assert.equal(result.isError, true);
+  // A choice for the user, not a failure: not marked isError (OpenAI counts that as a tool error).
+  assert.notEqual(result.isError, true);
+  assert.equal(result.structuredContent.ok, false);
   const value = result.structuredContent;
   assert.equal(value.error, 'insufficient_credits');
   assert.equal(value.credits_required, 180);
@@ -295,7 +297,9 @@ test('a runner that refuses with 200 submitted:false is not reported as queued',
   const { result } = await callTool('create_generation', {
     model_id: 'veo31-lite', prompt: 'x', resolution: '720p'
   }, { credits: 3, veoChosen: true, runner: () => ({ status: 200, body: { submitted: false, error: 'insufficient_credits', need: 2, have: 1 } }) });
-  assert.equal(result.isError, true);
+  // A choice for the user, not a failure: not marked isError (OpenAI counts that as a tool error).
+  assert.notEqual(result.isError, true);
+  assert.equal(result.structuredContent.ok, false);
   assert.equal(result.structuredContent.error, 'insufficient_credits');
   assert.equal(result.structuredContent.credits_required, 20);
 });
