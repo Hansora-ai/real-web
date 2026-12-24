@@ -112,7 +112,7 @@ test('plan: the chosen level becomes the launcher request with the measured pric
   assert.equal(standard.model.runner, '/.netlify/functions/run-happywan');
   assert.deepEqual(standard.body.reference_video_urls, [STORED('v.mp4')]);
   assert.equal(standard.body.background_change, true);
-  assert.equal(standard.body.generate_audio, false);
+  assert.equal(standard.body.generate_audio, true);
   assert.equal(standard.body.duration, 10);
   assert.match(standard.body.prompt, /rooftop garden/);
   const picture = 'https://supabase.test/storage/v1/object/public/generation-history/u/bg.png';
