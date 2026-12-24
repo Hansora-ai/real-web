@@ -320,7 +320,7 @@ async function markDone({ row, ids, urls, enqueueAudio = true }) {
     const oversizedUpscale = ['video-upscale', 'image-upscale'].includes(row.meta?.tool_feature)
       && archive.errors.some(error => /archive_file_too_large|archive_upload_413|entity too large|maximum allowed size/i.test(error));
     if (!archive.paths.length && !oversizedUpscale) throw Error('Result archival is pending.');
-    const audio = row.meta.source_feature === 'henshin' && !require('../../lib/henshin/jobs.cjs').isNativeLite(row) && (row.meta.source_audio_url || row.meta.finish_video);
+    const audio = require('../../lib/henshin/jobs.cjs').restoresSound(row) && !require('../../lib/henshin/jobs.cjs').isNativeLite(row) && (row.meta.source_audio_url || row.meta.finish_video);
     const completion = await require('../../lib/reapi/billing.cjs').transition('complete', row.id, row.user_id, {
       result_url: audio ? null : savedUrls[0],
       meta: { ...meta, ...(audio ? { status:'restoring_audio',generated_video_url:savedUrls[0] } : {}) }
