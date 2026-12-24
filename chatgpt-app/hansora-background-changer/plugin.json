@@ -39,7 +39,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Hansora Background Changer",
-        "shortDescription": "Change your video background",
+        "shortDescription": "AI video background changer",
         "longDescription": "Attach a video and put it in a new place. Hansora Background Changer keeps you, your movements, your lips and your own voice as filmed and changes only what is behind you.\n\nDescribe the place you want, pick one of the suggested ideas, attach a background picture, or have a matching background picture made for you first.\n\nThe new background is built in layers with real depth, lit from the same direction as you and moving with the camera, so it looks filmed, not pasted.\n\nChoose Lite, Standard or Cinema, and the quality you need. Videos of 4 to 30 seconds work; a longer video can be changed in parts.\n\nHansora Background Changer tells you what it takes before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
         "category": "Creativity",
