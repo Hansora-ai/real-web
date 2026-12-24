@@ -26,7 +26,7 @@ import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfi
 import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
-import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, choiceResult, firstVideoPlan, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
+import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, choiceResult, firstVideoPlan, FIRST_VIDEO_MAX_SECONDS, MUSE_PROMPT_STEP, museLengthStep, imageBackupOption, simpleVideoOption, firstVideoLengthNote, newSceneStep, grokEightSecondsStep, firstVideoOrder, retryVideoOrder, insufficientCreditsResult, nextFirstVideoOption, optionsWithinBalance, publicQuote, quoteOptionsFromRequest } from '../../lib/hansora-mcp/credits.mjs';
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 // Models that add a reference video's length to the price (on every platform that offers them).
@@ -891,7 +891,7 @@ async function providerRetry({ userId, token, origin, runId, presented, generati
     const meta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
     const firstTry = Number(meta.charged_cost ?? meta.charge_cost ?? meta.refund_amount) * 10;
     if (!(firstTry > 0)) return refusedOnly();
-    const option = optionsWithinBalance(failed.id, request, Number(account.internal_credits || 0), 4, firstVideoOrder(), true)
+    const option = optionsWithinBalance(failed.id, request, Number(account.internal_credits || 0), 4, retryVideoOrder(), true)
       .find((candidate) => candidate.model_id !== failed.id
         && (!refusedTarget || candidate.model_id === refusedTarget)
         && (candidate.credits <= firstTry || ((grokOutage || refusedTarget === 'veo31-lite') && candidate.model_id === 'veo31-lite')));
@@ -964,7 +964,7 @@ async function veoRestSwitch(input) {
 // first video sent to Veo comes back once with "use Grok". Veo stays right only for speech in a language other
 // than English: ChatGPT then sends Veo again, and a recent steer (this one, or the free-credit switch) lets it
 // through, so it never loops.
-const FIRST_VIDEO_STEERED = ['first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
+const FIRST_VIDEO_STEERED = ['first_video_on_muse', 'first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
 
 // A user who bought credits (more than the 30 free credits) and has no video yet is not given a cheap model
 // on their first paid video: ChatGPT asks one plain question (best Seedance 2.6, newest HappyWan, Muse Video 2, in
@@ -1015,9 +1015,9 @@ async function firstPaidVideoChoice(userId, model, input, balanceInternal) {
   };
   return choiceResult(value);
 }
-// A new user's first video goes to their half of the first-video test (credits.mjs firstVideoPlan): Grok Video
-// (720p, 6 s) or Wan 3.0 (480p, 5 s, text only). ChatGPT is told the plan through the account, and a first video sent
-// to another cheap model comes back once with the plan.
+// A new user's first video is Muse Video 2, 720p, 5 seconds (credits.mjs firstVideoPlan); the user's own length up
+// to 10 seconds. ChatGPT is told the plan through the account, and a first video sent to another cheap model (or to
+// Muse for longer than 10 seconds) comes back once with the plan. A photo sent to Wan 3.0 for a new scene keeps Wan.
 async function firstVideoOnGrok(userId, input, balanceInternal) {
   const model = getModel(input.model_id);
   if (!model || input.usage_mode === 'unlimited') return null;
@@ -1025,33 +1025,28 @@ async function firstVideoOnGrok(userId, input, balanceInternal) {
   const photos = (files.image_urls || []).length + (input.first_frame_url ? 1 : 0);
   if (files.video_urls?.length || input.source_video_url || input.last_frame_url || photos > 1) return null;
   if (String(input.prompt || '').length > 5000) return null;
-  // Wan 3.0 is for text-only first videos; with a photo the Grok rules (and Wan for a new scene) stay as they were.
-  let plan = firstVideoPlan(userId);
-  if (plan.model_id === 'wan-3' && photos) plan = null;
-  const grok = quote('grok-video', { duration: 6, resolution: '720p' });
-  const target = plan || { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: grok.displayedCredits, internal_credits: grok.internalCredits };
-  const steerable = VEO_MODELS.has(model.id) || (target.model_id === 'wan-3' && model.id === 'grok-video');
-  if (!steerable || model.id === target.model_id) return null;
+  const target = firstVideoPlan(userId);
+  const tooLong = model.id === target.model_id && Number(input.duration) > FIRST_VIDEO_MAX_SECONDS;
+  const steerable = VEO_MODELS.has(model.id) || model.id === 'grok-video' || (model.id === 'wan-3' && !photos) || tooLong;
+  if (!steerable || (model.id === target.model_id && !tooLong)) return null;
   if (Number(balanceInternal) < target.internal_credits) return null;
   // The first video is for free credits. A user who bought credits is asked instead (firstPaidVideoChoice).
   if (Number(balanceInternal) > FREE_CREDITS_INTERNAL) return null;
   if (!(await isFirstGeneration(userId))) return null;
-  if (await hadRecentOutcome(userId, FIRST_VIDEO_STEERED, new Date(Date.now() - 10 * 60 * 1000).toISOString())) return null;
-  // Right after this user's Grok video failed, Grok is not the better first video: let the request through.
-  if (target.model_id === 'grok-video' && await hadRecentGrokFailure(userId, new Date(Date.now() - 30 * 60 * 1000).toISOString())) return null;
-  const onWan = target.model_id === 'wan-3';
-  const settings = `duration ${target.settings.duration}, resolution ${target.settings.resolution}`;
+  // After a refused or failed first video, ChatGPT's next model (the fallback) goes through.
+  if (await hadRecentOutcome(userId, [...FIRST_VIDEO_STEERED, 'first_video_refused'], new Date(Date.now() - 10 * 60 * 1000).toISOString())) return null;
+  if (await hadRecentGrokFailure(userId, new Date(Date.now() - 30 * 60 * 1000).toISOString(), 'Muse Video 2')) return null;
   const value = {
-    ok: false, error: onWan ? 'first_video_on_wan' : 'first_video_on_grok', generated: false, credits_used: 0,
+    ok: false, error: 'first_video_on_muse', generated: false, credits_used: 0,
     model_id: model.id, model_name: model.name,
     next_option: { model_id: target.model_id, model_name: target.model_name, settings: target.settings, credits: target.credits },
     next_step: [
       `Nothing was generated or charged. This is the user's first video, so do not ask anything:`,
-      `call create_generation right now with model_id ${target.model_id}, ${settings}, keeping the same prompt, photo and aspect_ratio.`,
-      onWan ? '' : grokEightSecondsStep(balanceInternal),
-      `Exception: only if people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before with ${model.id}.`,
+      `call create_generation right now with model_id ${target.model_id}, resolution ${target.settings.resolution}, keeping the user's idea, photo and aspect_ratio.`,
+      museLengthStep(balanceInternal),
+      MUSE_PROMPT_STEP,
+      tooLong ? '' : `Exception: only if people in the video must speak a language other than English (Chinese included), call create_generation again exactly as before with ${model.id}.`,
       `When it starts, tell the user in one short, friendly line which model is making their first video and its credits.`,
-      firstVideoLengthNote(target.settings.duration),
       photos ? newSceneStep(balanceInternal) : ''
     ].filter(Boolean).join(' ')
   };

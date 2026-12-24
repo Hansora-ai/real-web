@@ -108,8 +108,8 @@ test('a new user whose free credits do not cover the request gets their first vi
 
 test('the first-video shortcut is used only once: if that option is refused too, the user chooses', async () => {
   const { result } = await callTool('create_generation', {
-    model_id: 'grok-video', prompt: 'A cat doctor explainer', duration: 6, resolution: '720p'
-  }, { credits: 3, runner: () => ({ status: 402, body: { error: 'insufficient_credits', need: 1.8 } }) });
+    model_id: 'muse-video-2', prompt: 'A cat doctor explainer', duration: 5, resolution: '720p'
+  }, { credits: 3, runner: () => ({ status: 402, body: { error: 'insufficient_credits', need: 0.9 } }) });
   const value = result.structuredContent;
   assert.equal(value.error, 'insufficient_credits');
   assert.equal(value.first_generation, undefined);
@@ -140,7 +140,7 @@ test('when no video fits a returning user\'s credits, an image of the same idea 
 });
 
 test('a started generation tells ChatGPT the card follows it, and a ready one hands over the exact link', async () => {
-  const started = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat', duration: 6, resolution: '720p' }, { credits: 3 });
+  const started = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat', duration: 6, resolution: '720p' }, { credits: 3, veoChosen: true });
   assert.match(started.result.structuredContent.next_step, /do not call get_generation on your own/);
   const url = 'https://supabase.test/storage/v1/object/public/generation-history/user-1/gen-1.mp4';
   const ready = await callTool('get_generation', { run_id: 'user-1-mcp-1-ready' }, {
@@ -153,16 +153,17 @@ test('a started generation tells ChatGPT the card follows it, and a ready one ha
   assert.match(value.next_step, /Never build, shorten or change a link yourself/);
 });
 
-test('a new user\'s 10-second request still starts on Grok; ChatGPT uses Veo 3.1 Lite only if the user asked for the length', async () => {
+test('a new user\'s 10-second request starts on Muse Video 2, 5 s; 10 s only if the user asked for the length', async () => {
   const { result } = await callTool('create_generation', {
     model_id: 'seedance25', prompt: 'A knight fights a dragon', duration: 10, resolution: '720p'
   }, { credits: 3 });
   const value = result.structuredContent;
-  assert.deepEqual(value.options_within_balance.map((option) => option.model_id).slice(0, 2), ['grok-video', 'veo31-lite']);
-  assert.deepEqual(value.options_within_balance[1].settings, { duration: 8, resolution: '720p' });
-  assert.equal(value.options_within_balance[1].credits, 20);
-  assert.match(value.next_step, /Call create_generation right now with model_id grok-video and duration 6, resolution 720p/);
-  assert.match(value.next_step, /If the user themselves asked for 7 or 8 seconds, use duration 8 instead \(24 credits\)/);
+  assert.deepEqual(value.options_within_balance.map((option) => option.model_id).slice(0, 3), ['muse-video-2', 'grok-video', 'veo31-lite']);
+  assert.deepEqual(value.options_within_balance[0].settings, { duration: 5, resolution: '720p' });
+  assert.equal(value.options_within_balance[0].credits, 9);
+  assert.match(value.next_step, /Call create_generation right now with model_id muse-video-2 and duration 5, resolution 720p/);
+  assert.match(value.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds \(10 seconds is 18 credits\)/);
+  assert.match(value.next_step, /Muse Video 2 needs a detailed prompt to look good: always write 100 to 150 words/);
   assert.match(value.next_step, /use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)/);
 });
 
@@ -221,34 +222,31 @@ test('a video animated from a tall photo is made tall, even when ChatGPT sent 16
   assert.equal((await run('portrait', { aspect_ratio: '1:1' }, 'grok-video')).aspect_ratio, '1:1');
 });
 
-test('a new user\'s first video starts on Grok; Veo 3.1 Lite 720p only when the user asked for longer or another language', async () => {
+test('a new user\'s first video starts on Muse Video 2, 5 s; Veo 3.1 Lite 720p only for another language', async () => {
   const { firstVideoOrder, insufficientCreditsResult } = await import('../../lib/hansora-mcp/credits.mjs');
   const { getModel } = await import('../../lib/hansora-mcp/registry.mjs');
-  assert.equal(firstVideoOrder({ duration: 6 })[0], 'grok-video');
-  assert.equal(firstVideoOrder({})[0], 'grok-video');
-  // ChatGPT often picks 10 seconds itself, so the duration does not move the first video to Veo.
-  assert.equal(firstVideoOrder({ duration: 10 })[0], 'grok-video');
+  assert.equal(firstVideoOrder({ duration: 6 })[0], 'muse-video-2');
+  assert.equal(firstVideoOrder({})[0], 'muse-video-2');
+  // ChatGPT often picks 10 seconds itself, so the duration does not change the first model.
+  assert.equal(firstVideoOrder({ duration: 10 })[0], 'muse-video-2');
 
   const seedance = getModel('seedance25');
   const short = insufficientCreditsResult({ model: seedance, price: { displayedCredits: 380 }, balanceInternal: 3, input: { duration: 5 }, firstGeneration: true }).structuredContent;
-  assert.deepEqual(short.options_within_balance[0], { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18, same_model: false });
-  assert.match(short.next_step, /Call create_generation right now with model_id grok-video and duration 6, resolution 720p/);
-  assert.match(short.next_step, /Exception: use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)\. A language you picked yourself does not count\. In that case name Veo 3\.1 Lite and its credits in your line\./);
-  assert.match(short.next_step, /If the user themselves asked for 7 or 8 seconds, use duration 8 instead \(24 credits\); a length you picked yourself does not count\./);
-  assert.doesNotMatch(short.next_step, /longer than 6 seconds/);
-  const long = insufficientCreditsResult({ model: seedance, price: { displayedCredits: 380 }, balanceInternal: 3, input: { duration: 10 }, firstGeneration: true }).structuredContent;
-  assert.equal(long.options_within_balance[0].model_id, 'grok-video');
-  assert.match(long.next_step, /Call create_generation right now with model_id grok-video and duration 6, resolution 720p/);
-  assert.match(long.next_step, /use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)/);
-  // A returning user's choices are not reordered for the first video.
+  assert.deepEqual(short.options_within_balance[0], { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9, same_model: false });
+  assert.match(short.next_step, /Call create_generation right now with model_id muse-video-2 and duration 5, resolution 720p/);
+  assert.match(short.next_step, /Exception: use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)\./);
+  assert.match(short.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds \(10 seconds is 18 credits\); a length you picked yourself does not count\./);
+  assert.match(short.next_step, /always write 100 to 150 words/);
+  // A returning user's choices are not reordered for the first video, and Muse is not offered as their fallback.
   const returning = insufficientCreditsResult({ model: seedance, price: { displayedCredits: 380 }, balanceInternal: 3, input: { duration: 5 } }).structuredContent;
   assert.equal(returning.options_within_balance[0].model_id, 'veo31-lite');
+  assert.ok(!returning.options_within_balance.some((option) => option.model_id === 'muse-video-2'));
 });
 
 test('a request the balance covers is submitted as before', async () => {
   const { result, submitted } = await callTool('create_generation', {
     model_id: 'grok-video', prompt: 'A cat doctor explainer', duration: 6, resolution: '720p'
-  }, { credits: 3 });
+  }, { credits: 3, veoChosen: true });
   assert.equal(submitted.length, 1);
   assert.notEqual(result.isError, true);
   assert.equal(result.structuredContent.ok, true);
@@ -257,7 +255,7 @@ test('a request the balance covers is submitted as before', async () => {
 test('a runner refusal for credits gets the same structured answer with the runner price', async () => {
   const { result, submitted } = await callTool('create_generation', {
     model_id: 'grok-video', prompt: 'x', duration: 6, resolution: '720p'
-  }, { credits: 3, runner: () => ({ status: 402, body: { ok: false, error: 'not_enough_credits', credits: 3, need: 4 } }) });
+  }, { credits: 3, veoChosen: true, runner: () => ({ status: 402, body: { ok: false, error: 'not_enough_credits', credits: 3, need: 4 } }) });
   assert.equal(submitted.length, 1);
   assert.equal(result.structuredContent.error, 'insufficient_credits');
   assert.equal(result.structuredContent.credits_required, 40);
@@ -378,7 +376,8 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /only Veo 3\.1 Lite \(8 seconds\), Gemini Omni Flash and Gemini Omni \(up to 10 seconds\) can speak it/);
   assert.match(guide, /offer to split the speech into parts of up to 10 seconds/);
   assert.match(guide, /not from how long or detailed your own prompt is/);
-  assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account when it is there \(Grok Video, 720p, 6 seconds, or Wan 3\.0, 480p, 5 seconds; Hansora picks it per user\)\. Without it: Grok Video, 720p, 6 seconds, or 8 seconds if the user asked for 7 or 8 seconds \(Grok only\)\. Use Veo 3\.1 Lite \(8 seconds, 720p\) only if people in the video must speak a language other than English \(Chinese included\)\./);
+  assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account \(Muse Video 2, 720p, 5 seconds, 9 credits\), also without it\. 5 seconds unless the user themselves asked for a length; then that length, at most 10 seconds \(18 credits\)/);
+  assert.match(guide, /Muse Video 2 needs a detailed prompt: always write 100 to 150 words following step 14/);
   assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 3 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.6, Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
   assert.match(guide, /If you are not sure, treat it as complex/);
   // One short question with plain choices, so users who know no model names can pick. The model of
@@ -1079,27 +1078,42 @@ test('Veo rests after two Internal Errors in a row: new ChatGPT Veo videos are m
   resetVeoRestCache();
 });
 
-test('a new user\'s first video sent to Veo is made with Grok, unless ChatGPT then chooses Veo on purpose', async () => {
+test('a new user\'s first video on Grok, or on Muse for more than 10 seconds, comes back once with Muse Video 2', async () => {
+  const grok = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat', duration: 6, resolution: '720p' }, { credits: 3 });
+  assert.equal(grok.submitted.length, 0);
+  assert.equal(grok.result.structuredContent.error, 'first_video_on_muse');
+  const long = await callTool('create_generation', { model_id: 'muse-video-2', prompt: 'A cat', duration: 15, resolution: '720p' }, { credits: 3 });
+  assert.equal(long.submitted.length, 0);
+  assert.equal(long.result.structuredContent.error, 'first_video_on_muse');
+  assert.doesNotMatch(long.result.structuredContent.next_step, /call create_generation again exactly as before/);
+  const ten = await callTool('create_generation', { model_id: 'muse-video-2', prompt: 'A cat', duration: 10, resolution: '720p' }, { credits: 3 });
+  assert.equal(ten.submitted.length, 1);
+  assert.equal(ten.submitted[0].model_id, 'muse-video-2');
+});
+
+test('a new user\'s first video sent to Veo is made with Muse Video 2, unless ChatGPT then chooses Veo on purpose', async () => {
   const request = { model_id: 'veo31-lite', prompt: 'My dog runs on the beach', duration: 8, resolution: '1080p' };
   const steered = await callTool('create_generation', request, { credits: 3 });
   assert.equal(steered.submitted.length, 0);
   const value = steered.result.structuredContent;
-  assert.equal(value.error, 'first_video_on_grok');
+  assert.equal(value.error, 'first_video_on_muse');
+  assert.notEqual(steered.result.isError, true);
   assert.equal(value.credits_used, 0);
-  assert.deepEqual(value.next_option, { model_id: 'grok-video', model_name: 'Grok Video', settings: { duration: 6, resolution: '720p' }, credits: 18 });
-  assert.match(value.next_step, /do not ask anything: call create_generation right now with model_id grok-video, duration 6, resolution 720p/);
-  assert.match(value.next_step, /If the user themselves asked for 7 or 8 seconds, use duration 8 instead \(24 credits\)/);
+  assert.deepEqual(value.next_option, { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9 });
+  assert.match(value.next_step, /do not ask anything: call create_generation right now with model_id muse-video-2, resolution 720p/);
+  assert.match(value.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds/);
+  assert.match(value.next_step, /always write 100 to 150 words/);
   assert.match(value.next_step, /only if people in the video must speak a language other than English \(Chinese included\), call create_generation again exactly as before with veo31-lite/);
   const { eventRow } = await import('../../lib/hansora-mcp/events.mjs');
-  assert.equal(eventRow('u', 'create_generation', request, steered.result).outcome, 'first_video_on_grok');
+  assert.equal(eventRow('u', 'create_generation', request, steered.result).outcome, 'first_video_on_muse');
 
   // ChatGPT sends Veo again on purpose (the user asked for 8 seconds): it starts, no loop.
   const chosen = await callTool('create_generation', request, { credits: 3, veoChosen: true });
   assert.equal(chosen.submitted.length, 1);
   assert.equal(chosen.submitted[0].model_id, 'veo31-lite');
 
-  // Right after this user's Grok video failed, Veo goes through instead of being sent back to Grok.
-  const grokJustFailed = await callTool('create_generation', request, { credits: 3, rest: (href) => (href.includes('provider=eq.Grok') && href.includes('meta->>status=eq.failed') ? new Response(JSON.stringify([{ id: 'g' }]), { status: 200, headers: { 'Content-Type': 'application/json' } }) : undefined) });
+  // Right after this user's Muse video failed, Veo goes through instead of being sent back to Muse.
+  const grokJustFailed = await callTool('create_generation', request, { credits: 3, rest: (href) => (href.includes('provider=eq.Muse%20Video%202') && href.includes('meta->>status=eq.failed') ? new Response(JSON.stringify([{ id: 'g' }]), { status: 200, headers: { 'Content-Type': 'application/json' } }) : undefined) });
   assert.equal(grokJustFailed.submitted.length, 1);
   assert.equal(grokJustFailed.submitted[0].model_id, 'veo31-lite');
 
@@ -1316,7 +1330,7 @@ test('a user who bought credits and has no video yet is asked once, in plain wor
   const returning = await callTool('create_generation', { model_id: 'grok-video', prompt: 'The van drives along the square', duration: 6, resolution: '720p' }, { credits: 1050, rest: returningUser });
   assert.equal(returning.submitted.length, 1);
   const free = await callTool('create_generation', { model_id: 'veo31-lite', prompt: 'The van drives along the square', duration: 8, resolution: '720p' }, { credits: 3, rest: noVideo });
-  assert.equal(free.result.structuredContent.error, 'first_video_on_grok');
+  assert.equal(free.result.structuredContent.error, 'first_video_on_muse');
 });
 
 test('picture first: Hansora starts the planned video from the picture itself, under the picture\'s card, once', async () => {
@@ -1337,7 +1351,7 @@ test('picture first: Hansora starts the planned video from the picture itself, u
   await new Promise((resolve) => setTimeout(resolve, 20));
   const plan = saved.find((row) => row.tool === 'pending_video');
   assert.ok(plan, 'plan kept');
-  assert.equal(plan.model_id, 'grok-video');
+  assert.equal(plan.model_id, 'muse-video-2');
   assert.equal(plan.details.prompt, 'She walks on a beach at sunset in a red dress');
 
   // 2. The picture is ready: the video starts from it, and the picture's card follows the video.
@@ -1448,13 +1462,13 @@ test('a photo ChatGPT leaves out after Hansora switched the model is put back be
     if (href.includes('/rest/v1/user_generations')) return reply([]);
     return undefined;
   };
-  const second = await callTool('create_generation', { model_id: 'grok-video', prompt, duration: 6, resolution: '720p' }, { credits: 3, files: { [photo]: Buffer.alloc(8) }, rest: world() });
+  const second = await callTool('create_generation', { model_id: 'muse-video-2', prompt, duration: 5, resolution: '720p' }, { credits: 3, files: { [photo]: Buffer.alloc(8) }, rest: world() });
   assert.equal(second.submitted.length, 1);
   assert.ok(JSON.stringify(second.submitted[0].payload).includes(photo), 'the photo reached the provider');
   assert.equal(second.result.structuredContent.photo_restored, true);
 
   // 3. Once a generation has started since, an unrelated text request gets no photo.
-  const later = await callTool('create_generation', { model_id: 'grok-video', prompt: 'Two foxes in a meadow', duration: 6, resolution: '720p' }, { credits: 3, rest: world({ started: [{ id: 'g1' }] }) });
+  const later = await callTool('create_generation', { model_id: 'muse-video-2', prompt: 'Two foxes in a meadow', duration: 5, resolution: '720p' }, { credits: 3, rest: world({ started: [{ id: 'g1' }] }) });
   assert.equal(later.submitted.length, 1);
   assert.ok(!JSON.stringify(later.submitted[0].payload).includes(photo));
 });
@@ -1525,54 +1539,38 @@ test('fewer round trips: list_models brings the account, a Seedance/Kling quote 
 });
 
 
-test('first-video test: new users are split by user id, 75% Wan 3.0 (480p, 5 s, 25 of the 30 free credits) and 25% Grok (720p, 6 s)', async () => {
-  const { firstVideoGroup, firstVideoPlan } = await import('../../lib/hansora-mcp/credits.mjs');
-  const wanUser = '00000000-0000-0000-0000-00000000000a';
-  const grokUser = '00000000-0000-0000-0000-000000000003';
-  assert.equal(firstVideoGroup(wanUser), 'wan');
-  assert.equal(firstVideoGroup(grokUser), 'grok');
-  assert.equal(firstVideoGroup('user-1'), 'grok');
-  // About 75% Wan over many ids; everyone in the Grok group now was in it before (odd last digit).
-  const ids = Array.from({ length: 1000 }, (_, index) => `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`);
-  const wans = ids.filter((id) => firstVideoGroup(id) === 'wan').length;
-  assert.ok(wans > 700 && wans < 800, String(wans));
-  assert.ok(ids.filter((id) => firstVideoGroup(id) === 'grok').every((id) => parseInt(id.slice(-1), 16) % 2 === 1));
-  assert.deepEqual({ ...firstVideoPlan(wanUser), internal_credits: undefined }, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25, internal_credits: undefined, group: 'wan' });
-  assert.equal(firstVideoPlan(grokUser).credits, 18);
+test('every new user\'s first video is Muse Video 2, 720p, 5 s (9 of the 30 free credits)', async () => {
+  const { firstVideoPlan } = await import('../../lib/hansora-mcp/credits.mjs');
+  const someone = '00000000-0000-0000-0000-00000000000a';
+  assert.deepEqual({ ...firstVideoPlan(someone), internal_credits: undefined }, { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9, internal_credits: undefined, group: 'muse' });
 
   // The account tells ChatGPT the plan for a user with no video on the free credits.
-  const account = await callTool('get_account', {}, { credits: 3, userId: wanUser });
-  assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25 });
-  const list = await callTool('list_models', { category: 'video' }, { credits: 3, userId: grokUser });
-  assert.equal(list.result.structuredContent.account.first_video.model_id, 'grok-video');
+  const account = await callTool('get_account', {}, { credits: 3, userId: someone });
+  assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9 });
+  assert.match(account.result.structuredContent.first_video_note, /5 seconds unless the user asked for a length, at most 10 seconds, with a detailed prompt of 100 to 150 words/);
+  const list = await callTool('list_models', { category: 'video' }, { credits: 3, userId: someone });
+  assert.equal(list.result.structuredContent.account.first_video.model_id, 'muse-video-2');
   // Not for a user who bought credits.
-  const paid = await callTool('get_account', {}, { credits: 90, userId: wanUser });
+  const paid = await callTool('get_account', {}, { credits: 90, userId: someone });
   assert.equal(paid.result.structuredContent.first_video, undefined);
 
-  // A Wan-half first video sent to Grok comes back once with Wan 3.0; nothing is submitted.
-  const steered = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat chef cooks pasta in a sunny kitchen', duration: 6, resolution: '720p' }, { credits: 3, userId: wanUser });
-  assert.equal(steered.submitted.length, 0);
-  const value = steered.result.structuredContent;
-  assert.equal(value.error, 'first_video_on_wan');
-  assert.deepEqual(value.next_option, { model_id: 'wan-3', model_name: 'Wan 3.0', settings: { duration: 5, resolution: '480p' }, credits: 25 });
-  assert.match(value.next_step, /call create_generation right now with model_id wan-3, duration 5, resolution 480p/);
-  assert.match(value.next_step, /only if people in the video must speak a language other than English .* exactly as before with grok-video/);
-  // The Grok half sent to Grok goes straight through.
-  const grok = await callTool('create_generation', { model_id: 'grok-video', prompt: 'A cat chef cooks pasta', duration: 6, resolution: '720p' }, { credits: 3, userId: grokUser });
-  assert.equal(grok.submitted.length, 1);
-  // A Wan-half first video from a photo keeps the photo rules (no Wan steer).
-  const photo = await callTool('create_generation', { model_id: 'grok-video', prompt: 'Animate this photo', duration: 6, resolution: '720p', image_urls: ['https://example.com/me.png'] }, { credits: 3, userId: wanUser });
-  assert.notEqual(photo.result.structuredContent?.error, 'first_video_on_wan');
+  // Muse sent as planned goes straight through.
+  const muse = await callTool('create_generation', { model_id: 'muse-video-2', prompt: 'A cat chef cooks pasta', duration: 5, resolution: '720p' }, { credits: 3, userId: someone });
+  assert.equal(muse.submitted.length, 1);
+  // A photo sent to Wan 3.0 for a new scene keeps Wan (no Muse steer).
+  const photo = await callTool('create_generation', { model_id: 'wan-3', prompt: 'Me in a red dress on a beach', duration: 5, resolution: '480p', image_urls: ['https://example.com/me.png'] }, { credits: 3, userId: someone, files: { 'https://example.com/me.png': Buffer.alloc(8) } });
+  assert.notEqual(photo.result.structuredContent?.error, 'first_video_on_muse');
 });
 
-test('a new Wan-half user whose free credits do not cover the request starts on Wan 3.0, 5 s, 480p', async () => {
+test('a new user whose free credits do not cover the request starts on Muse Video 2, 5 s, 720p', async () => {
   const { result, submitted } = await callTool('create_generation', { model_id: 'seedance25', prompt: 'A dragon fights a knight on a castle wall', duration: 10, resolution: '720p' }, { credits: 3, userId: '00000000-0000-0000-0000-00000000000c' });
   assert.equal(submitted.length, 0);
   const value = result.structuredContent;
   assert.equal(value.first_generation, true);
-  assert.deepEqual(value.options_within_balance[0].settings, { duration: 5, resolution: '480p' });
-  assert.equal(value.options_within_balance[0].model_id, 'wan-3');
-  assert.match(value.next_step, /Call create_generation right now with model_id wan-3 and duration 5, resolution 480p/);
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(value.options_within_balance[0].settings, { duration: 5, resolution: '720p' });
+  assert.equal(value.options_within_balance[0].model_id, 'muse-video-2');
+  assert.match(value.next_step, /Call create_generation right now with model_id muse-video-2 and duration 5, resolution 720p/);
 });
 
 test('every ready result points to the user\'s Hansora history; the guide has prompt-writing rules', async () => {
