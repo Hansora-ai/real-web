@@ -163,7 +163,7 @@ test('a new user\'s 10-second request starts on Muse Video 2, 5 s; 10 s only if 
   assert.equal(value.options_within_balance[0].credits, 9);
   assert.match(value.next_step, /Call create_generation right now with model_id muse-video-2 and duration 5, resolution 720p/);
   assert.match(value.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds \(10 seconds is 18 credits\)/);
-  assert.match(value.next_step, /Muse Video 2 needs a detailed prompt to look good: always write 100 to 150 words/);
+  assert.match(value.next_step, /Muse Video 2 needs a detailed prompt to look good: always write a very detailed prompt of 150 to 250 words/);
   assert.match(value.next_step, /use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)/);
 });
 
@@ -236,7 +236,7 @@ test('a new user\'s first video starts on Muse Video 2, 5 s; Veo 3.1 Lite 720p o
   assert.match(short.next_step, /Call create_generation right now with model_id muse-video-2 and duration 5, resolution 720p/);
   assert.match(short.next_step, /Exception: use model_id veo31-lite with duration 8, resolution 720p \(20 credits\) instead only if people in the video must speak a language other than English \(Chinese included\)\./);
   assert.match(short.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds \(10 seconds is 18 credits\); a length you picked yourself does not count\./);
-  assert.match(short.next_step, /always write 100 to 150 words/);
+  assert.match(short.next_step, /always write a very detailed prompt of 150 to 250 words/);
   // A returning user's choices are not reordered for the first video, and Muse is not offered as their fallback.
   const returning = insufficientCreditsResult({ model: seedance, price: { displayedCredits: 380 }, balanceInternal: 3, input: { duration: 5 } }).structuredContent;
   assert.equal(returning.options_within_balance[0].model_id, 'veo31-lite');
@@ -377,7 +377,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /offer to split the speech into parts of up to 10 seconds/);
   assert.match(guide, /not from how long or detailed your own prompt is/);
   assert.match(guide, /3\. Simple: generate directly, do not ask\. If the user already has a video in this conversation, step 8 comes first: keep that model\.\n   - A new user's first video \(no video yet\): use first_video from the account \(Muse Video 2, 720p, 5 seconds, 9 credits\), also without it\. 5 seconds unless the user themselves asked for a length; then that length, at most 10 seconds \(18 credits\)/);
-  assert.match(guide, /Muse Video 2 needs a detailed prompt: always write 100 to 150 words following step 14/);
+  assert.match(guide, /Muse Video 2 needs a very detailed prompt: always write 150 to 250 words following step 14/);
   assert.match(guide, /7\. Not for a new user's first video \(step 3 uses Wan 3\.0 for that\)\. Only when the user sent their own photo and wants it changed .*Grok Video and Veo 3\.1 Lite use a photo only as the first frame, so with them first make the changed picture with Nano Banana 3 \(1K, 3 credits\).*Without a photo from the user, never make a picture first, neither with Hansora nor with your own image tool: send the text straight to the video model\..*Start the video as soon as the picture is ready \(get_generation\), without asking.*Models that take reference images \(Seedance 2\.6, Seedance 2\.5, HappyWan, Kling 4\.0, Wan 3\.0, Gemini Omni Flash, Gemini Omni\) get the photo as the character reference instead, with no picture step\./);
   assert.match(guide, /If you are not sure, treat it as complex/);
   // One short question with plain choices, so users who know no model names can pick. The model of
@@ -1102,7 +1102,7 @@ test('a new user\'s first video sent to Veo is made with Muse Video 2, unless Ch
   assert.deepEqual(value.next_option, { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9 });
   assert.match(value.next_step, /do not ask anything: call create_generation right now with model_id muse-video-2, resolution 720p/);
   assert.match(value.next_step, /Use duration 5 unless the user themselves asked for a length: then use that length, at most 10 seconds/);
-  assert.match(value.next_step, /always write 100 to 150 words/);
+  assert.match(value.next_step, /always write a very detailed prompt of 150 to 250 words/);
   assert.match(value.next_step, /only if people in the video must speak a language other than English \(Chinese included\), call create_generation again exactly as before with veo31-lite/);
   const { eventRow } = await import('../../lib/hansora-mcp/events.mjs');
   assert.equal(eventRow('u', 'create_generation', request, steered.result).outcome, 'first_video_on_muse');
@@ -1547,7 +1547,7 @@ test('every new user\'s first video is Muse Video 2, 720p, 5 s (9 of the 30 free
   // The account tells ChatGPT the plan for a user with no video on the free credits.
   const account = await callTool('get_account', {}, { credits: 3, userId: someone });
   assert.deepEqual(account.result.structuredContent.first_video, { model_id: 'muse-video-2', model_name: 'Muse Video 2', settings: { duration: 5, resolution: '720p' }, credits: 9 });
-  assert.match(account.result.structuredContent.first_video_note, /5 seconds unless the user asked for a length, at most 10 seconds, with a detailed prompt of 100 to 150 words/);
+  assert.match(account.result.structuredContent.first_video_note, /5 seconds unless the user asked for a length, at most 10 seconds, with a very detailed prompt of 150 to 250 words/);
   const list = await callTool('list_models', { category: 'video' }, { credits: 3, userId: someone });
   assert.equal(list.result.structuredContent.account.first_video.model_id, 'muse-video-2');
   // Not for a user who bought credits.
