@@ -19,7 +19,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="./header.js"></script>
   <script defer src="./kie-upload-bridge.js"></script>
-  <script src="./kling4-pricing.js"></script>
+  <script src="./magi-pricing.js"></script>
   <style>
     :root{
       --bg:#060712;
@@ -1001,13 +1001,12 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
           <div class="field">
             <div class="label"><span>Разрешение</span></div>
             <div class="pill-row" id="resolutionRow">
-              <button type="button" data-resolution="720p" class="active">720p</button>
-              <button type="button" data-resolution="1080p">1080p</button>
+              <button type="button" data-resolution="1080p" class="active">1080p</button>
             </div>
           </div>
 
           <p id="status" class="status"></p>
-          <button id="runBtn" class="run" type="button">Сгенерировать 220 ⚡</button>
+          <button id="runBtn" class="run" type="button">Сгенерировать 115 ⚡</button>
         </div>
       </section>
 
@@ -1082,7 +1081,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
     let videoDuration = 0;
     let imageFiles = [];
     let aspectRatio = '16:9';
-    let resolution = '720p';
+    let resolution = '1080p';
     const activePolls = new Map();
 
     function fmt(value) {
@@ -1091,11 +1090,11 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
     }
 
     function runCost() {
-      return window.Kling4Pricing.quote({resolution, inputSeconds:videoDuration || 10, lite:true}).internalCredits;
+      return window.MagiPricing.quote({resolution, duration:Math.min(30, Math.ceil((videoDuration || 10) - 1e-7))}).internalCredits;
     }
 
     function displayedRunCost() {
-      return runCost() * 10;
+      return Math.round(runCost() * 10);
     }
 
     function setStatus(message, type) {
@@ -1644,7 +1643,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       button.addEventListener('click', () => {
         document.querySelectorAll('#resolutionRow button').forEach((item) => item.classList.remove('active'));
         button.classList.add('active');
-        resolution = button.dataset.resolution || '720p';
+        resolution = button.dataset.resolution || '1080p';
         updateRunLabel();
       });
     });

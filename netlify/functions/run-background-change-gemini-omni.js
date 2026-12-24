@@ -1,2 +1,2 @@
-// Retain this URL for existing feature clients; new jobs use the shared Kling pipeline.
-exports.handler=require('../../lib/kling4/features.cjs').launch('background-change');
+// Retain this URL for existing feature clients; Background Change runs on MAGI-2 (reAPI).
+exports.handler=require('../../lib/reapi/background-change-magi.cjs').handler();

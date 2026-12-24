@@ -165,6 +165,10 @@ test("Grok (model name 'grok-imagine') is costed as Grok, never as MAGI-2", () =
     assert.equal(c.model, "Grok Video", model);
     assert.ok(c.usd < 0.2, model + " costed " + c.usd);
   }
+  // Background Change runs on MAGI-2.
+  const background = runCost({ kind: "video", provider: "Background Change", model: "magi-2-reference-to-video", status: "done", resolution: "1080p", duration: 10, charged_cost: 11.5 });
+  assert.equal(background.model, "MAGI-2");
+  assert.ok(Math.abs(background.usd - 0.8) < 1e-9, String(background.usd));
   for (const model of ["magi-2-text-to-video", "magi-2-reference-to-video"]) {
     assert.equal(runCost({ kind: "video", provider: "MAGI-2", model, status: "done", resolution: "1080p", duration: 5 }).model, "MAGI-2");
   }
