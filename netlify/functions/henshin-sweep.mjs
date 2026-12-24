@@ -6,7 +6,7 @@ export default async request=>{
  // as an additional guard; callers cannot use this as an unauthenticated poller.
  const payload=await request.json().catch(()=>null);
  if(!payload?.next_run)return new Response(null,{status:401});
- const records=await common.db('user_generations?meta->>source_feature=eq.henshin&meta->>status=in.(pending,processing,restoring_audio,audio_retry)&order=meta->>finisher_dispatched_at.asc.nullsfirst&select=id,user_id,result_url,meta&limit=20');
+ const records=await common.db('user_generations?meta->>source_feature=in.(henshin,background-change)&meta->>status=in.(pending,processing,restoring_audio,audio_retry)&order=meta->>finisher_dispatched_at.asc.nullsfirst&select=id,user_id,result_url,meta&limit=20');
  let dispatched=0;
  await Promise.allSettled((records||[]).map(async row=>{
   if(Number(row.meta.audio_lease_until)>Date.now()||Date.parse(row.meta.audio_retry_at)>Date.now())return;

@@ -15,6 +15,7 @@ import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFil
 import { quoteEdit, startEdit, editorConfigured, refundIfStuck as editRefundIfStuck, WORK_FIELDS as EDIT_WORK_FIELDS, ASPECT_CHOICES as EDIT_ASPECTS, SOURCE as EDIT_SOURCE, MODEL_ID as EDIT_MODEL_ID, MODEL_NAME as EDIT_MODEL_NAME } from '../../lib/video-editor/remote.mjs';
 import { MAX_INPUT_SECONDS as EDIT_MAX_SECONDS, MAX_CLIPS as EDIT_MAX_CLIPS } from '../../lib/video-editor/plan.mjs';
 import { quote as quote3d, start as start3d, checkRun as check3dRun, configured as threeDConfigured, WORK_FIELDS as THREE_D_WORK_FIELDS, SOURCE as THREE_D_SOURCE, MODEL_ID as THREE_D_MODEL_ID, MODEL_NAME as THREE_D_MODEL_NAME } from '../../lib/photo-to-3d/run.mjs';
+import { analyze as bgAnalyze, readScene as bgReadScene, plan as bgPlan, imageAspect as bgImageAspect, backgroundImagePrompt as bgImagePrompt, BACKGROUND_IMAGE_MODEL as BG_IMAGE_MODEL, BACKGROUND_IMAGE_RESOLUTION as BG_IMAGE_RESOLUTION, MIN_SECONDS as BG_MIN_SECONDS, MAX_SECONDS as BG_MAX_SECONDS, TIERS as BG_TIERS } from '../../lib/background-changer/engine.mjs';
 import { QUALITIES as THREE_D_QUALITIES, TEXTURE_SIZES as THREE_D_TEXTURES, FORMATS as THREE_D_FORMATS, DETAILS as THREE_D_DETAILS, VIEWS as THREE_D_VIEWS, MAX_PHOTOS as THREE_D_MAX_PHOTOS } from '../../lib/photo-to-3d/options.mjs';
 import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
 import { PHOTO_SHAPED_MODELS, VIDEO_SELECTION_GUIDE, buildAudioPayload, buildGenerationPayload, getModel, getRunner, listModels, quote, startingFrame } from '../../lib/hansora-mcp/registry.mjs';
@@ -680,6 +681,34 @@ function editMessage({ error, seconds, credits, max_clips: maxClips, clip }) {
   }
 }
 
+// Hansora Background Changer: every refusal says what happened and what to do next; nothing is charged by a refusal.
+function bgMessage(error, extra = {}) {
+  switch (error) {
+    case 'video_missing': return 'No video reached Hansora. Ask the user to attach the video (4 to 30 seconds) and call analyze_video again.';
+    case 'video_not_saved': return 'Hansora could not read the attached video. Ask the user to attach it again as an MP4 or MOV.';
+    case 'video_too_large': return 'This video is too large. Ask the user for a smaller copy (up to 100 MB, for example exported at 1080p).';
+    case 'video_length': return `This video is ${Number.isFinite(Number(extra.seconds)) ? `${Number(extra.seconds).toFixed(1)} seconds` : 'outside the allowed length'}. A background change takes ${BG_MIN_SECONDS} to ${BG_MAX_SECONDS} seconds: for a longer video, cut it into parts of up to ${BG_MAX_SECONDS} seconds and send them one by one; a shorter one cannot be used.`;
+    case 'not_suitable': return `This video has no filmed background to change${extra.problem ? ` (${extra.problem})` : ''}. Explain it in one short line.`;
+    case 'video_ref_unknown': return 'This video is not known any more. Ask the user to attach the video again and call analyze_video.';
+    case 'unknown_tier': return 'Choose a level: lite, standard or cinema.';
+    case 'unknown_resolution': return `This quality is not available for this level. Choose one of: ${(extra.resolutions || []).join(', ')}.`;
+    case 'background_missing': return 'Say what the new background should be: a description, a picture the user attaches, or a picture from make_background.';
+    case 'background_image_invalid': case 'picture_not_saved': return 'Hansora could not read the background picture. Ask the user to attach it again as a JPG or PNG.';
+    case 'picture_not_ready': return 'The background picture is not ready yet. Wait until the card shows it, then try again.';
+    case 'picture_unknown': return 'This background picture was not found. Make a new one with make_background or ask the user to attach one.';
+    case 'price_changed': return `The price for this choice is ${extra.credits} credits. Ask the user again before starting.`;
+    case 'not_enough_credits': return `The account does not have enough credits for this${extra.credits ? ` (${extra.credits} needed)` : ''}. Say so as a plain fact; a cheaper level or a lower quality may fit.`;
+    case 'background_failed': return 'The background picture could not be started. Try once more or ask the user to describe the background in a different way.';
+    case 'start_failed': return 'The background change could not be started. Nothing was charged. Try once more later.';
+    default: return 'Something went wrong. Nothing was charged.';
+  }
+}
+function bgProblem(error, extra = {}) {
+  const { ok, ...rest } = extra || {};
+  const message = bgMessage(error, rest);
+  const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} Nothing was charged. Tell the user this in one short line.`, ...rest, error };
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
+}
 function threeDProblem(error, message, extra = {}) {
   const { ok, moderation, ...rest } = extra || {};
   const value = { ok: false, error, generated: false, credits_used: 0, message, next_step: `${message} ${rest.refunded ? 'The credits were given back.' : 'Nothing was charged.'} Tell the user this in one short line.`, ...rest, error };
@@ -1778,6 +1807,133 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     } catch (error) { return toolError(error, 'create'); }
   });
 
+  // Hansora Background Changer (lib/background-changer/engine.mjs): the video is understood first (free), then the
+  // new background is made through the chosen model's run-* function (Creem moderation, one charge, refund on failure).
+  server.registerTool('analyze_video', {
+    title: 'Look at a video before changing its background',
+    description: `Saves the video the user attached (${BG_MIN_SECONDS}–${BG_MAX_SECONDS} seconds) and looks at it: what must stay (people and the objects they touch), the camera, the light and the depth. Returns a video_ref, 3 background ideas that fit this video, and the exact prices of each quality level. Nothing is charged.`,
+    inputSchema: z.object({
+      video_files: z.array(openAIFileSchema).min(1).max(1).describe('The video the user attached in ChatGPT.'),
+      wish: z.string().max(1500).nullish().describe('What the user already said about the new background, if anything.')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { 'openai/fileParams': ['video_files'] }
+  }, async (input) => {
+    const startedAt = Date.now();
+    try {
+      let stored;
+      try { stored = await storeGenerationFiles({ video_files: input.video_files }); } catch (error) {
+        return bgProblem(/too_large/.test(String(error?.message)) ? 'video_too_large' : 'video_not_saved');
+      }
+      const videoUrl = (stored.video_urls || [])[0];
+      if (!videoUrl) return bgProblem('video_missing');
+      const looked = await bgAnalyze({ userId, videoUrl, note: input.wish || '', deadline: startedAt + 48000 });
+      if (!looked.ok) return bgProblem(looked.error, looked);
+      const { scene, video, prices } = looked;
+      if (!scene.suitable) return bgProblem('not_suitable', { problem: scene.problem });
+      const imageCredits = quote(BG_IMAGE_MODEL, { resolution: BG_IMAGE_RESOLUTION, aspect_ratio: bgImageAspect(video.width, video.height) }).displayedCredits;
+      return jsonText({
+        ok: true, charged: false, video_ref: looked.video_ref,
+        video: { seconds: video.seconds, shape: `${video.width}x${video.height}`, has_sound: video.has_sound },
+        scene: { summary: scene.summary, keeps: scene.keep, background_now: scene.background_now, camera: scene.camera, light: scene.light },
+        ideas: scene.suggestions,
+        prices, background_picture_credits: imageCredits,
+        next_step: [
+          'Nothing was charged.',
+          scene.general ? 'Tell the user in one short line that the video is ready for a new background.' : `Tell the user in one short line what you see (${scene.summary || 'the video'}) and that the people and their sound stay as filmed.`,
+          scene.suggestions.length ? 'Offer the 3 ideas as a short numbered list (title and a few words each).' : 'Suggest 3 short background ideas that fit the video.',
+          `The user can also describe their own background, attach a background picture, or have Hansora make a background picture that matches this video's camera and light (${imageCredits} credits, with make_background).`,
+          `Then show the 3 levels with the price of their default quality: Lite ${prices[0].prices[prices[0].default_resolution]} (1080p), Standard ${prices[1].prices[prices[1].default_resolution]} (720p), Cinema ${prices[2].prices[prices[2].default_resolution]} (720p) credits; mention in a few words that Standard and Cinema also come in other qualities (prices in prices). Ask which background and level they want.`
+        ].join(' ')
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('make_background', {
+    title: 'Make a background picture for the video',
+    description: 'Makes one background picture (no people) for the video from analyze_video, seen from the same camera and lit like the people in it. Costs the background_picture_credits from analyze_video; ask the user first. The card shows the picture; pass its run_id to start_background_change as background_run_id.',
+    inputSchema: z.object({
+      video_ref: z.string().min(8).max(80).describe('The video_ref from analyze_video.'),
+      description: z.string().min(3).max(1500).describe('The background the user wants, as a vivid description (place, time of day, mood, near and far details).')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: generationToolMeta('Making the background picture…', 'Background picture started')
+  }, async (input) => {
+    try {
+      const saved = await bgReadScene(userId, input.video_ref);
+      if (!saved) return bgProblem('video_ref_unknown');
+      const model = getModel(BG_IMAGE_MODEL);
+      const runId = `${userId}-mcp-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+      const aspect = bgImageAspect(saved.video.width, saved.video.height);
+      const prompt = bgImagePrompt(saved.scene, input.description);
+      const payload = buildGenerationPayload(BG_IMAGE_MODEL, { prompt, resolution: BG_IMAGE_RESOLUTION, aspect_ratio: aspect, image_urls: [] }, userId, runId);
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      const { response, result } = await submitRun({ origin, token, userId, endpoint: getRunner(BG_IMAGE_MODEL), model, prompt, usageMode: 'credits', payload, timeoutMs: 20000 });
+      if (result?.code === 'CONTENT_POLICY_BLOCKED') return contentBlockedResult(model, result);
+      if (response.status === 402) return bgProblem('not_enough_credits');
+      if (!response.ok) return bgProblem('background_failed', { reason: String(result?.error || result?.message || '').slice(0, 200) });
+      const credits = quote(BG_IMAGE_MODEL, { resolution: BG_IMAGE_RESOLUTION, aspect_ratio: aspect }).displayedCredits;
+      return jsonText({
+        ok: true, run_id: runId, model_id: model.id, model_name: model.name, media_type: 'image', status: 'submitted', credits, aspect_ratio: aspect,
+        next_step: `The background picture is being made (${credits} credits); the card shows it in under a minute. Ask the user if they like it. If yes, call start_background_change with background_run_id "${runId}" and the level they chose (ask for the level if they have not said it). If not, make another with a changed description.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
+  server.registerTool('start_background_change', {
+    title: 'Change the background of the video',
+    description: 'Starts the background change the user agreed to: the video_ref from analyze_video, the level (lite, standard or cinema), the quality, the new background (a description, a picture the user attached as image_files, or background_run_id of a picture from make_background) and the credits from analyze_video for that level and quality. The people, their movements and their own sound stay as filmed. The card shows the progress and then the video.',
+    inputSchema: z.object({
+      video_ref: z.string().min(8).max(80).describe('The video_ref from analyze_video.'),
+      level: z.string().max(20).describe('lite, standard or cinema.'),
+      quality: z.string().max(10).nullish().describe('lite: 1080p; standard: 480p, 720p (default) or 1080p; cinema: 720p (default), 1080p or 4k.'),
+      background: z.string().max(1500).nullish().describe('The new background as a vivid description. Optional with a background picture, then it can add details.'),
+      image_files: z.array(openAIFileSchema).max(1).nullish().describe('A background picture the user attached in ChatGPT.'),
+      background_run_id: z.string().max(200).nullish().describe('The run_id of a background picture from make_background.'),
+      credits: z.coerce.number().positive().describe('The price from analyze_video for this level and quality that the user agreed to.')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: { ...generationToolMeta('Starting the background change…', 'Background change started'), 'openai/fileParams': ['image_files'] }
+  }, async (input) => {
+    try {
+      const saved = await bgReadScene(userId, input.video_ref);
+      if (!saved) return bgProblem('video_ref_unknown');
+      let imageUrl = '';
+      if (input.image_files?.length) {
+        try { imageUrl = (await storeGenerationFiles({ image_files: input.image_files })).image_urls?.[0] || ''; } catch { return bgProblem('picture_not_saved'); }
+        if (!imageUrl) return bgProblem('picture_not_saved');
+      } else if (input.background_run_id) {
+        const own = await getGeneration(userId, input.background_run_id).catch(() => null);
+        imageUrl = own?.kind === 'image' ? String(own.result_url || '') : '';
+        if (!imageUrl) return bgProblem(own && !own.result_url ? 'picture_not_ready' : 'picture_unknown');
+      }
+      const planned = bgPlan(saved, { tier: input.level, resolution: input.quality, background: input.background || '', imageUrl });
+      if (!planned.ok) return bgProblem(planned.error, planned);
+      if (Number(input.credits) !== planned.credits) return bgProblem('price_changed', { credits: planned.credits, level: planned.tier, quality: planned.resolution });
+      const model = getModel(planned.model.modelId);
+      const runId = `${userId}-mcp-bgc-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+      const payload = { ...planned.body, run_id: runId, uid: userId, expected_credits: planned.credits };
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      let submitted;
+      try {
+        submitted = await submitRun({ origin, token, userId, endpoint: planned.model.runner, model, prompt: planned.prompt, usageMode: 'credits', payload, timeoutMs: 50000 });
+      } catch (error) {
+        if (!/abort|timeout/i.test(String(error?.name) + String(error?.message))) throw error;
+        return jsonText({ ok: true, run_id: runId, status: 'queued', media_type: 'video', credits: planned.credits, next_step: `The background change is starting (${planned.credits} credits). The card follows it; do not start it again.` });
+      }
+      const { response, result } = submitted;
+      if (result?.code === 'CONTENT_POLICY_BLOCKED') return contentBlockedResult(model, result);
+      if (response.status === 402) return bgProblem('not_enough_credits', { credits: planned.credits });
+      if (response.status === 409) return bgProblem('price_changed', { credits: Number(result?.displayed_credits) || planned.credits, level: planned.tier, quality: planned.resolution });
+      if (!response.ok) return bgProblem('start_failed', { reason: String(result?.error || result?.message || '').slice(0, 200) });
+      return jsonText({
+        ok: true, generated: true, run_id: runId, status: 'processing', media_type: 'video', model_id: model.id, model_name: planned.model.label,
+        level: planned.tier, quality: planned.resolution, credits_used: planned.credits,
+        next_step: `The background change started (${planned.credits} credits). It usually takes a few minutes; the card shows the video by itself when it is ready, with the original sound. Tell the user in one short line and do not call get_generation on your own.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
   server.registerTool('open_image_to_video_upload_card', {
     title: 'Open image-to-video upload card',
     description: 'Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.',
@@ -2602,5 +2758,6 @@ export default async function hansoraMcp(request, context) {
 // /mcp Hansora AI; /music/app/mcp Hansora Music & Sounds, /audio/app/mcp Hansora Audio, /photo-animator/app/mcp
 // Hansora Photo Animator, /ads/app/mcp Hansora Ads, /upscaler/app/mcp Hansora Upscaler, /ugc/app/mcp Hansora UGC Avatar
 // /video-editor/app/mcp Hansora Video Editor and /photo-to-3d/app/mcp Hansora Photo to 3D (/music/mcp, /audio/mcp,
-// /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp, /video-editor/mcp, /photo-to-3d/mcp: their developer-mode test connectors).
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp', '/photo-to-3d/app/mcp', '/photo-to-3d/mcp'] };
+// /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp, /video-editor/mcp, /photo-to-3d/mcp, /background-changer/mcp: their
+// developer-mode test connectors) and /background-changer/app/mcp Hansora Background Changer.
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp', '/photo-to-3d/app/mcp', '/photo-to-3d/mcp', '/background-changer/app/mcp', '/background-changer/mcp'] };

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hansora-background-changer",
+  "version": "1.0.0",
+  "description": "Put your video in a new place: change the background of a video while you, your movements and your voice stay as filmed.",
+  "author": {
+    "name": "Hansora",
+    "email": "hansora.ai.bot@gmail.com",
+    "url": "https://hansora.co"
+  },
+  "keywords": [
+    "video background changer",
+    "change video background",
+    "replace video background",
+    "video background",
+    "background replacement",
+    "background remover video",
+    "virtual background",
+    "new background",
+    "video editing",
+    "ai video editor",
+    "green screen",
+    "green screen effect",
+    "talking head video",
+    "video location",
+    "change scene",
+    "studio background",
+    "cinematic background",
+    "travel background",
+    "background for vlog",
+    "background for product video",
+    "video makeover",
+    "short video",
+    "vertical video",
+    "content creation",
+    "video effects"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hansora Background Changer",
+        "shortDescription": "Change your video background",
+        "longDescription": "Attach a video and put it in a new place. Hansora Background Changer keeps you, your movements, your lips and your own voice as filmed and changes only what is behind you.\n\nFirst it looks at your video: who and what stays in front, how the camera is placed and moves, where the light comes from and how deep the scene is. Then it suggests three backgrounds that fit your video. You can pick one, describe your own, attach a background picture, or have a matching background picture made for you first.\n\nThe new background is built in layers with real depth, lit from the same direction as you and moving with the camera, so it looks filmed, not pasted.\n\nChoose Lite, Standard or Cinema, and the quality you need. Videos of 4 to 30 seconds work; a longer video can be changed in parts.\n\nHansora Background Changer tells you what it takes before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
+        "developerName": "Hansora",
+        "category": "Creativity",
+        "capabilities": [
+          "Changes the background of your video",
+          "Keeps people, movements, lips and the original sound as filmed",
+          "Suggests backgrounds that fit the camera and the light",
+          "Uses your own background picture or makes a matching one",
+          "Lite, Standard and Cinema levels in several qualities"
+        ],
+        "websiteURL": "https://hansora.co",
+        "supportURL": "https://hansora.co/contact.html",
+        "privacyPolicyURL": "https://hansora.co/policy.html",
+        "termsOfServiceURL": "https://hansora.co/termsofuse.html",
+        "defaultPrompt": [
+          "Change the background of this video",
+          "Put me on a beach at sunset in this video",
+          "Suggest new backgrounds for this video"
+        ],
+        "brandColor": "#7C3AED",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Suggest backgrounds for a video",
+              "prompt": "What backgrounds would look good for this video?",
+              "tools_triggered": "analyze_video",
+              "expected_behavior": "With a video of 4 to 30 seconds attached, says in one line what the video shows and offers three background ideas that fit it as a numbered list, with the levels and what each takes. Nothing starts until the user chooses."
+            },
+            {
+              "description": "Beach at sunset",
+              "prompt": "Change the background of this video to a beach at sunset. Use Lite.",
+              "tools_triggered": "analyze_video, start_background_change",
+              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a beach at sunset behind the same person, with the original sound."
+            },
+            {
+              "description": "Cosy library",
+              "prompt": "Put me in a cosy library with warm light. Use Lite.",
+              "tools_triggered": "analyze_video, start_background_change",
+              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a cosy library behind the same person, with the original sound."
+            },
+            {
+              "description": "Modern office",
+              "prompt": "Change the background to a modern office with big windows. Use Lite.",
+              "tools_triggered": "analyze_video, start_background_change",
+              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a modern office behind the same person, with the original sound."
+            },
+            {
+              "description": "Snowy mountains",
+              "prompt": "Put me in front of snowy mountains. Use Lite.",
+              "tools_triggered": "analyze_video, start_background_change",
+              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with snowy mountains behind the same person, with the original sound."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Making a new image",
+              "prompt": "Draw me a picture of a cat on the moon."
+            },
+            {
+              "description": "Writing text",
+              "prompt": "Write a short poem about the sea."
+            },
+            {
+              "description": "Out of scope request",
+              "prompt": "Book me a flight to Paris."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: change the background of your videos while the people, their movements and their sound stay as filmed, with background ideas that fit each video."
+      }
+    }
+  }
+}
