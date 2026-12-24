@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-// The reAPI launcher with background_change: the model gets a silent copy and no sound of its own, and the run is
-// marked so the completion worker puts the user's original sound back. Supabase and reAPI are fakes; ffmpeg is real.
+// The reAPI launcher with background_change: the model gets the original video with its sound, and the run is
+// marked as a background change. Supabase and reAPI are fakes; ffmpeg is real.
 process.env.SUPABASE_URL = 'https://supabase.test';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
 process.env.REAPI_API_KEY = 'reapi-key';
@@ -46,7 +46,7 @@ async function launch(version, body, bytes) {
 }
 
 for (const tier of engine.TIER_IDS) {
-  test(`${engine.TIERS[tier].label} (${engine.TIERS[tier].name}): silent copy to the model, original sound saved and marked to be put back`, async () => {
+  test(`${engine.TIERS[tier].label} (${engine.TIERS[tier].name}): the original video with its sound goes to the model, no second step`, async () => {
     const bytes = await sampleVideo(6);
     const video = { seconds: 6, width: 360, height: 640 };
     const planned = engine.plan({ video_url: SOURCE, video, scene: engine.GENERAL_SCENE }, { tier, background: 'a calm library' });
@@ -57,21 +57,20 @@ for (const tier of engine.TIER_IDS) {
     assert.equal(reply.status, 201, JSON.stringify(reply.body));
     const meta = seen.reserved.p_payload.meta;
     assert.equal(meta.source_feature, 'background-change');
-    assert.equal(meta.finish_video, true);
-    assert.equal(meta.generate_audio, false);
+    assert.equal(meta.finish_video, undefined);
+    assert.equal(meta.source_audio_url, undefined);
     assert.equal(meta.video_url, SOURCE);
-    assert.match(meta.source_audio_url, /source-audio\.m4a$/);
     assert.equal(meta.background_tier, tier);
     assert.ok(Math.abs(meta.source_video_duration - measured) < 0.01);
-    assert.deepEqual(seen.stored.sort(), ['silent-source.mp4', 'source-audio.m4a']);
-    // The model gets the silent copy, makes no sound, and gets the layered prompt.
+    assert.deepEqual(seen.stored, []);
+    // The model gets the original video with its sound and the layered prompt.
     const sent = seen.submitted;
     // HappyWan takes a media list and runs as a true edit; the others take video_urls.
     const videos = sent.media ? sent.media.filter((m) => m.type === 'reference_video').map((m) => m.url) : sent.video_urls || [];
     if (sent.model === 'happywan') assert.equal(sent.reference_task_type, 'edit');
     assert.equal(videos.length, 1);
-    assert.match(videos[0], /silent-source\.mp4$/);
-    assert.equal(sent.generate_audio ?? sent.audio, false);
+    assert.equal(videos[0], SOURCE);
+    assert.equal(sent.generate_audio ?? sent.audio, true);
     assert.match(sent.prompt, /a calm library/);
     assert.match(sent.prompt, /@Video 1/);
     if (sent.model.startsWith('magi-2')) assert.equal(sent.aspect_ratio, '9:16', 'the video shape, not the 16:9 default');
