@@ -150,6 +150,7 @@ test('ChatGPT app: Hansora Background Changer shows its own tools; Hansora AI do
   assert.equal(surface.tools.find((t) => t.name === 'make_background')._meta['openai/outputTemplate'], 'ui://hansora/generation-v9.html');
   assert.match(surface.instructions, /own sound stay/);
   assert.match(surface.instructions, /near, middle and far layers/);
+  assert.match(surface.instructions, /pass that picture itself as image_files/);
   assert.match(surface.instructions, /never changes or swaps faces/);
   assert.doesNotMatch(surface.instructions, /MAGI|HappyWan|Seedance|Nano Banana/);
   const main = await appSurface('https://hansora.co/mcp');
@@ -163,8 +164,9 @@ test('ChatGPT app: analyze_video → start_background_change sends one moderated
   let videoUrl = '';
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
+    if (href === 'https://files.openai.test/bg') return new Response(await media.withCore(async (core) => { core.exec('-f', 'lavfi', '-i', 'color=c=blue:s=64x64', '-frames:v', '1', 'bg.png'); return Buffer.from(core.FS.readFile('bg.png')); }), { headers: { 'Content-Type': 'image/png' } });
     if (href.startsWith('https://files.openai.test/')) return new Response(bytes, { headers: { 'Content-Type': 'video/mp4' } });
-    if (href.startsWith('https://supabase.test/storage/v1/object/media/') && init.method === 'POST') { videoUrl = href.replace('/object/media/', '/object/public/media/'); return new Response('{}'); }
+    if (href.startsWith('https://supabase.test/storage/v1/object/media/') && init.method === 'POST') { if (!videoUrl) videoUrl = href.replace('/object/media/', '/object/public/media/'); return new Response('{}'); }
     if (videoUrl && href === videoUrl) return new Response(bytes);
     if (href.startsWith('https://supabase.test/storage/v1/object/generation-history/')) {
       if (init.method === 'POST') { saved.set(href, Buffer.from(init.body)); return new Response('{}'); }
@@ -204,6 +206,13 @@ test('ChatGPT app: analyze_video → start_background_change sends one moderated
     assert.equal(run.payload.run_id, started.run_id);
     assert.match(run.prompt, /a calm library/);
     assert.match(run.prompt, /every person and every object in front of the background/);
+    const picture = (await opened.call('start_background_change', { video_ref: looked.video_ref, level: 'lite', image_files: [{ download_url: 'https://files.openai.test/bg', file_id: 'file_bg', mime_type: 'image/png', file_name: 'bg.png' }], credits: looked.prices[0].prices['1080p'] })).structuredContent;
+    assert.equal(picture.ok, true, JSON.stringify(picture));
+    const withPicture = runs.at(-1);
+    assert.equal(withPicture.target_endpoint, '/.netlify/functions/run-magi-2');
+    assert.equal(withPicture.payload.reference_image_urls.length, 1);
+    assert.match(withPicture.payload.reference_image_urls[0], /^https:\/\/supabase\.test\/storage\/v1\/object\/public\/media\//);
+    assert.match(withPicture.prompt, /use @Image 1 as the new environment/);
     const stranger = await opened.call('start_background_change', { video_ref: 'bgc1_000000000000000000000000', level: 'standard', background: 'x', credits: price });
     assert.equal(stranger.structuredContent.error, 'video_ref_unknown');
   } finally { await opened.close(); globalThis.fetch = realFetch; }

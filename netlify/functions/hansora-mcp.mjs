@@ -1895,7 +1895,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       level: z.string().max(20).describe('lite, standard or cinema.'),
       quality: z.string().max(10).nullish().describe('lite: 1080p; standard: 480p, 720p (default) or 1080p; cinema: 720p (default), 1080p or 4k.'),
       background: z.string().max(1500).nullish().describe('Always write this yourself as a detailed background prompt, even when the user said only a few words: the place and time of day; near, middle and far layers with concrete details for real depth; background focus and blur like a real camera; light coming from the same direction, colour and softness as the light on the person; and a background that moves with the camera. No people in focus, no readable text or logos. With a background picture, describe how to use it with the same depth and light.'),
-      image_files: z.array(openAIFileSchema).max(1).nullish().describe('A background picture the user attached in ChatGPT.'),
+      image_files: z.array(openAIFileSchema).max(1).nullish().describe('The background picture the user attached in ChatGPT. When the user gave a picture, always pass it here; never describe it instead.'),
       background_run_id: z.string().max(200).nullish().describe('The run_id of a background picture from make_background.'),
       credits: z.coerce.number().positive().describe('The price from analyze_video for this level and quality that the user agreed to.')
     }),
