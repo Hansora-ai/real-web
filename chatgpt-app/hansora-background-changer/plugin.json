@@ -40,13 +40,13 @@
       "interface": {
         "displayName": "Hansora Background Changer",
         "shortDescription": "Change your video background",
-        "longDescription": "Attach a video and put it in a new place. Hansora Background Changer keeps you, your movements, your lips and your own voice as filmed and changes only what is behind you.\n\nFirst it looks at your video: who and what stays in front, how the camera is placed and moves, where the light comes from and how deep the scene is. Then it suggests three backgrounds that fit your video. You can pick one, describe your own, attach a background picture, or have a matching background picture made for you first.\n\nThe new background is built in layers with real depth, lit from the same direction as you and moving with the camera, so it looks filmed, not pasted.\n\nChoose Lite, Standard or Cinema, and the quality you need. Videos of 4 to 30 seconds work; a longer video can be changed in parts.\n\nHansora Background Changer tells you what it takes before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
+        "longDescription": "Attach a video and put it in a new place. Hansora Background Changer keeps you, your movements, your lips and your own voice as filmed and changes only what is behind you.\n\nDescribe the place you want, pick one of the suggested ideas, attach a background picture, or have a matching background picture made for you first.\n\nThe new background is built in layers with real depth, lit from the same direction as you and moving with the camera, so it looks filmed, not pasted.\n\nChoose Lite, Standard or Cinema, and the quality you need. Videos of 4 to 30 seconds work; a longer video can be changed in parts.\n\nHansora Background Changer tells you what it takes before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
         "category": "Creativity",
         "capabilities": [
           "Changes the background of your video",
           "Keeps people, movements, lips and the original sound as filmed",
-          "Suggests backgrounds that fit the camera and the light",
+          "Builds backgrounds with depth and matching light",
           "Uses your own background picture or makes a matching one",
           "Lite, Standard and Cinema levels in several qualities"
         ],
@@ -76,25 +76,25 @@
               "description": "Beach at sunset",
               "prompt": "Change the background of this video to a beach at sunset. Use Lite.",
               "tools_triggered": "analyze_video, start_background_change",
-              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a beach at sunset behind the same person, with the original sound."
+              "expected_behavior": "With a video of 4 to 30 seconds attached, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a beach at sunset behind the same person, with the original sound."
             },
             {
               "description": "Cosy library",
               "prompt": "Put me in a cosy library with warm light. Use Lite.",
               "tools_triggered": "analyze_video, start_background_change",
-              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a cosy library behind the same person, with the original sound."
+              "expected_behavior": "With a video of 4 to 30 seconds attached, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a cosy library behind the same person, with the original sound."
             },
             {
               "description": "Modern office",
               "prompt": "Change the background to a modern office with big windows. Use Lite.",
               "tools_triggered": "analyze_video, start_background_change",
-              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a modern office behind the same person, with the original sound."
+              "expected_behavior": "With a video of 4 to 30 seconds attached, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with a modern office behind the same person, with the original sound."
             },
             {
               "description": "Snowy mountains",
               "prompt": "Put me in front of snowy mountains. Use Lite.",
               "tools_triggered": "analyze_video, start_background_change",
-              "expected_behavior": "With a video of 4 to 30 seconds attached, looks at the video, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with snowy mountains behind the same person, with the original sound."
+              "expected_behavior": "With a video of 4 to 30 seconds attached, says what the Lite level takes and asks to go ahead. After the user agrees, the card shows the progress and then the video with snowy mountains behind the same person, with the original sound."
             }
           ],
           "negative": [
