@@ -42,7 +42,7 @@
         "shortDescription": "AI intros, ads, songs & sounds",
         "longDescription": "Get finished audio, not just raw parts. Tell ChatGPT what you need and Hansora Music & Sounds writes the words, makes the voice, music and sounds, and mixes them into one piece that is ready to use.\n\n• Intros for podcasts, YouTube channels and shows: a voiceover over a music bed that steps back while the voice speaks, with an opening sound.\n• Audio ads of 15 to 30 seconds: a script with a call to action, read over a jingle, with a closing sound.\n• Songs for an occasion: birthdays, weddings, anniversaries. The lyrics use the names and stories you give, and you get the full song plus a short version for social media cut from its best part.\n• Sound kits for your brand: 2 to 5 matching sounds (intro, outro, notification, background loop) trimmed, evened out and delivered with a preview.\n• Single songs, instrumentals and sound effects when you need just one thing.\n\nYou see the words and what it takes before anything starts. The finished audio plays right in the chat and is ready to download.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
-        "category": "Productivity",
+        "category": "Creativity",
         "capabilities": [
           "Finished podcast and YouTube intros with voice, music and sound",
           "15 to 30 second audio ads with a jingle",
@@ -114,7 +114,7 @@
             }
           ]
         },
-        "demo_recording_url": "REPLACE_WITH_DEMO_VIDEO_LINK"
+        "demo_recording_url": "https://drive.google.com/file/d/15KcE54ktfb9wm4lW_IlL6GnEehX8CQMz/view?usp=sharing"
       },
       "publication": {
         "countries": [],
