@@ -1,14 +1,16 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hansora-music",
-  "version": "1.0.0",
-  "description": "Make songs, instrumentals and sound effects with AI: lyrics to a full song, background music for videos, and sound effects like footsteps, rain or a door creak.",
+  "version": "1.1.0",
+  "description": "Make finished audio with AI: a podcast or YouTube intro, an audio ad, a song for a birthday or wedding with a short version for social media, or a matching sound kit for your brand, mixed and ready to use.",
   "author": {
     "name": "Hansora",
     "email": "hansora.ai.bot@gmail.com",
     "url": "https://hansora.co"
   },
   "keywords": [
+    "sound kit",
+    "audio ad",
     "ai music",
     "ai song",
     "song generator",
@@ -37,27 +39,27 @@
     "com.openai": {
       "interface": {
         "displayName": "Hansora Music & Sounds",
-        "shortDescription": "AI songs, music & sound effects",
-        "longDescription": "Make music and sound effects with AI, right in ChatGPT.\n\n• Songs: describe an idea or paste your lyrics, pick a style (pop, rock, rap, lo-fi, jazz and more) and get a full song with vocals. ChatGPT can write the lyrics for you.\n• Instrumentals: background music for videos, podcasts, ads and games, without singing.\n• Sound effects: footsteps, rain, a door creak, a whoosh, ambience, UI clicks, animal sounds and seamless loops, from 0.5 to 30 seconds. Not sure what you need? Open the sound picker and choose from ideas.\n\nThe result plays right in the chat, and you can download it. The price in credits is shown before anything starts.\n\nWorks with the Hansora account you use on hansora.co.",
+        "shortDescription": "AI intros, ads, songs & sounds",
+        "longDescription": "Get finished audio, not just raw parts. Tell ChatGPT what you need and Hansora Music & Sounds writes the words, makes the voice, music and sounds, and mixes them into one piece that is ready to use.\n\n• Intros for podcasts, YouTube channels and shows: a voiceover over a music bed that steps back while the voice speaks, with an opening sound.\n• Audio ads of 15 to 30 seconds: a script with a call to action, read over a jingle, with a closing sound.\n• Songs for an occasion: birthdays, weddings, anniversaries. The lyrics use the names and stories you give, and you get the full song plus a short version for social media cut from its best part.\n• Sound kits for your brand: 2 to 5 matching sounds (intro, outro, notification, background loop) trimmed, evened out and delivered with a preview.\n• Single songs, instrumentals and sound effects when you need just one thing.\n\nYou see the words and what it takes before anything starts. The finished audio plays right in the chat and is ready to download.\n\nWorks with the Hansora account you use on hansora.co.",
         "developerName": "Hansora",
         "category": "Productivity",
         "capabilities": [
-          "Full songs with vocals from an idea or your lyrics",
-          "Instrumental and background music for videos, podcasts and games",
-          "Sound effects from a short description, 0.5 to 30 seconds",
-          "Seamless ambience loops",
-          "Sound effect picker with ideas to choose from",
-          "Plays the result in the chat, ready to download",
-          "Shows the price in credits before anything starts"
+          "Finished podcast and YouTube intros with voice, music and sound",
+          "15 to 30 second audio ads with a jingle",
+          "Songs for birthdays and weddings plus a short social version",
+          "Matching brand sound kits with even loudness",
+          "Music that steps back while the voice speaks",
+          "Single songs, instrumentals and sound effects",
+          "Plays the finished audio in the chat, ready to download"
         ],
         "websiteURL": "https://hansora.co",
         "supportURL": "https://hansora.co/contact.html",
         "privacyPolicyURL": "https://hansora.co/policy.html",
         "termsOfServiceURL": "https://hansora.co/termsofuse.html",
         "defaultPrompt": [
-          "Make a pop song about summer",
-          "Create calm background music for a video",
-          "Make a door creak sound effect"
+          "Make an intro for my podcast",
+          "Make a birthday song for my friend",
+          "Make a 20-second audio ad for my shop"
         ],
         "brandColor": "#E0457B",
         "composerIcon": "./assets/composer-icon.png",
@@ -67,44 +69,44 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Song from an idea",
-              "prompt": "Make an upbeat pop song about summer at the beach.",
-              "tools_triggered": "create_audio",
-              "expected_behavior": "Writes short lyrics, starts a song with audio_tool_id music, a pop style and the lyrics, and shows a card that plays the song when it is ready."
+              "description": "Podcast intro",
+              "prompt": "Make an intro for my podcast The Daily Build, a show about making things.",
+              "tools_triggered": "make_production",
+              "expected_behavior": "Writes a short intro script, picks a voice and music, shows the script and what it takes and asks to go ahead. After the user agrees, the card shows the progress and then plays one finished intro: the voice over music that steps back while the voice speaks, with an opening sound."
             },
             {
-              "description": "Instrumental background music",
-              "prompt": "Create calm lo-fi background music without vocals for a study video.",
-              "tools_triggered": "create_audio",
-              "expected_behavior": "Starts an instrumental (instrumental true) in a calm lo-fi style and shows a card that plays it when it is ready."
+              "description": "Audio ad",
+              "prompt": "Make a 20-second audio ad for Anna's Bakery: fresh bread every morning, open from 7 am.",
+              "tools_triggered": "make_production",
+              "expected_behavior": "Writes an ad script ending with a call to action, shows it and asks to go ahead. After the user agrees, the card plays one finished ad: the voice over a jingle with a closing sound."
             },
             {
-              "description": "Sound effect from a description",
+              "description": "Song for an occasion",
+              "prompt": "Make a birthday song for my friend Anna. She loves dancing and coffee.",
+              "tools_triggered": "make_production",
+              "expected_behavior": "Writes lyrics with Anna's name, dancing and coffee, shows them and asks to go ahead. After the user agrees, the card plays the full song, and the answer gives the full song and a short version for social media."
+            },
+            {
+              "description": "Brand sound kit",
+              "prompt": "Make a sound kit for my meditation app: an intro, a notification and a calm background loop.",
+              "tools_triggered": "make_production",
+              "expected_behavior": "Describes three matching sounds and asks to go ahead. After the user agrees, the card plays a preview of the whole kit, and the answer gives each sound as its own file."
+            },
+            {
+              "description": "Single sound effect",
               "prompt": "Make a 3-second sound effect of an old wooden door creaking.",
               "tools_triggered": "create_generation",
               "expected_behavior": "Starts a sound effect with model_id sound-effects, the description as prompt and duration 3, and shows a card that plays it when it is ready."
-            },
-            {
-              "description": "Sound effect picker",
-              "prompt": "I need a sound effect for my video but I don't know which one. Show me some ideas.",
-              "tools_triggered": "create_generation",
-              "expected_behavior": "Opens the Sound Effects picker card (prompt \"picker\"). Nothing is started or charged until the user chooses a sound in the card."
-            },
-            {
-              "description": "Credit balance",
-              "prompt": "How many Hansora credits do I have?",
-              "tools_triggered": "get_account",
-              "expected_behavior": "Shows the credit balance of the connected Hansora account as a plain fact, without offering to buy anything."
             }
           ],
           "negative": [
             {
               "description": "Out of scope: an image",
-              "prompt": "Draw me a picture of a cat."
+              "prompt": "Draw me a picture of a cat on the moon."
             },
             {
-              "description": "Buying credits",
-              "prompt": "Buy 1000 credits for me."
+              "description": "Out of scope: a poem",
+              "prompt": "Write a short poem about the sea."
             },
             {
               "description": "Out of scope request",
@@ -116,7 +118,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release: songs, instrumentals and sound effects with the Hansora account."
+        "release_notes": "Finished audio pieces: podcast and YouTube intros, audio ads, songs for an occasion with a short social version, and brand sound kits, mixed by Hansora and ready to use."
       }
     }
   }

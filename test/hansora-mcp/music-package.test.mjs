@@ -23,4 +23,9 @@ test('the Hansora Music & Sounds package points to its own address and matches i
   const text = JSON.stringify(plugin);
   assert.doesNotMatch(text, /test_credentials|reviewer_instructions|password/i);
   assert.doesNotMatch(text, /pricing|checkout|top.?up|upgrade/i);
+  // No provider names, and the review tries never mention credits or buying.
+  assert.doesNotMatch(text, /suno|elevenlabs/i);
+  assert.doesNotMatch(JSON.stringify(cases), /credit|buy|purchase/i);
+  assert.ok(openai.interface.shortDescription.length <= 30);
+  assert.ok(cases.positive.filter((item) => item.tools_triggered === 'make_production').length >= 4, 'the finished-piece workflow is what reviewers try');
 });

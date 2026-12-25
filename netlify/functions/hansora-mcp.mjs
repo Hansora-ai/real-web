@@ -15,6 +15,8 @@ import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFil
 import { quoteEdit, startEdit, editorConfigured, refundIfStuck as editRefundIfStuck, WORK_FIELDS as EDIT_WORK_FIELDS, ASPECT_CHOICES as EDIT_ASPECTS, SOURCE as EDIT_SOURCE, MODEL_ID as EDIT_MODEL_ID, MODEL_NAME as EDIT_MODEL_NAME } from '../../lib/video-editor/remote.mjs';
 import { MAX_INPUT_SECONDS as EDIT_MAX_SECONDS, MAX_CLIPS as EDIT_MAX_CLIPS } from '../../lib/video-editor/plan.mjs';
 import { quote as quote3d, start as start3d, checkRun as check3dRun, configured as threeDConfigured, WORK_FIELDS as THREE_D_WORK_FIELDS, SOURCE as THREE_D_SOURCE, MODEL_ID as THREE_D_MODEL_ID, MODEL_NAME as THREE_D_MODEL_NAME } from '../../lib/photo-to-3d/run.mjs';
+import { plan as productionPlan, partPayload as productionPartPayload, KINDS as PRODUCTION_KINDS, NAMES as PRODUCTION_NAMES, VOICES as PRODUCTION_VOICES, SOURCE as PRODUCTION_SOURCE } from '../../lib/audio-production/plan.mjs';
+import production from '../../lib/audio-production/finish.cjs';
 import { analyze as bgAnalyze, readScene as bgReadScene, plan as bgPlan, imageAspect as bgImageAspect, backgroundImagePrompt as bgImagePrompt, BACKGROUND_IMAGE_MODEL as BG_IMAGE_MODEL, BACKGROUND_IMAGE_RESOLUTION as BG_IMAGE_RESOLUTION, MIN_SECONDS as BG_MIN_SECONDS, MAX_SECONDS as BG_MAX_SECONDS, TIERS as BG_TIERS } from '../../lib/background-changer/engine.mjs';
 import { QUALITIES as THREE_D_QUALITIES, TEXTURE_SIZES as THREE_D_TEXTURES, FORMATS as THREE_D_FORMATS, DETAILS as THREE_D_DETAILS, VIEWS as THREE_D_VIEWS, MAX_PHOTOS as THREE_D_MAX_PHOTOS } from '../../lib/photo-to-3d/options.mjs';
 import { MAX_SECONDS as MOTION_MAX_SECONDS, STYLES as MOTION_STYLES, SPEAKER_MODES as MOTION_SPEAKERS } from '../../public/motion-studio/plan.mjs';
@@ -166,9 +168,50 @@ export function publicGeneration(generation) {
   return { ...generation, meta };
 }
 
+// Hansora Music & Sounds shows Hansora's own names only (never the music or voice provider behind a part).
+const PROVIDER_WORDS = [[/Suno Music/g, 'Hansora Music'], [/\bSuno\b/g, 'Hansora'], [/ElevenLabs|Eleven Labs/g, 'Hansora']];
+export function withoutProviderNames(app, result) {
+  if (app?.id !== 'music' || !result || typeof result !== 'object') return result;
+  const scrub = (value) => {
+    if (typeof value === 'string') return /^https?:\/\//.test(value) ? value : PROVIDER_WORDS.reduce((text, [pattern, word]) => text.replace(pattern, word), value);
+    if (Array.isArray(value)) return value.map(scrub);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub(item)]));
+    return value;
+  };
+  return scrub(result);
+}
+
+// A finished Music & Sounds production: its main file plays in the card; songs and kits have more files.
+function presentProduction(generation, runId, status) {
+  const meta = generation.meta || {};
+  const files = Array.isArray(meta.result_files) ? meta.result_files : [];
+  return {
+    ...publicGeneration(generation),
+    model_name: 'Hansora Music & Sounds',
+    run_id: String(meta.run_id || runId || ''),
+    status: status === 'ready' ? 'ready' : /(fail|error|refund|cancel)/i.test(status) ? 'failed' : 'processing',
+    media_type: 'audio',
+    ...(/(fail|error|refund|cancel)/i.test(status) ? {
+      result_url: null, credits_refunded: true,
+      error: 'This audio could not be finished. Every credit for it was refunded.',
+      message: 'This audio could not be finished. Every credit for it was refunded.',
+      next_step: 'Tell the user in one short line that it could not be finished and every credit for it was refunded, and offer to try again.'
+    } : {}),
+    ...(status === 'ready' ? {
+      link_for_user: generation.result_url,
+      files,
+      next_step: [
+        files.length > 1 ? `It is ready. Give the user every file with its exact link, copied character for character: ${files.map((file) => `${file.name}: ${file.url}`).join(' ; ')} .` : `It is ready. Give the user this exact link, copied character for character: ${generation.result_url} .`,
+        'Never build, shorten or change a link yourself.', RESULT_LINE
+      ].join(' ')
+    } : {})
+  };
+}
+
 function presentGeneration(generation, runId, unavailable = new Set()) {
   const meta = generation?.meta && typeof generation.meta === 'object' ? generation.meta : {};
   const status = generation?.result_url ? 'ready' : String(meta.status || 'processing');
+  if (meta.source === PRODUCTION_SOURCE) return presentProduction(generation, runId, status);
   if (/(fail|error|refund|cancel)/i.test(status)) {
     const view = creditFailureMessage(meta) ? null : failureView(generation, displayModelName(generation) || 'This model', { unavailable });
     const failure = creditFailureMessage(meta) || view?.message || PUBLIC_GENERATION_FAILURE;
@@ -1457,7 +1500,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   server.registerTool = (name, config, callback) => (toolAllowed(app, name) ? registerTool(name, toolConfigFor(app, name, config), async (input, extra) => {
     const outside = refusedModel(app, input);
     if (outside) return modelOutsideApp(app, outside);
-    const result = await callback(input, extra);
+    const result = withoutProviderNames(app, await callback(input, extra));
     if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
     keepPhotosOfSentBack(name, input, result);
     recordToolEvent(userId, name, input, result, waitUntil, app.id);
@@ -1803,6 +1846,94 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         media_type: '3d', kind: '3d', credits_used: started.credits_used,
         message: `The 3D model started for ${started.credits_used} credits. It usually takes a few minutes.`,
         next_step: `The 3D model started (${started.credits_used} credits). The card shows the model by itself when it is ready; tell the user in one short line and do not call get_generation on your own.`
+      });
+    } catch (error) { return toolError(error, 'create'); }
+  });
+
+  // Hansora Music & Sounds productions (lib/audio-production): one finished piece from several parts. ChatGPT writes
+  // the words; the voice, music and sound parts are made by run-audio (each charged and refunded as usual) and
+  // mixed on the server for free. Called once without credits for the price, then again with the agreed credits.
+  server.registerTool('make_production', {
+    title: 'Make a finished audio piece with Hansora',
+    description: 'Makes a finished, mixed audio piece: a podcast or YouTube intro (voiceover over a music bed that steps back while the voice speaks, with an opening sound), a 15-30 second audio ad (voiceover over a jingle with a closing sound), a song for an occasion (full song plus a short version for social media cut from its best part), or a brand sound kit (2 to 5 matching sounds with even loudness and a preview). Without credits it only returns the price; with the agreed credits it starts.',
+    inputSchema: z.object({
+      kind: z.enum(PRODUCTION_KINDS).describe('intro, ad, song or kit.'),
+      title: z.string().max(80).nullish().describe('Name of the show, brand, product or song.'),
+      script: z.string().max(700).nullish().describe('intro and ad: the exact words the voice says, written by you. Intro: about 10 to 25 words. Ad: about 30 to 70 words with a clear call to action at the end.'),
+      voice: z.enum(Object.keys(PRODUCTION_VOICES)).nullish().describe(`intro and ad: the voice. ${Object.entries(PRODUCTION_VOICES).map(([name, look]) => `${name} (${look})`).join(', ')}.`),
+      music: z.string().max(1000).nullish().describe('intro and ad: what the music should feel like, for example "bright, confident build with a strong ending".'),
+      music_style: z.string().max(1000).nullish().describe('Genre, mood and instruments, for example "lo-fi hip hop, warm keys" or "acoustic pop, ukulele".'),
+      opening_sound: z.string().max(300).nullish().describe('intro and ad: a short sound at the very start, for example "soft whoosh".'),
+      closing_sound: z.string().max(300).nullish().describe('intro and ad: a short sound after the last word, for example "bright logo chime".'),
+      lyrics: z.string().max(5000).nullish().describe('song: the complete lyrics, written by you, with [Verse], [Chorus] and [Bridge] marks, using the names and details the user gave.'),
+      singer: z.enum(['female', 'male']).nullish().describe('song: the singing voice.'),
+      brand_style: z.string().max(200).nullish().describe('kit: the shared sound of the brand, for example "warm, minimal, soft marimba".'),
+      sounds: z.array(z.object({
+        name: z.string().max(40).describe('For example Intro, Outro, Notification, Success, Background loop.'),
+        description: z.string().max(300).describe('What this sound is, in English.'),
+        seconds: z.number().min(0.5).max(30).nullish(),
+        loop: z.boolean().nullish().describe('True for a background loop that repeats without a gap.')
+      })).max(5).nullish().describe('kit: 2 to 5 sounds.'),
+      credits: z.number().nullish().describe('Leave out the first time. After the user agreed to the price, the exact credits from the first answer.')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    _meta: generationToolMeta('Starting your audio…', 'Your audio has started')
+  }, async (input) => {
+    try {
+      let planned;
+      try { planned = productionPlan(input); } catch (error) {
+        const missing = { script_required: 'the words the voice says (script)', lyrics_required: 'the lyrics', sounds_required: 'at least 2 sounds' }[error.code];
+        if (!missing) throw error;
+        return jsonText({ ok: false, error: error.code, message: `Nothing was started. Write ${missing} yourself from what the user said and call make_production again.` });
+      }
+      const name = PRODUCTION_NAMES[planned.kind];
+      const madeOf = planned.parts.map((part) => part.model_id === 'voice' ? 'a voiceover' : part.model_id === 'music' ? (planned.kind === 'song' ? 'the song' : 'the music') : `a sound (${part.name || part.request.prompt})`);
+      if (Number(input.credits) !== planned.credits) {
+        return jsonText({
+          ok: false, needs_confirmation: true, kind: planned.kind, credits: planned.credits, made_of: madeOf,
+          next_step: `Nothing was started or charged. Tell the user in one or two short lines what you will make (${name}: ${madeOf.join(', ')}, mixed into one finished piece${planned.kind === 'song' ? ', plus a short version for social media' : planned.kind === 'kit' ? ', with a preview of the whole kit' : ''}), show the words you wrote, and that it takes ${planned.credits} credits. When they agree, call make_production again with the same input and credits ${planned.credits}.`
+        });
+      }
+      const account = await getAccount(userId);
+      if (Number(account.displayed_credits) < planned.credits) {
+        return jsonText({ ok: false, error: 'not_enough_credits', credits: planned.credits, balance: account.displayed_credits, next_step: `Nothing was started or charged. Tell the user in one short line that this takes ${planned.credits} credits and their Hansora account has ${account.displayed_credits}. Offer a smaller version (for example fewer sounds or no opening or closing sound).` });
+      }
+      const runId = `${userId}-mcp-prod-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+      const parts = planned.parts.map((part) => ({ ...part, run_id: `${runId}-${part.role}` }));
+      const title = String(input.title || name).slice(0, 80);
+      const row = await production.create({ userId, runId, kind: planned.kind, title, parts, recipe: planned.recipe, credits: planned.credits });
+      if (!row) throw new Error('production_not_saved');
+      const origin = ctx.requestInfo ? new URL(ctx.requestInfo.url).origin : PUBLIC_ORIGIN;
+      const started = await Promise.all(parts.map(async (part) => {
+        const model = getModel(part.model_id);
+        const payload = productionPartPayload(part, userId, part.run_id);
+        try {
+          const response = await fetch(`${origin}/.netlify/functions/safe-run`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-USER-ID': userId },
+            body: JSON.stringify({ target_endpoint: '/.netlify/functions/run-audio', model_id: model.id, model_name: model.name, kind: 'audio', prompt: payload.prompt, usage_mode: 'credits', payload }),
+            signal: AbortSignal.timeout(20000)
+          });
+          const result = await response.json().catch(() => ({}));
+          return { part, ok: response.ok && result.submitted !== false, reason: String(result.error || result.message || '') };
+        } catch (error) {
+          // Still being submitted: the part's own row shows up later; the production waits for it.
+          return { part, ok: true, uncertain: true };
+        }
+      }));
+      const refused = started.filter((item) => !item.ok && item.part.required !== false);
+      if (refused.length) {
+        const looked = await production.check({ ...row, user_id: userId });
+        await production.failProduction({ ...row, user_id: userId }, looked.parts, 'part_refused');
+        if (refused.some((item) => /not_enough_credits|insufficient_credits/i.test(item.reason))) {
+          return jsonText({ ok: false, error: 'not_enough_credits', credits: planned.credits, next_step: 'Nothing was charged. Tell the user in one short line that their Hansora account does not have enough credits for this.' });
+        }
+        return jsonText({ ok: false, error: 'not_started', next_step: 'It could not be started and nothing was charged. Tell the user in one short line and offer to try again.' });
+      }
+      return jsonText({
+        ok: true, run_id: runId, model_id: 'music', model_name: 'Hansora Music & Sounds', media_type: 'audio', status: 'queued', prompt: title,
+        credits_used: planned.credits, made_of: madeOf,
+        next_step: `Tell the user briefly that their ${name.toLowerCase()} has started (${planned.credits} credits) and usually takes 2 to 4 minutes. The card shows progress and plays the finished piece by itself, so do not call get_generation on your own; call it only when the user asks.`
       });
     } catch (error) { return toolError(error, 'create'); }
   });
@@ -2615,6 +2746,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === EDIT_SOURCE && await editRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === THREE_D_SOURCE && !generation.result_url && await check3dRun({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
+      if (generation?.meta?.source === PRODUCTION_SOURCE && !generation.result_url && await production.nudge({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
