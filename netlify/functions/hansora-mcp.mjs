@@ -168,6 +168,11 @@ export function publicGeneration(generation) {
   return { ...generation, meta };
 }
 
+// What a finished piece is made of, in plain words (never a provider name).
+function productionMadeOf(planned) {
+  return planned.parts.map((part) => part.model_id === 'voice' ? 'a voiceover' : part.model_id === 'music' ? (planned.kind === 'song' ? 'the song' : 'the music') : `a sound (${part.name || part.request.prompt})`);
+}
+
 // Hansora Music & Sounds shows Hansora's own names only (never the music or voice provider behind a part).
 const PROVIDER_WORDS = [[/Suno Music/g, 'Hansora Music'], [/\bSuno\b/g, 'Hansora'], [/ElevenLabs|Eleven Labs/g, 'Hansora']];
 export function withoutProviderNames(app, result) {
@@ -1853,10 +1858,8 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   // Hansora Music & Sounds productions (lib/audio-production): one finished piece from several parts. ChatGPT writes
   // the words; the voice, music and sound parts are made by run-audio (each charged and refunded as usual) and
   // mixed on the server for free. Called once without credits for the price, then again with the agreed credits.
-  server.registerTool('make_production', {
-    title: 'Make a finished audio piece with Hansora',
-    description: 'Makes a finished, mixed audio piece: a podcast or YouTube intro (voiceover over a music bed that steps back while the voice speaks, with an opening sound), a 15-30 second audio ad (voiceover over a jingle with a closing sound), a song for an occasion (full song plus a short version for social media cut from its best part), or a brand sound kit (2 to 5 matching sounds with even loudness and a preview). Without credits it only returns the price; with the agreed credits it starts.',
-    inputSchema: z.object({
+  // The price of a finished piece; starts nothing and draws no card.
+  const PRODUCTION_INPUT = z.object({
       kind: z.enum(PRODUCTION_KINDS).describe('intro, ad, song or kit.'),
       title: z.string().max(80).nullish().describe('Name of the show, brand, product or song.'),
       script: z.string().max(700).nullish().describe('intro and ad: the exact words the voice says, written by you. Intro: about 10 to 25 words. Ad: about 30 to 70 words with a clear call to action at the end.'),
@@ -1873,9 +1876,34 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
         description: z.string().max(300).describe('What this sound is, in English.'),
         seconds: z.number().min(0.5).max(30).nullish(),
         loop: z.boolean().nullish().describe('True for a background loop that repeats without a gap.')
-      })).max(5).nullish().describe('kit: 2 to 5 sounds.'),
-      credits: z.number().nullish().describe('Leave out the first time. After the user agreed to the price, the exact credits from the first answer.')
-    }),
+      })).max(5).nullish().describe('kit: 2 to 5 sounds.')
+    });
+  server.registerTool('quote_production', {
+    title: 'Plan a finished audio piece and its price',
+    description: 'Makes a finished, mixed audio piece: a podcast or YouTube intro (voiceover over a music bed that steps back while the voice speaks, with an opening sound), a 15-30 second audio ad (voiceover over a jingle with a closing sound), a song for an occasion (full song plus a short version for social media cut from its best part), or a brand sound kit (2 to 5 matching sounds with even loudness and a preview). Returns what it is made of and the exact price in credits; nothing is started or charged. Call it first, show the user the words you wrote and the price, then call make_production with the same input and the credits.',
+    inputSchema: PRODUCTION_INPUT,
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  }, async (input) => {
+    try {
+      let planned;
+      try { planned = productionPlan(input); } catch (error) {
+        const missing = { script_required: 'the words the voice says (script)', lyrics_required: 'the lyrics', sounds_required: 'at least 2 sounds' }[error.code];
+        if (!missing) throw error;
+        return jsonText({ ok: false, error: error.code, message: `Write ${missing} yourself from what the user said and call quote_production again.` });
+      }
+      const name = PRODUCTION_NAMES[planned.kind];
+      const madeOf = productionMadeOf(planned);
+      return jsonText({
+        ok: true, kind: planned.kind, credits: planned.credits, made_of: madeOf, charged: false,
+        next_step: `Nothing was started or charged. Tell the user in one or two short lines what you will make (${name}: ${madeOf.join(', ')}, mixed into one finished piece${planned.kind === 'song' ? ', plus a short version for social media' : planned.kind === 'kit' ? ', with a preview of the whole kit' : ''}), show the words you wrote, and that it takes ${planned.credits} credits. When they agree, call make_production with the same input and credits ${planned.credits}. Do not draw your own button or card.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('make_production', {
+    title: 'Make a finished audio piece with Hansora',
+    description: 'Makes a finished, mixed audio piece: a podcast or YouTube intro (voiceover over a music bed that steps back while the voice speaks, with an opening sound), a 15-30 second audio ad (voiceover over a jingle with a closing sound), a song for an occasion (full song plus a short version for social media cut from its best part), or a brand sound kit (2 to 5 matching sounds with even loudness and a preview). Call quote_production first; after the user agreed, call this with the same input and the exact credits it returned.',
+    inputSchema: PRODUCTION_INPUT.extend({ credits: z.number().describe('The exact credits quote_production returned, after the user agreed.') }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     _meta: generationToolMeta('Starting your audio…', 'Your audio has started')
   }, async (input) => {
@@ -1884,15 +1912,12 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       try { planned = productionPlan(input); } catch (error) {
         const missing = { script_required: 'the words the voice says (script)', lyrics_required: 'the lyrics', sounds_required: 'at least 2 sounds' }[error.code];
         if (!missing) throw error;
-        return jsonText({ ok: false, error: error.code, message: `Nothing was started. Write ${missing} yourself from what the user said and call make_production again.` });
+        return jsonText({ ok: false, error: error.code, message: `Nothing was started. Write ${missing} yourself from what the user said and call quote_production again.` });
       }
       const name = PRODUCTION_NAMES[planned.kind];
-      const madeOf = planned.parts.map((part) => part.model_id === 'voice' ? 'a voiceover' : part.model_id === 'music' ? (planned.kind === 'song' ? 'the song' : 'the music') : `a sound (${part.name || part.request.prompt})`);
+      const madeOf = productionMadeOf(planned);
       if (Number(input.credits) !== planned.credits) {
-        return jsonText({
-          ok: false, needs_confirmation: true, kind: planned.kind, credits: planned.credits, made_of: madeOf,
-          next_step: `Nothing was started or charged. Tell the user in one or two short lines what you will make (${name}: ${madeOf.join(', ')}, mixed into one finished piece${planned.kind === 'song' ? ', plus a short version for social media' : planned.kind === 'kit' ? ', with a preview of the whole kit' : ''}), show the words you wrote, and that it takes ${planned.credits} credits. When they agree, call make_production again with the same input and credits ${planned.credits}.`
-        });
+        return jsonText({ ok: false, error: 'price_changed', credits: planned.credits, made_of: madeOf, next_step: `Nothing was started or charged. The price for this is ${planned.credits} credits. Tell the user and ask again; when they agree, call make_production with credits ${planned.credits}.` });
       }
       const account = await getAccount(userId);
       if (Number(account.displayed_credits) < planned.credits) {

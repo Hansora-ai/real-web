@@ -27,5 +27,5 @@ test('the Hansora Music & Sounds package points to its own address and matches i
   assert.doesNotMatch(text, /suno|elevenlabs/i);
   assert.doesNotMatch(JSON.stringify(cases), /credit|buy|purchase/i);
   assert.ok(openai.interface.shortDescription.length <= 30);
-  assert.ok(cases.positive.filter((item) => item.tools_triggered === 'make_production').length >= 4, 'the finished-piece workflow is what reviewers try');
+  assert.ok(cases.positive.filter((item) => item.tools_triggered.includes('make_production')).length >= 4, 'the finished-piece workflow is what reviewers try');
 });
