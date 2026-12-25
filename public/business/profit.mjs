@@ -40,11 +40,11 @@ function rangeFor(preset) {
   }
 }
 
-async function api(options = {}) {
+async function api(options = {}, name = "business-dashboard") {
   let token = "";
   if (!localPreview) token = (await state.client.auth.getSession()).data.session?.access_token || "";
   const query = options.method ? "" : `?${new URLSearchParams(state.range)}`;
-  const res = await fetch(`/.netlify/functions/business-dashboard${query}`, {
+  const res = await fetch(`/.netlify/functions/${name}${query}`, {
     cache: "no-store", ...options,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
@@ -64,6 +64,7 @@ async function load() {
     render(data);
     $("#status").textContent = "";
     $("#page").hidden = false;
+    if (!document.querySelector('[data-view="app"]').hidden) loadApp();
   } catch (e) {
     if (id === state.request) $("#status").textContent = e.message;
   }
@@ -259,9 +260,28 @@ $("#apply").onclick = () => {
   setRange({ start, end }, null);
 };
 $("#refresh").onclick = () => load();
+// The Android app: how far each phone came and where it stopped (business-app).
+async function loadApp() {
+  if (!state.data) return; // the page itself asks again once it is signed in
+  const note = $("#app-note"), range = JSON.stringify(state.range);
+  note.textContent = "Loading…";
+  try {
+    const r = await api({}, "business-app");
+    if (range !== JSON.stringify(state.range)) return;
+    const all = r.funnel[0][1] || 0, pairs = (list) => list.map(([k, v]) => [esc(k), v]);
+    note.textContent = "One line is one phone. Counted from app version 1.2.7.";
+    table($("#app-funnel"), ["Step", "Phones", "Of all"], r.funnel.map(([k, v]) => [esc(k), v, all ? `${Math.round((v / all) * 100)}%` : ""]));
+    table($("#app-left"), ["Last screen", "Phones"], pairs(r.left));
+    table($("#app-why"), ["Answer", "Phones"], pairs(r.why));
+    table($("#app-offers"), ["Popup", "Times"], pairs(r.offers));
+    table($("#app-errors"), ["Problem", "Times"], pairs(r.errors));
+    $("#app-people").innerHTML = r.people.map((p) => `<details><summary>${esc(new Date(p.last).toLocaleString())} · ${esc(p.where || "?")} · ${p.paid ? "paid" : p.signed_in ? `signed in, made ${p.made}` : "no account"} · last: ${esc(p.last_page)} (${esc(p.last_step)})</summary><ol>${p.path.map((s) => `<li>${esc(new Date(s.at).toLocaleTimeString())} ${esc(s.page)} · <b>${esc(s.what)}</b> ${esc(s.detail)}</li>`).join("")}</ol></details>`).join("") || "Nothing in this period.";
+  } catch (e) { note.textContent = e.message; }
+}
 function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-view]").forEach((v) => (v.hidden = v.dataset.view !== name));
+  if (name === "app") loadApp();
   try { localStorage.setItem("hansora-profit-tab", name); } catch {}
 }
 document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));

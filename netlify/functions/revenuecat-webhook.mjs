@@ -4,6 +4,7 @@
 // Grants the same credits and plans as the website (see lib/business/app-purchases.mjs). Repeated events never add twice.
 import { timingSafeEqual } from 'node:crypto';
 import { describeEvent, addCreditsOnce, writePlan } from '../../lib/business/app-purchases.mjs';
+import { creditsForAppPayment } from '../../lib/business/app-offer.mjs';
 import { notifySale } from '../../lib/business/sale-alert.mjs';
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
@@ -36,10 +37,12 @@ export async function handler(event, deps = {}) {
       return json(200, { ok: true, refunded: true });
     }
     if (info.action === 'credit_pack') {
-      const result = await addCreditsOnce({ supabaseUrl, serviceKey, fetchImpl, paymentId: info.paymentId, uid: info.uid, credits: info.credits, amountCents: info.amountCents, currency: info.currency, provider: info.provider, payload: body.event, bucket: 'payg' });
-      if (result.credited) await tellOwner({ uid: info.uid, transactionId: info.paymentId, provider: info.provider, amountCents: info.amountCents, currency: info.currency, credits: info.credits }, { supabaseUrl, serviceKey }).catch(() => null);
+      // A first purchase gets 25% more credits (the welcome offer shown in the app).
+      const { credits, offer } = await creditsForAppPayment({ info, supabaseUrl, serviceKey, fetchImpl });
+      const result = await addCreditsOnce({ supabaseUrl, serviceKey, fetchImpl, paymentId: info.paymentId, uid: info.uid, credits, amountCents: info.amountCents, currency: info.currency, provider: info.provider, payload: body.event, bucket: 'payg' });
+      if (result.credited) await tellOwner({ uid: info.uid, transactionId: info.paymentId, provider: info.provider, amountCents: info.amountCents, currency: info.currency, credits }, { supabaseUrl, serviceKey }).catch(() => null);
       if (!result.credited && result.reason !== 'already credited') { console.error('app pack not credited', { ...log, reason: result.reason }); return json(500, { error: result.reason }); }
-      return json(200, { ok: true, credited: result.credited, reason: result.reason });
+      return json(200, { ok: true, credited: result.credited, reason: result.reason, offer });
     }
     // Monthly plans.
     const plan = await writePlan({ supabaseUrl, serviceKey, fetchImpl, info });

@@ -41,6 +41,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
         <button data-tab="profit" class="on">Profit</button>
         <button data-tab="traffic">Traffic</button>
         <button data-tab="people">People</button>
+        <button data-tab="app">App</button>
       </nav>
     </div>
     <p class="status" id="status" role="status"></p>
@@ -78,6 +79,14 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
         </section>
       </div>
 
+      <div class="view" data-view="app" hidden>
+      <section class="panel"><h2>Android app: how far people came</h2><p id="app-note"></p><div class="table-wrap"><table id="app-funnel"></table></div></section>
+      <section class="panel"><h2>Where they left (did not pay)</h2><div class="table-wrap"><table id="app-left"></table></div></section>
+      <section class="panel"><h2>"What stopped you?"</h2><div class="table-wrap"><table id="app-why"></table></div></section>
+      <section class="panel"><h2>Offer popups</h2><div class="table-wrap"><table id="app-offers"></table></div></section>
+      <section class="panel"><h2>Problems</h2><div class="table-wrap"><table id="app-errors"></table></div></section>
+      <section class="panel"><h2>Every phone, step by step</h2><div id="app-people"></div></section>
+      </div>
       <div class="view" data-view="people" hidden>
         <section class="panel">
           <div class="panel-head"><h2>Everyone active in this period</h2><input id="people-search" class="search" placeholder="Search email…" /></div>
