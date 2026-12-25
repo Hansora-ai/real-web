@@ -631,3 +631,4 @@ function collectImageUrls(value, excludeUrls = []) {
   scan(value);
   return urls;
 }
+exports.failAndRefundOnce = failAndRefundOnce;

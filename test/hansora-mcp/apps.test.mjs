@@ -76,12 +76,14 @@ test('a focused app refuses another app\'s model before anything is started or c
 
 const MUSIC_URL = 'https://hansora.co/music/app/mcp';
 
-test('Music & Sounds shows only its music and sound effect tools, with no buying', async () => {
+test('Music & Sounds shows only its finished-piece, music and sound effect tools, with no buying', async () => {
   for (const url of [MUSIC_URL, 'https://hansora.co/music/mcp']) {
     const surface = await appSurface(url);
     assert.equal(surface.serverInfo.name, 'Hansora Music & Sounds');
     assert.deepEqual(surface.tools.map((tool) => tool.name).sort(), [...APPS.music.tools].sort());
-    assert.equal(APPS.music.tools.length, 8);
+    assert.equal(APPS.music.tools.length, 7);
+    // Reviewers see Hansora's names only, never the provider behind a part.
+    assert.doesNotMatch(JSON.stringify({ instructions: surface.instructions, tools: surface.tools }), /suno|elevenlabs/i);
     assert.match(surface.instructions, /cannot purchase credits or take payments/);
     assert.match(surface.instructions, /never link to a pricing, top-up or checkout page/);
     // The tools and the card never point to buying (the instructions above only forbid it).
@@ -93,8 +95,8 @@ test('Music & Sounds shows only its music and sound effect tools, with no buying
     assert.equal(tool('create_generation')._meta['openai/fileParams'], undefined);
     assert.match(tool('get_account').description, /cannot purchase credits/);
     // OpenAI checks the hints: reading is read-only, creating reaches the outside world and is not destructive.
-    for (const name of ['list_models', 'get_model', 'quote_generation', 'get_account']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
-    for (const name of ['create_audio', 'create_generation']) {
+    for (const name of ['quote_generation', 'get_account']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
+    for (const name of ['make_production', 'create_audio', 'create_generation']) {
       assert.deepEqual(tool(name).annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, name);
     }
     // The card is the same as Hansora AI's.
@@ -151,8 +153,8 @@ test('Music & Sounds refuses voices, images and videos before anything starts', 
     const opened = await openApp(MUSIC_URL);
     try {
       for (const [name, args] of [
-        ['get_model', { model_id: 'seedance25' }],
         ['quote_generation', { model_id: 'nano-banana-3' }],
+        ['quote_generation', { model_id: 'seedance25' }],
         ['create_generation', { model_id: 'seedance25', prompt: 'a cat' }],
         ['create_audio', { audio_tool_id: 'voice', prompt: 'x', style: 'y' }]
       ]) {
