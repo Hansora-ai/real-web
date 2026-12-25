@@ -165,7 +165,7 @@ test('worker: a needed part that fails closes the production and refunds the par
   } finally { backend.restore(); }
 });
 
-test('ChatGPT app: make_production prices first, then starts every part through the checked runner', async () => {
+test('ChatGPT app: quote_production prices without a card, then make_production starts every part through the checked runner', async () => {
   const backend = fakeBackend();
   const sent = [];
   const fakeFetch = globalThis.fetch;
@@ -176,8 +176,11 @@ test('ChatGPT app: make_production prices first, then starts every part through 
   const opened = await openApp(`https://hansora.co${APPS.music.path}`);
   try {
     const input = { kind: 'intro', title: 'The Daily Build', script: 'Welcome to The Daily Build, the show about making things.', voice: 'George', music_style: 'lo-fi hip hop', opening_sound: 'soft whoosh' };
-    const priced = (await opened.call('make_production', input)).structuredContent;
-    assert.equal(priced.needs_confirmation, true, JSON.stringify(priced));
+    const priced = (await opened.call('quote_production', input)).structuredContent;
+    assert.equal(priced.ok, true, JSON.stringify(priced));
+    assert.equal(priced.charged, false);
+    const wrong = (await opened.call('make_production', { ...input, credits: 29 })).structuredContent;
+    assert.equal(wrong.error, 'price_changed');
     assert.equal(priced.credits, 30);
     assert.equal(sent.length, 0, 'the price check starts nothing');
     const started = (await opened.call('make_production', { ...input, credits: 30 })).structuredContent;
@@ -203,7 +206,9 @@ test('ChatGPT app: the finished-piece tool is only in Music & Sounds', async () 
   const surface = await appSurface(`https://hansora.co${APPS.music.path}`);
   const tool = surface.tools.find((item) => item.name === 'make_production');
   assert.deepEqual(tool.inputSchema.properties.kind.enum, ['intro', 'ad', 'song', 'kit']);
-  assert.match(surface.instructions, /make_production first without credits/);
+  assert.match(surface.instructions, /Call quote_production first/);
+  assert.equal(tool._meta?.['openai/outputTemplate'] !== undefined, true, 'starting draws the card');
+  assert.equal(surface.tools.find((item) => item.name === 'quote_production')._meta?.['openai/outputTemplate'], undefined);
   const main = await appSurface('https://hansora.co/mcp');
-  assert.equal(main.tools.some((item) => item.name === 'make_production'), false);
+  assert.equal(main.tools.some((item) => ['make_production', 'quote_production'].includes(item.name)), false);
 });

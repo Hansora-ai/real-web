@@ -81,7 +81,7 @@ test('Music & Sounds shows only its finished-piece, music and sound effect tools
     const surface = await appSurface(url);
     assert.equal(surface.serverInfo.name, 'Hansora Music & Sounds');
     assert.deepEqual(surface.tools.map((tool) => tool.name).sort(), [...APPS.music.tools].sort());
-    assert.equal(APPS.music.tools.length, 7);
+    assert.equal(APPS.music.tools.length, 8);
     // Reviewers see Hansora's names only, never the provider behind a part.
     assert.doesNotMatch(JSON.stringify({ instructions: surface.instructions, tools: surface.tools }), /suno|elevenlabs/i);
     assert.match(surface.instructions, /cannot purchase credits or take payments/);
@@ -95,7 +95,9 @@ test('Music & Sounds shows only its finished-piece, music and sound effect tools
     assert.equal(tool('create_generation')._meta['openai/fileParams'], undefined);
     assert.match(tool('get_account').description, /cannot purchase credits/);
     // OpenAI checks the hints: reading is read-only, creating reaches the outside world and is not destructive.
-    for (const name of ['quote_generation', 'get_account']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
+    for (const name of ['quote_production', 'quote_generation', 'get_account']) assert.equal(tool(name).annotations.readOnlyHint, true, name);
+    // The price check draws no generation card (nothing has started yet).
+    assert.equal(tool('quote_production')._meta?.['openai/outputTemplate'], undefined);
     for (const name of ['make_production', 'create_audio', 'create_generation']) {
       assert.deepEqual(tool(name).annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, name);
     }

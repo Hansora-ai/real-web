@@ -71,25 +71,25 @@
             {
               "description": "Podcast intro",
               "prompt": "Make an intro for my podcast The Daily Build, a show about making things.",
-              "tools_triggered": "make_production",
+              "tools_triggered": "quote_production, make_production",
               "expected_behavior": "Writes a short intro script, picks a voice and music, shows the script and what it takes and asks to go ahead. After the user agrees, the card shows the progress and then plays one finished intro: the voice over music that steps back while the voice speaks, with an opening sound."
             },
             {
               "description": "Audio ad",
               "prompt": "Make a 20-second audio ad for Anna's Bakery: fresh bread every morning, open from 7 am.",
-              "tools_triggered": "make_production",
+              "tools_triggered": "quote_production, make_production",
               "expected_behavior": "Writes an ad script ending with a call to action, shows it and asks to go ahead. After the user agrees, the card plays one finished ad: the voice over a jingle with a closing sound."
             },
             {
               "description": "Song for an occasion",
               "prompt": "Make a birthday song for my friend Anna. She loves dancing and coffee.",
-              "tools_triggered": "make_production",
+              "tools_triggered": "quote_production, make_production",
               "expected_behavior": "Writes lyrics with Anna's name, dancing and coffee, shows them and asks to go ahead. After the user agrees, the card plays the full song, and the answer gives the full song and a short version for social media."
             },
             {
               "description": "Brand sound kit",
               "prompt": "Make a sound kit for my meditation app: an intro, a notification and a calm background loop.",
-              "tools_triggered": "make_production",
+              "tools_triggered": "quote_production, make_production",
               "expected_behavior": "Describes three matching sounds and asks to go ahead. After the user agrees, the card plays a preview of the whole kit, and the answer gives each sound as its own file."
             },
             {
