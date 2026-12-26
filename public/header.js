@@ -2322,6 +2322,7 @@
       }
       .site-header.auth-checking #btnLoginSignup{ visibility:hidden !important; pointer-events:none !important; }
       .site-header .user-menu .hansora-ai-course-button{ width:100%; text-align:left; }
+      .site-header .user-menu .hansora-menu-automation{ background:linear-gradient(90deg,#38bdf8,#a78bfa 50%,#f472b6); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; }
       .hansora-auth-form .hansora-auth-view[hidden]{ display:none !important; }
       .hansora-auth-card{ width:min(460px,calc(100vw - 28px)); }
       .hansora-auth-form .hansora-oauth-stack{ display:grid !important; gap:10px !important; }
@@ -3177,7 +3178,7 @@
           <a href="${siteHref('/profile.html')}">${copy('profile')}</a>
           <a href="${siteHref('/usage.html')}">${copy('history')}</a>
           <a href="${siteHref('/pricing.html')}">${copy('credits')}</a>
-          <a href="${withAffiliateRef('/automation.html')}">${copy('automation')}</a>
+          <a href="${withAffiliateRef('/automation.html')}"><span class="hansora-menu-automation">${copy('automation')}</span></a>
           <button class="hansora-ai-course-button" type="button" id="btnAiCourse">${copy('aiCourse')}</button>
           <button class="hansora-ai-course-button hansora-language-button" type="button" id="btnLanguage"><strong>${copy('language')}</strong><span class="hansora-language-value">${currentLanguage.flag} ${currentLanguage.name} ›</span></button>
           <button type="button" id="btnLogout">${copy('logout')}</button>
