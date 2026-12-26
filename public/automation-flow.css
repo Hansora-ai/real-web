@@ -99,7 +99,8 @@ button.node-menu:hover{border-color:var(--border-2);background:var(--surface-3);
 .flow-layout>.flow-canvas{position:absolute;inset:0;height:auto;min-height:0}
 .flow-inspector{position:absolute;top:12px;right:12px;bottom:12px;z-index:20;width:min(380px,calc(100% - 24px));border:1px solid var(--border-2);border-radius:16px;background:var(--surface);box-shadow:0 30px 80px -30px rgba(0,0,0,.85);transition:transform .22s var(--ease),opacity .18s}
 .flow-inspector.closed{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
-@media(max-width:900px){.flow-layout{height:calc(100vh - 170px)}.flow-inspector{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:70%}.flow-inspector.closed{transform:translateY(calc(100% + 24px))}}
+/* flex:none, because the page has no fixed height on phones and flex:1 made the canvas 0 px high. Room for the bottom menu. */
+@media(max-width:900px){.flow-layout{flex:none;height:calc(100vh - 250px);min-height:340px}.flow-inspector{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:70%}.flow-inspector.closed{transform:translateY(calc(100% + 24px))}}
 /* Name: click to rename */
 .flow-name-wrap{display:inline-flex;align-items:center;gap:2px}
 #rename-flow{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;color:var(--text-3);cursor:pointer}
@@ -267,3 +268,4 @@ button.node-menu:hover{border-color:var(--border-2);background:var(--surface-3);
 .flow-lines path.edge-hit{cursor:grab}
 /* Long Armenian/Russian status line under the flow title: shorten with "…" instead of widening the page. */
 .flow-title-row>div{min-width:0}.flow-title-row p{overflow:hidden;text-overflow:ellipsis;max-width:100%}.flow-title-row p>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:400px){.flow-canvas-summary{display:none}}

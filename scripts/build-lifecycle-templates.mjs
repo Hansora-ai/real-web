@@ -3,11 +3,45 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LANGS } from '../lib/i18n/index.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
+// The app's languages (lib/i18n) are made from the English templates: same design, other sentences. A sentence without a
+// translation stops the build, so no email goes out half in English.
+const plain = (s) => s.replace(/&rarr;/g, '→').replace(/&middot;/g, '·').replace(/&mdash;/g, '—').replace(/&#39;/g, "'").replace(/(?:&#8199;|&#847;|&nbsp;|[\u2007\u034f\u00a0]|\s)+/g, ' ').trim();
+const KEEP = /^(?:Hansora|HANSORA|hansora\.co|\d+ videos|\{\{.*\}\})$/;
+export function translateTemplate(name, source, lang) {
+  const { emails, packLine } = LANGS[lang];
+  const missing = [];
+  const one = (text) => {
+    const key = plain(text);
+    if (!/[A-Za-z]{2}/.test(key) || KEEP.test(key)) return text;
+    if (emails[key] == null) { missing.push(key); return text; }
+    const lead = text.match(/^\s*/)[0], tail = text.match(/(?:&#8199;|&#847;|&nbsp;|[\u2007\u034f\u00a0]|\s)*$/)[0];
+    return lead + emails[key] + tail;
+  };
+  let out;
+  if (name.endsWith('.html')) {
+    out = source.split(/(<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<[^>]+>)/).map((part) => part.startsWith('<') ? part : one(part)).join('').replace('<html lang="en">', `<html lang="${lang}">`);
+  } else {
+    out = source.split('\n').map((line) => {
+      if (/^You've made 1 video/.test(line)) return '{{line1}}';
+      if (/^So far: /.test(line)) return '{{line2}}';
+      const pack = line.match(/^- ([\d,]+) credits(?: \((.+)\))?: (\S+) \(was (\S+)\)\. Up to (\d+) videos \/ (\d+) images \/ (\d+) audio$/);
+      if (pack) return packLine(pack);
+      const link = line.match(/^(.+?:) ((?:https|mailto):\S+)$/);
+      return link ? `${one(link[1])} ${link[2]}` : one(line);
+    }).join('\n');
+  }
+  if (missing.length) throw new Error(`${name} has no ${lang} translation for: ${missing.join(' | ')}`);
+  return out;
+}
+
 export async function buildLifecycleTemplates(projectRoot = root) {
   const dir = join(projectRoot, 'lib/lifecycle/templates');
+  const english = (await readdir(dir)).filter(name => /-en\.(html|txt)$/.test(name));
+  for (const lang of Object.keys(LANGS)) for (const name of english) await writeFile(join(dir, name.replace(/\.(html|txt)$/, `-${lang}.$1`)), translateTemplate(name, await readFile(join(dir, name), 'utf8'), lang));
   const names = (await readdir(dir)).filter(name => /\.(html|txt)$/.test(name)).sort();
   const data = {};
   for (const name of names) data[name] = await readFile(join(dir, name), 'utf8');

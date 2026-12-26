@@ -53,6 +53,7 @@ export async function handler(event) {
     dryRun: forceDry,
     skipDomains: String(process.env.LIFECYCLE_SKIP_DOMAINS || '').split(','),
     facts: () => supabaseRequest('/rest/v1/rpc/lifecycle_facts', { method: 'POST', body: {} }),
+    languages: async (ids) => Object.fromEntries(rows(await supabaseRequest(`/rest/v1/profiles?user_id=in.(${ids.map(encodeURIComponent).join(',')})&select=user_id,language`)).map(row => [row.user_id, row.language])),
     paidSince: (userId, email, since) => supabaseRequest('/rest/v1/rpc/lifecycle_paid_since', { method: 'POST', body: { p_user_id: userId || null, p_email: email || null, p_since: since } }).then(value => value === true),
     record: (row) => supabaseRequest('/rest/v1/lifecycle_emails?on_conflict=event_key', { method: 'POST', body: row, prefer: 'resolution=ignore-duplicates,return=minimal' }),
     saveRun: forceDry ? null : (summary) => supabaseRequest('/rest/v1/lifecycle_settings?id=eq.1', { method: 'PATCH', body: { last_run_at: new Date().toISOString(), last_run: summary } }),
