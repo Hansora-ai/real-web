@@ -1043,7 +1043,7 @@ async function veoRestSwitch(input) {
 // through, so it never loops.
 const FIRST_VIDEO_STEERED = ['first_video_on_muse', 'first_video_on_grok', 'first_video_on_wan', 'switched_to_affordable'];
 
-// A user who bought credits (more than the 30 free credits) and has no video yet is not given a cheap model
+// A user who bought credits (more than 30, the most free credits any account got) and has no video yet is not given a cheap model
 // on their first paid video: ChatGPT asks one plain question (best Seedance 2.6, newest HappyWan, Muse Video 2, in
 // the owner's order of the video guide's step 4) instead. Asked once: if ChatGPT sends the same request again (the user chose it, or people must
 // speak a language other than English), it goes through.
