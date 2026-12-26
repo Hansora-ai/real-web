@@ -243,6 +243,32 @@ test('a new user\'s first video starts on Muse Video 2, 5 s; Veo 3.1 Lite 720p o
   assert.ok(!returning.options_within_balance.some((option) => option.model_id === 'muse-video-2'));
 });
 
+test('a longer video than the credits cover: one line with what was asked and what fits, and a prompt for that length', async () => {
+  const { insufficientCreditsResult, museLengthStep, MUSE_PROMPT_STEP } = await import('../../lib/hansora-mcp/credits.mjs');
+  const { getModel } = await import('../../lib/hansora-mcp/registry.mjs');
+  // A user with 21 credits asks Muse for 30 seconds (52 credits): the same model fits at a shorter length.
+  const result = insufficientCreditsResult({ model: getModel('muse-video-2'), price: { displayedCredits: 52 }, balanceInternal: 2.1, input: { duration: 30 } }).structuredContent;
+  // The options list Muse at 5 s, but the line names the longest Muse length 21 credits cover: 12 s for 21.
+  assert.match(result.next_step, /You asked for 30 seconds; your credits cover 12 seconds with Muse Video 2 \(21 credits\), so I can make a 12-second version\./);
+  assert.match(result.next_step, /call create_generation with that model and duration 12\./);
+  assert.match(result.next_step, /Whichever shorter video they pick, write the prompt for its own length: keep only what fits/);
+  assert.match(result.next_step, /never squeeze the longer story into the shorter video/);
+  // No such line when the user asked for a length the option already has.
+  const same = insufficientCreditsResult({ model: getModel('muse-video-2'), price: { displayedCredits: 9 }, balanceInternal: 0.5, input: { duration: 5 } }).structuredContent;
+  assert.doesNotMatch(same.next_step, /You asked for/);
+  // A first video on free credits says the same and fits the prompt to its length; Muse prompts detail one moment per 5 s.
+  assert.match(museLengthStep(2), /You asked for N seconds; your free credits cover 10 seconds, so I made a 10-second version\." Write the prompt for 10 seconds/);
+  assert.match(museLengthStep(1), /^Use duration 5\. If the user asked for a longer video.*Write the prompt for 5 seconds/);
+  assert.match(MUSE_PROMPT_STEP, /one main moment per 5 seconds \(5 seconds is one moment, 10 seconds two\)/);
+});
+
+test('the Muse function ships the ffmpeg file it needs for reference videos and audio', async () => {
+  const fs = await import('node:fs');
+  const toml = fs.readFileSync(new URL('../../netlify.toml', import.meta.url), 'utf8');
+  const block = toml.split('[functions."run-muse-video-2"]')[1]?.split(/\n\[/)[0] || '';
+  assert.match(block, /included_files = \["public\/vendor\/henshin\/ffmpeg-core\.wasm"\]/);
+});
+
 test('a request the balance covers is submitted as before', async () => {
   const { result, submitted } = await callTool('create_generation', {
     model_id: 'grok-video', prompt: 'A cat doctor explainer', duration: 6, resolution: '720p'
