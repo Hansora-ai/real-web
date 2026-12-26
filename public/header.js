@@ -3177,6 +3177,7 @@
           <a href="${siteHref('/profile.html')}">${copy('profile')}</a>
           <a href="${siteHref('/usage.html')}">${copy('history')}</a>
           <a href="${siteHref('/pricing.html')}">${copy('credits')}</a>
+          <a href="${withAffiliateRef('/automation.html')}">${copy('automation')}</a>
           <button class="hansora-ai-course-button" type="button" id="btnAiCourse">${copy('aiCourse')}</button>
           <button class="hansora-ai-course-button hansora-language-button" type="button" id="btnLanguage"><strong>${copy('language')}</strong><span class="hansora-language-value">${currentLanguage.flag} ${currentLanguage.name} ›</span></button>
           <button type="button" id="btnLogout">${copy('logout')}</button>
