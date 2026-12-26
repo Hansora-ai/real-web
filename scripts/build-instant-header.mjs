@@ -45,7 +45,7 @@ export function barMarkup(headerJs, language) {
     copy: key => copyTable[language][key] || copyTable.en[key] || key,
     siteHref: href => localized(href, language),
     withAffiliateRef: href => href,
-    videoLandingHref: () => '/search-models.html?model=grok-video',
+    videoLandingHref: () => '/search-models.html?model=muse-video-2',
     renderNavMenu: (label, href) => `<span class="hansora-nav-item"><a class="hansora-nav-trigger" href="${localized(href, language)}">${label}</a></span>`,
     formatCredits: () => '',
     LOGO_URL: between(headerJs, "const LOGO_URL = '", "'"),
@@ -113,7 +113,7 @@ function barState(getCredits, multiplier, videoCredits) {
     const credits = Number(((Number(read('credits')) || 0) * multiplier).toFixed(2));
     const text = `${Number.isInteger(credits) ? credits : credits.toFixed(2)}⚡`;
     // Same rule as videoLandingHref() in header.js.
-    if (!((Number(read('credits')) || 0) < videoCredits)) mount.querySelectorAll('a[href*="model=grok-video"]').forEach(a => { a.href = a.getAttribute('href').replace('grok-video', 'gemini-omni-flash-1-1'); });
+    if (!((Number(read('credits')) || 0) < videoCredits)) mount.querySelectorAll('a[href*="model=muse-video-2"]').forEach(a => { a.href = a.getAttribute('href').replace('muse-video-2', 'gemini-omni-flash-1-1'); });
     const pill = part('navCredits');
     mount.querySelector('.site-header').classList.remove('auth-checking');
     part('btnLoginSignup').style.display = 'none';

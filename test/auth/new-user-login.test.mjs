@@ -161,5 +161,13 @@ for (const fn of ['handle_new_user', 'handle_new_user_profile']) {
     assert.ok(cols.includes('payg_credits'), `${def.file}: ${fn} must set payg_credits for new accounts`);
     assert.ok(value('credits') > 0, `${def.file}: new accounts must get free credits`);
     assert.equal(value('payg_credits'), value('credits'), `${def.file}: free credits must be in the payg bucket, or the first generation fails`);
+    // The owner's decision (26 Dec 2026): 20 free credits shown (2.0 stored), 1 Muse 10 s or 2 Muse 5 s.
+    assert.equal(value('credits'), 2, `${def.file}: new accounts get 20 free credits (2.0 stored)`);
   });
 }
+
+test('the phone app still takes back the untouched 20 free credits of a second account on the same phone', () => {
+  const def = latestDefinition('app_device_sign_in');
+  assert.ok(def, 'app_device_sign_in definition not found');
+  assert.match(def.body, /credits in \(2\.0, 3\.0\) and payg_credits = credits/, `${def.file}: the gift check must match the new 2.0 gift`);
+});

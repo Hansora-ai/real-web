@@ -9561,7 +9561,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         getSharedHeaderCredits(),
         getVisibleHeaderCredits()
       );
-      const defaultId = mode === 'image' ? 'gpt-image-2-5' : (instantCredits < 4 ? 'grok-video' : 'gemini-omni-flash-1-1');
+      const defaultId = mode === 'image' ? 'gpt-image-2-5' : (instantCredits < 4 ? 'muse-video-2' : 'gemini-omni-flash-1-1');
       const def = MODELS.find(m => m.id === defaultId);
       if (def) {
         selectWorkspaceModel(def.id);

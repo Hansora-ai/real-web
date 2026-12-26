@@ -1,6 +1,6 @@
 // The app calls this right after signing in: remembers which accounts were used on which phone, and takes back the
-// free 30⚡ of a brand-new account when another account was already used on this phone (rules in
-// supabase/migrations/20261225190000_app_devices.sql). Existing accounts, purchases and the website are never touched.
+// free 20⚡ of a brand-new account when another account was already used on this phone (rules in
+// supabase/migrations/20261226150000_new_users_get_20_credits.sql). Existing accounts, purchases and the website are never touched.
 // APP_DEVICE_GIFT=off in Netlify stops taking back gifts; phones are still remembered.
 import { authenticateRequest } from '../../lib/sales-agent/auth.mjs';
 import { json, rpc } from '../../lib/free-gen/server.mjs';
