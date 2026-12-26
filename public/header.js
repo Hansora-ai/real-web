@@ -2124,7 +2124,7 @@
   }
 
   function videoLandingHref(credits) {
-    return modelHref(Number(credits || 0) < GROK_VIDEO_CREDIT_THRESHOLD ? 'grok-video' : 'gemini-omni-flash-1-1');
+    return modelHref(Number(credits || 0) < GROK_VIDEO_CREDIT_THRESHOLD ? 'muse-video-2' : 'gemini-omni-flash-1-1');
   }
 
   function updateVideoLandingLink() {

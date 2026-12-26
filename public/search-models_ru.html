@@ -7723,7 +7723,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         uploadMaxMB: 40, uploadLimitsMB: { image: 30, video: 40, audio: 15 }, specificUpload: 'wan30',
         aspectOptions: ['auto','16:9','9:16','1:1','4:3','3:4','3:2','2:3','21:9'], defaultAspect: 'auto',
         resolutionOptions: ['720p'], defaultResolution: '720p',
-        durations: Array.from({length:27},(_,i)=>i+4), defaultDuration: 10, costLabel: '', minCredits: 0.7
+        durations: Array.from({length:27},(_,i)=>i+4), defaultDuration: 5, costLabel: '', minCredits: 0.7
       },
       { id:'henshin', name:'Henshin', emoji:'H', category:'video', subtitle:'Transform the scene. Keep the motion.', __navTo:'/henshin_ru.html', isTop:true },
       { id:'motion-studio', name:'Motion Studio', emoji:'M', category:'video', subtitle:'ИИ добавит анимации в ваше видео с речью', __navTo:'/motion-studio_ru.html', isNew:true },
@@ -9561,7 +9561,7 @@ async function pollGeneration(runId, controllers, token, taskId, checker) {
         getSharedHeaderCredits(),
         getVisibleHeaderCredits()
       );
-      const defaultId = mode === 'image' ? 'gpt-image-2-5' : (instantCredits < 4 ? 'grok-video' : 'gemini-omni-flash-1-1');
+      const defaultId = mode === 'image' ? 'gpt-image-2-5' : (instantCredits < 4 ? 'muse-video-2' : 'gemini-omni-flash-1-1');
       const def = MODELS.find(m => m.id === defaultId);
       if (def) {
         selectWorkspaceModel(def.id);
@@ -14821,10 +14821,10 @@ document.getElementById('motionImageInput').addEventListener('change', (e) => {
     }
 
     async function restorePreviewImageForVideo(data, setStatus) {
-      const targetId = Math.max(parseCredits(currentCredits), getSharedHeaderCredits(), getVisibleHeaderCredits()) < 4 ? 'grok-video' : 'gemini-omni-flash-1-1';
+      const targetId = Math.max(parseCredits(currentCredits), getSharedHeaderCredits(), getVisibleHeaderCredits()) < 4 ? 'muse-video-2' : 'gemini-omni-flash-1-1';
       selectWorkspaceModel(targetId, { preserveUploads: false });
       setPromptForPreviewRun('');
-      applyPreviewOptions({ meta: { client_diagnostic: { aspect_ratio: '16:9', duration: targetId === 'grok-video' ? 6 : 4, resolution: targetId === 'grok-video' ? '720p' : '720p' } } });
+      applyPreviewOptions({ meta: { client_diagnostic: { aspect_ratio: targetId === 'muse-video-2' ? 'auto' : '16:9', duration: targetId === 'muse-video-2' ? 5 : 4, resolution: '720p' } } });
       const imageUrl = String((data && data.result_url) || '').trim();
       if (!imageUrl) throw new Error('Не найден URL изображения для Create Video.');
       if (typeof setStatus === 'function') setStatus('Подготавливаем изображение для видео...', '');
