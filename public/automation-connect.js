@@ -74,12 +74,12 @@
     },
     tiktok: {
       kicker:'TIKTOK CONNECTION', title:'Connect TikTok',
-      subtitle:'Your AI employee answers direct messages customers send to your TikTok Business account.',
+      subtitle:'Connect one TikTok account for comment automations. Direct messages are coming soon.',
       requirementsTitle:'Prepare your TikTok Business account', requirementsDescription:'TikTok messaging works with Business accounts. It is not available for accounts registered in the EU, UK or Switzerland.',
       requirements:['A TikTok Business account (TikTok app → Settings → Account → Switch to Business account)','Direct messages turned on for everyone'],
-      authorizeTitle:'Connect your TikTok account', authorizeDescription:'Sign in with TikTok and allow Hansora to read and answer your direct messages.',
+      authorizeTitle:'Connect your TikTok account', authorizeDescription:'Sign in with TikTok and allow Hansora to reply for you.',
       providerMark:'tiktok', providerLabel:'Continue with TikTok', providerHelp:'Opens the official TikTok window', logo:'tiktok',
-      permissions:['Read direct messages sent to your account','Reply to customers who wrote to you (within 48 hours)','Read your account name and photo'],
+      permissions:['Read and reply to comments on your videos','Read direct messages sent to your account','Reply to customers who wrote to you (within 48 hours)','Read your account name and photo'],
       accounts:[{name:'Luma Studio',detail:'@luma.studio · TikTok Business',mark:'TT'}],
       primaryLabel:'Answer TikTok messages', primaryHelp:'Use the shared AI employee for new TikTok direct messages'
     }
@@ -217,12 +217,21 @@
   }
 
   function updateFooter() {
+    renderTikTokComments();
     nextButton.textContent = currentStep === 0 && !providerConnected ? 'Connect' : 'Continue';
     finishButton.disabled = false;
     finishButton.textContent = !isLive ? 'Go live' : editing ? 'Save changes' : 'Edit';
     document.querySelector('#review-title').textContent = isLive && !editing ? 'Live now' : isLive ? 'Save your changes' : 'Ready to go live';
     document.querySelector('#review-help').textContent = isLive && !editing ? (channel === 'instagram' && !checked('#automatic-replies') ? 'Instagram is connected for comments. The AI does not answer messages. Choose Edit to change the settings.' : 'Your AI employee is answering here. Choose Edit to change the settings.') : isLive ? 'Your AI employee keeps answering with the new settings.' : 'Customers get AI replies as soon as you turn this on.';
+    if (channel === 'tiktok') document.querySelector('#review-help').textContent = isLive && !editing ? 'Your TikTok account is connected. To use another account, press Disconnect first.' : 'Comment replies are set up in Comments & DMs.';
     renderDmSwitch();
+  }
+
+  // TikTok, once connected: the way to its comment automations (they are not set up on this page).
+  function renderTikTokComments() {
+    const row = document.querySelector('#tiktok-comments-row');
+    row.hidden = !(channel === 'tiktok' && providerConnected);
+    document.querySelector('#tiktok-comments-link').href = `automation-workflows.html?business=${encodeURIComponent(businessId)}&platform=tiktok${previewQuery}`;
   }
 
   function validateStep(index) {
@@ -287,7 +296,7 @@
     document.querySelector('#connect-save-state').textContent = 'Live';
     setConnected(true);
     editing = false; renderReview(); updateFooter();
-    ui.toast(wasLive ? 'Changes saved.' : `${config.title.replace('Connect ', '')} is live. Your AI employee is answering.`);
+    ui.toast(wasLive ? 'Changes saved.' : channel === 'tiktok' ? 'TikTok is connected.' : `${config.title.replace('Connect ', '')} is live. Your AI employee is answering.`);
   }
 
   async function loadDraft() {
