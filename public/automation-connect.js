@@ -74,12 +74,12 @@
     },
     tiktok: {
       kicker:'TIKTOK CONNECTION', title:'Connect TikTok',
-      subtitle:'Connect one TikTok account for comment automations. Direct messages are coming soon.',
-      requirementsTitle:'Prepare your TikTok Business account', requirementsDescription:'TikTok messaging works with Business accounts. It is not available for accounts registered in the EU, UK or Switzerland.',
-      requirements:['A TikTok Business account (TikTok app → Settings → Account → Switch to Business account)','Direct messages turned on for everyone'],
-      authorizeTitle:'Connect your TikTok account', authorizeDescription:'Sign in with TikTok and allow Hansora to reply for you.',
+      subtitle:'Connect one TikTok account for comment automations.',
+      requirementsTitle:'Prepare your TikTok Business account', requirementsDescription:'Comment automations work with TikTok Business accounts.',
+      requirements:['A TikTok Business account (TikTok app → Settings → Account → Switch to Business account)'],
+      authorizeTitle:'Connect your TikTok account', authorizeDescription:'Sign in with TikTok and allow Hansora to reply to comments for you.',
       providerMark:'tiktok', providerLabel:'Continue with TikTok', providerHelp:'Opens the official TikTok window', logo:'tiktok',
-      permissions:['Read and reply to comments on your videos','Read direct messages sent to your account','Reply to customers who wrote to you (within 48 hours)','Read your account name and photo'],
+      permissions:['Read and reply to comments on your videos','See your videos, so you can choose them','Read your account name and photo'],
       accounts:[{name:'Luma Studio',detail:'@luma.studio · TikTok Business',mark:'TT'}],
       primaryLabel:'Answer TikTok messages', primaryHelp:'Use the shared AI employee for new TikTok direct messages'
     }
@@ -89,6 +89,9 @@
   const CHANNEL_TYPE = { instagram: 'instagram_dm', whatsapp: 'whatsapp', telegram: 'telegram', messenger: 'messenger', tiktok: 'tiktok' }[channel];
   const ACCOUNT_MARK = { instagram: 'IG', whatsapp: 'WA', telegram: 'TG', messenger: 'FB', tiktok: 'TT' }[channel];
 
+  // TikTok has not approved direct messages for Hansora yet, so there is nothing to set up about messages:
+  // its page is one step (the account), and it is finished as soon as TikTok is connected.
+  const accountOnly = channel === 'tiktok';
   let currentStep = 0;
   let highestUnlocked = 0;
   let providerConnected = false;
@@ -128,7 +131,8 @@
   }
   loading.hidden = true;
   workflow.hidden = false;
-  if (isLive) { highestUnlocked = 3; renderReview(); showStep(3); } else showStep(0);
+  if (accountOnly) { showStep(0); finishAccountOnly(); }
+  else if (isLive) { highestUnlocked = 3; renderReview(); showStep(3); } else showStep(0);
 
   nextButton.addEventListener('click', () => {
     // Before anything is connected, this button starts the connection (same as the provider card).
@@ -223,7 +227,6 @@
     finishButton.textContent = !isLive ? 'Go live' : editing ? 'Save changes' : 'Edit';
     document.querySelector('#review-title').textContent = isLive && !editing ? 'Live now' : isLive ? 'Save your changes' : 'Ready to go live';
     document.querySelector('#review-help').textContent = isLive && !editing ? (channel === 'instagram' && !checked('#automatic-replies') ? 'Instagram is connected for comments. The AI does not answer messages. Choose Edit to change the settings.' : 'Your AI employee is answering here. Choose Edit to change the settings.') : isLive ? 'Your AI employee keeps answering with the new settings.' : 'Customers get AI replies as soon as you turn this on.';
-    if (channel === 'tiktok') document.querySelector('#review-help').textContent = isLive && !editing ? 'Your TikTok account is connected. To use another account, press Disconnect first.' : 'Comment replies are set up in Comments & DMs.';
     renderDmSwitch();
   }
 
@@ -232,6 +235,20 @@
     const row = document.querySelector('#tiktok-comments-row');
     row.hidden = !(channel === 'tiktok' && providerConnected);
     document.querySelector('#tiktok-comments-link').href = `automation-workflows.html?business=${encodeURIComponent(businessId)}&platform=tiktok${previewQuery}`;
+  }
+
+  // One-step channels: no progress bar or footer. A new connection is saved as connected right away. The AI stays off
+  // for direct messages, so nothing starts answering them by itself when TikTok approves messages later.
+  async function finishAccountOnly() {
+    document.querySelector('.ui-stepper').style.display = 'none';
+    document.querySelector('.setup-actions').style.display = 'none';
+    document.querySelector('#requirements-list').hidden = providerConnected;
+    if (!providerConnected || isLive) return;
+    if (!api.isLocalPreview) {
+      const result = await api.db.from('automation_channel_connections').update({settings:{channel,automatic_replies:false},status:'connected',connected_at:new Date().toISOString()}).eq('business_id',businessId).eq('channel_type',CHANNEL_TYPE).eq('status','connecting');
+      if (result.error) return showError(api.displayError(result.error));
+    }
+    setConnected(true);
   }
 
   function validateStep(index) {
@@ -296,7 +313,7 @@
     document.querySelector('#connect-save-state').textContent = 'Live';
     setConnected(true);
     editing = false; renderReview(); updateFooter();
-    ui.toast(wasLive ? 'Changes saved.' : channel === 'tiktok' ? 'TikTok is connected.' : `${config.title.replace('Connect ', '')} is live. Your AI employee is answering.`);
+    ui.toast(wasLive ? 'Changes saved.' : `${config.title.replace('Connect ', '')} is live. Your AI employee is answering.`);
   }
 
   async function loadDraft() {
@@ -346,8 +363,8 @@
     if (channel === 'instagram') document.querySelector('#channel-diagnose').hidden = false;
     isLive = live;
     const badge = document.querySelector('#connection-state');
-    badge.textContent = live ? 'Live' : 'Authorized';
-    badge.classList.toggle('green', live); badge.classList.toggle('live', live); badge.classList.toggle('amber', !live);
+    badge.textContent = accountOnly ? 'Connected' : live ? 'Live' : 'Authorized';
+    badge.classList.toggle('green', live); badge.classList.toggle('live', live); badge.classList.toggle('amber', !live && !accountOnly);
   }
   function markAuthorized() {
     const button = document.querySelector('#provider-connect');
