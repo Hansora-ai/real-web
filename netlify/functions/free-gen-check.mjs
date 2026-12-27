@@ -30,6 +30,37 @@ async function status(request, userId) {
   return s ? { images: s.images, videos: s.videos, uses: s.uses || 0, images_per_ad: s.images_per_ad, ads_per_video: s.ads_per_video } : null;
 }
 
+// One look at one free job, used by the open page (below) and by free-gen-sweep.mjs, which does it for people who left
+// the page. Safe to run twice at the same time: settle and refund happen once in the database.
+export async function followFreeGeneration(userId, runId, deps = defaultDeps()) {
+  let row = await findRow(deps.request, userId, runId);
+  if (!row || row.meta?.free_gen !== true) return { statusCode: 404, body: { error: 'not_found' } };
+
+  if (!row.result_url && String(row.meta?.status || '').toLowerCase() !== 'failed') {
+    // Ask the provider first, also when the job is old: it may have finished long ago while nobody was looking.
+    const res = await deps.kieCheck({ httpMethod: 'GET', queryStringParameters: { uid: userId, run_id: runId }, headers: {} });
+    const body = JSON.parse(res.body || '{}');
+    if (body.status === 'pending' || body.status === 'error') {
+      const age = (deps.now() - Date.parse(row.created_at)) / 60000;
+      if (!(age > (GIVE_UP_MINUTES[row.kind] || 20))) return { body: { status: 'pending' } };
+      await deps.update('user_generations', `id=eq.${encodeURIComponent(row.id)}&result_url=is.null`, { meta: { ...row.meta, status: 'failed', failed: true, error: 'timed_out' } });
+    }
+    row = await findRow(deps.request, userId, runId);
+  }
+
+  if (row && row.result_url) {
+    await rpc('free_gen_settle', { p_run: runId, p_user: userId }, deps.request);
+    const urls = Array.isArray(row.meta?.result_urls) && row.meta.result_urls.length ? row.meta.result_urls : [row.result_url];
+    return { body: { status: 'done', kind: row.kind, url: urls[0], urls, balance: await status(deps.request, userId) } };
+  }
+  if (row && String(row.meta?.status || '').toLowerCase() === 'failed') {
+    await rpc('free_gen_refund', { p_run: runId, p_user: userId }, deps.request);
+    const blocked = row.meta?.error_code === 'CONTENT_POLICY_BLOCKED';
+    return { body: { status: blocked ? 'blocked' : 'failed', message: blocked ? BLOCKED_MESSAGE : FAILED_MESSAGE, balance: await status(deps.request, userId) } };
+  }
+  return { body: { status: 'pending' } };
+}
+
 export async function handler(event, overrides = {}) {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
   if (event.httpMethod !== 'GET') return json(405, { error: 'method_not_allowed' });
@@ -41,33 +72,8 @@ export async function handler(event, overrides = {}) {
     if (!user) return json(401, { error: 'authentication_required' });
     const runId = String((event.queryStringParameters || {}).run_id || '');
     if (!RUN_ID.test(runId)) return json(400, { error: 'invalid_run_id' });
-    let row = await findRow(deps.request, user.id, runId);
-    if (!row || row.meta?.free_gen !== true) return json(404, { error: 'not_found' });
-
-    const finishedStatus = String(row.meta?.status || '').toLowerCase();
-    if (!row.result_url && finishedStatus !== 'failed') {
-      const age = (deps.now() - Date.parse(row.created_at)) / 60000;
-      if (age > (GIVE_UP_MINUTES[row.kind] || 20)) {
-        await deps.update('user_generations', `id=eq.${encodeURIComponent(row.id)}&result_url=is.null`, { meta: { ...row.meta, status: 'failed', failed: true, error: 'timed_out' } });
-      } else {
-        const res = await deps.kieCheck({ httpMethod: 'GET', queryStringParameters: { uid: user.id, run_id: runId }, headers: {} });
-        const body = JSON.parse(res.body || '{}');
-        if (body.status === 'pending' || body.status === 'error') return json(200, { status: 'pending' });
-      }
-      row = await findRow(deps.request, user.id, runId);
-    }
-
-    if (row && row.result_url) {
-      await rpc('free_gen_settle', { p_run: runId, p_user: user.id }, deps.request);
-      const urls = Array.isArray(row.meta?.result_urls) && row.meta.result_urls.length ? row.meta.result_urls : [row.result_url];
-      return json(200, { status: 'done', kind: row.kind, url: urls[0], urls, balance: await status(deps.request, user.id) });
-    }
-    if (row && String(row.meta?.status || '').toLowerCase() === 'failed') {
-      await rpc('free_gen_refund', { p_run: runId, p_user: user.id }, deps.request);
-      const blocked = row.meta?.error_code === 'CONTENT_POLICY_BLOCKED';
-      return json(200, { status: blocked ? 'blocked' : 'failed', message: blocked ? BLOCKED_MESSAGE : FAILED_MESSAGE, balance: await status(deps.request, user.id) });
-    }
-    return json(200, { status: 'pending' });
+    const result = await followFreeGeneration(user.id, runId, deps);
+    return json(result.statusCode || 200, result.body);
   } catch (error) {
     console.error('free gen check failed', { message: error?.message });
     return json(200, { status: 'pending' });

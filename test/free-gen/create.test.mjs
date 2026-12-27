@@ -155,8 +155,8 @@ test('check: stuck too long is closed and given back', async () => {
   const h = checkHarness([base, failed], undefined, Date.parse('2026-12-12T10:30:00Z'));
   const body = JSON.parse((await check(get, h.deps)).body);
   assert.equal(body.status, 'failed');
-  assert.deepEqual(h.calls.slice(0, 2), ['update', 'free_gen_refund']);
-  assert.equal(h.calls.includes('kie'), false);
+  // The provider is asked one last time first: it may have finished while the page was closed.
+  assert.deepEqual(h.calls.slice(0, 3), ['kie', 'update', 'free_gen_refund']);
 });
 
 test('check: someone else\'s or a paid row is not found', async () => {
