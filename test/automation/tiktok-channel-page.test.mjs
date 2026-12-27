@@ -14,3 +14,11 @@ test('the TikTok account page links to its comment automations', () => {
   assert.match(read('automation-connect.html'), /id="tiktok-comments-row" hidden/);
   assert.match(read('automation-connect.js'), /automation-workflows\.html\?business=\$\{encodeURIComponent\(businessId\)\}&platform=tiktok/);
 });
+
+test('the TikTok account page says nothing about direct messages until TikTok approves them', () => {
+  const source = read('automation-connect.js');
+  const tiktok = source.slice(source.indexOf("    tiktok: {"), source.indexOf("primaryLabel:'Answer TikTok messages'"));
+  assert.doesNotMatch(tiktok, /direct message/i);
+  assert.match(source, /const accountOnly = channel === 'tiktok';/);
+  assert.match(source, /automatic_replies:false\},status:'connected'/);
+});
