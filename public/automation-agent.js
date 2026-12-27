@@ -257,17 +257,18 @@
       phone: `automation-phone.html?${businessQuery}`,
       telegram: `automation-connect.html?channel=telegram&${businessQuery}`,
       messenger: `automation-connect.html?channel=messenger&${businessQuery}`,
-      tiktok: `automation-tiktok-comments.html?${businessQuery}`,
+      tiktok: `automation-connect.html?channel=tiktok&${businessQuery}`,
       website: `automation-website.html?${businessQuery}`
     };
     const channels = (business.automation_channel_connections || []).sort((a, b) => a.setup_order - b.setup_order);
     $('#channel-stack').innerHTML = channels.map(channel => {
       const [title, description, iconName, tone] = meta[channel.channel_type] || [channel.channel_type, '', 'message', ''];
       if (COMING_SOON.has(channel.channel_type)) return `<div class="ui-row" aria-disabled="true" style="opacity:.6;cursor:default"><span class="ui-icon-tile ${tone}">${ui.icon(iconName)}</span><span class="ui-row-main"><span class="ui-row-title">${escapeHtml(title)}</span><span class="ui-row-sub">${escapeHtml(description)}</span></span><span class="ui-badge amber">Coming soon</span></div>`;
-      // TikTok: until the account is linked, the row connects it; once linked, it opens the comment replies.
+      // TikTok: the row opens the account page (connect, disconnect, change account), like Instagram.
+      // Comment automations live in Comments & DMs.
       const tiktokLinked = channel.channel_type === 'tiktok' && ['connecting', 'connected'].includes(channel.status);
-      const href = channel.channel_type === 'tiktok' && !tiktokLinked ? `automation-connect.html?channel=tiktok&${businessQuery}` : destinations[channel.channel_type] || '#';
-      const badge = channel.channel_type === 'tiktok' ? (channel.status === 'connected' ? '<span class="ui-badge dot green live">Comments live</span>' : tiktokLinked ? '<span class="ui-badge">Set up comments</span>' : channel.status === 'error' ? '<span class="ui-badge dot red">Needs attention</span>' : '<span class="ui-badge">Connect</span>')
+      const href = destinations[channel.channel_type] || '#';
+      const badge = channel.channel_type === 'tiktok' ? (tiktokLinked ? '<span class="ui-badge dot green">Connected</span>' : channel.status === 'error' ? '<span class="ui-badge dot red">Needs attention</span>' : '<span class="ui-badge">Connect</span>')
         : channel.status === 'connected' ? '<span class="ui-badge dot green live">Live</span>'
         : channel.status === 'connecting' ? '<span class="ui-badge dot amber">Finish setup</span>'
         : channel.status === 'error' ? '<span class="ui-badge dot red">Needs attention</span>'
