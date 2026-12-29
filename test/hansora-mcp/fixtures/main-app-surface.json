@@ -148,6 +148,197 @@
       }
     },
     {
+      "name": "quote_3d_model",
+      "title": "Check photos for a 3D model and its price",
+      "description": "Saves the photos of one object the user attached and returns the exact price in credits for their choices, with a file_ref for start_3d_model. Nothing is charged. Pass the photos as image_files (1 to 6); with more than one, pass views with the side each photo shows, in the same order. Choices: quality (low, medium, high, xhigh, ultra; default medium), texture (colours from the photo, default true), texture_resolution (4k or 8k, default 4k), file_format (glb default; usdz for iPhone, stl for 3D printing without colours, 3mf for colour printing, obj or fbx for Blender, Unity and games, usd), detail (micro or smooth, only from high quality up). After it, tell the user the credits and ask before calling start_3d_model. Only for objects (products, toys, figures, furniture, food and similar things), never 3D models of real people from their photos.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "image_files": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "download_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "file_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "download_url",
+                "file_id"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The photos of the object the user attached in ChatGPT, the front first."
+          },
+          "views": {
+            "description": "The side each photo shows (front, back, left, right, top, bottom), in the same order as image_files. Not needed for a single photo (it is the front).",
+            "anyOf": [
+              {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "description": "Shape detail: low, medium, high, xhigh, ultra (default medium; ultra is the finest and much slower).",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texture": {
+            "description": "Colours from the photo (default true). false gives a plain shape and costs less.",
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 10
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texture_resolution": {
+            "description": "Colour sharpness when texture is on: 4k or 8k (default 4k).",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_format": {
+            "description": "glb, usdz, stl, obj, fbx, 3mf, usd (default glb; stl has no colours).",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "description": "Only from high quality up: micro or smooth (micro keeps fine surface detail, smooth gives smooth surfaces). Leave out otherwise.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "image_files"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "openai/fileParams": [
+          "image_files"
+        ]
+      }
+    },
+    {
+      "name": "start_3d_model",
+      "title": "Make the 3D model with Hansora",
+      "description": "Starts the 3D model the user agreed to, with the file_ref and credits from quote_3d_model. The card shows the progress and then the 3D model, which the user can turn, open in a full 3D viewer and download (usually a few minutes).",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 1000,
+            "description": "The file_ref from quote_3d_model, exactly as given."
+          },
+          "credits": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The credits from quote_3d_model that the user agreed to."
+          }
+        },
+        "required": [
+          "file_ref",
+          "credits"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://hansora/generation-v9.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        },
+        "openai/outputTemplate": "ui://hansora/generation-v9.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Starting Hansora 3D model…",
+        "openai/toolInvocation/invoked": "Hansora 3D model started"
+      }
+    },
+    {
       "name": "open_image_to_video_upload_card",
       "title": "Open image-to-video upload card",
       "description": "Opens Hansora’s in-chat upload card, for hosts that cannot pass the user’s attached image directly to create_generation. The card uploads the file, shows the credit quote, and starts the selected Hansora video model after the user confirms.",

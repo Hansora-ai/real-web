@@ -318,7 +318,7 @@ test('storeModel: a bare model file (no ZIP) is stored as it is', async () => {
   assert.equal(uploads.length, 1);
 });
 
-test('ChatGPT app: Hansora Photo to 3D shows its own tools; Hansora AI does not show them', async () => {
+test('ChatGPT app: Hansora Photo to 3D shows its own tools; Hansora AI shows them too', async () => {
   const app = APPS.photoTo3d;
   assert.equal(app.path, '/photo-to-3d/app/mcp');
   const surface = await appSurface(`https://hansora.co${app.path}`);
@@ -333,7 +333,9 @@ test('ChatGPT app: Hansora Photo to 3D shows its own tools; Hansora AI does not 
   assert.match(surface.instructions, /3D model/);
   assert.match(surface.instructions, /real people/);
   const main = await appSurface('https://hansora.co/mcp');
-  assert.equal(main.tools.some((t) => ['quote_3d_model', 'start_3d_model'].includes(t.name)), false);
+  for (const name of ['quote_3d_model', 'start_3d_model']) assert.ok(main.tools.some((t) => t.name === name), name);
+  assert.match(main.tools.find((t) => t.name === 'quote_3d_model').description, /never 3D models of real people/);
+  assert.equal(main.tools.find((t) => t.name === 'start_3d_model')._meta['openai/outputTemplate'], 'ui://hansora/generation-v9.html');
 });
 
 test('ChatGPT app: quote_3d_model saves the attached photo and returns the price; several photos need their sides', async () => {
