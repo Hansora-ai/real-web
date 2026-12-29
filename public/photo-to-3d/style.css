@@ -15,12 +15,19 @@
 .td-side.on span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; background: rgba(5,6,12,.72); color: #fff; }
 .td-side.on svg { position: absolute; z-index: 1; top: 3px; right: 3px; box-sizing: border-box; width: 18px; height: 18px; padding: 4px; border-radius: 50%; background: rgba(5,6,12,.8); color: #fff; }
 .td .ms-ws .ms-seg button, .td .ms-seg button { overflow-wrap: anywhere; }
-.td-quality { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.td-quality button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 58px; padding: 7px 2px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.28); color: rgba(240,240,248,.74); font-size: 11px; font-weight: 750; line-height: 1.1; cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
-.td-quality i { display: flex; gap: 2px; height: 10px; align-items: flex-end; }
-.td-quality i::before { content: ""; width: calc(var(--n) * 5px); height: 4px; border-radius: 9px; background: linear-gradient(90deg, #38bdf8, #a78bfa); }
-.td-quality button:hover { color: #fff; border-color: rgba(167,139,250,.5); }
-.td-quality button.on { color: #fff; border-color: rgba(167,139,250,.95); background: linear-gradient(160deg, rgba(124,92,255,.5), rgba(56,189,248,.2)); box-shadow: 0 6px 20px rgba(124,92,255,.25); }
+.td-quality { display: grid; border-radius: 13px; border: 1px solid var(--line); background: rgba(0,0,0,.28); overflow: hidden; }
+.td-quality button { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 0; background: transparent; color: rgba(240,240,248,.82); text-align: left; cursor: pointer; transition: background .2s, color .2s; }
+.td-quality button + button { border-top: 1px solid rgba(255,255,255,.07); }
+.td-quality i { box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); }
+.td-quality b { display: block; font-size: 13.5px; font-weight: 750; line-height: 1.2; }
+.td-quality small { display: block; margin-top: 1px; color: var(--muted); font-size: 11.5px; line-height: 1.25; }
+.td-quality em { font-style: normal; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; color: rgba(240,240,248,.62); }
+.td-quality button:hover { background: rgba(255,255,255,.045); color: #fff; }
+.td-quality button.on { background: linear-gradient(90deg, rgba(124,92,255,.42), rgba(56,189,248,.14)); color: #fff; }
+.td-quality button.on i { border: 5px solid #fff; }
+.td-quality button.on em { color: #fff; }
+.td-quality button.on small { color: rgba(255,255,255,.76); }
+.td-quality button:focus-visible { outline-offset: -2px; }
 .td-formats { display: flex; flex-wrap: wrap; gap: 6px; }
 .td-formats button { min-height: 32px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.28); color: rgba(240,240,248,.78); font-size: 12px; font-weight: 800; letter-spacing: .02em; cursor: pointer; }
 .td-formats button:hover { color: #fff; border-color: rgba(167,139,250,.5); }
@@ -122,6 +129,5 @@
   .td-tag { left: 12px; top: 12px; }
   .td-samples { padding: 10px 12px; }
   .td-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .td-quality button { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .td-floor::after, .td-scan, .td-scan::before, .td-scan::after { animation: none; } }

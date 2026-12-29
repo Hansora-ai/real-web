@@ -1,5 +1,5 @@
 // Photo to 3D page. The server (netlify/functions/photo-to-3d.mjs) checks everything again, charges and refunds.
-import { TEXT, languageOf } from "./i18n.mjs?v=1";
+import { TEXT, languageOf } from "./i18n.mjs?v=2";
 import { PRICES } from "./prices.mjs?v=1";
 
 const LANG = languageOf(location.pathname);
@@ -22,17 +22,19 @@ const priceOf = () => PRICES[colourOf()][choice.quality];
 
 // ---------- choices ----------
 function radios(box, items, current, pick) {
-  box.replaceChildren(...items.map(({ value, label, bars, disabled }) => {
+  box.replaceChildren(...items.map(({ value, label, note, price, disabled }) => {
     const b = document.createElement("button");
     b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(value === current)); b.classList.toggle("on", value === current); b.disabled = Boolean(disabled); b.dataset.value = value;
-    if (bars) { const i = document.createElement("i"); i.style.setProperty("--n", bars); i.setAttribute("aria-hidden", "true"); b.append(i); }
-    b.append(label);
+    if (note) {
+      const dot = document.createElement("i"), text = document.createElement("span"), name = document.createElement("b"), small = document.createElement("small"), cost = document.createElement("em");
+      name.textContent = label; small.textContent = note; cost.textContent = `${price}⚡`; text.append(name, small); b.append(dot, text, cost);
+    } else b.append(label);
     b.onclick = () => { pick(value); renderForm(); box.querySelector(".on")?.focus({ preventScroll: true }); };
     return b;
   }));
 }
 function renderForm() {
-  radios($("td-quality"), QUALITIES.map((q, i) => ({ value: q, label: t(q), bars: i + 1 })), choice.quality, (v) => { choice.quality = v; });
+  radios($("td-quality"), QUALITIES.map((q) => ({ value: q, label: t(q), note: t(`q${q[0].toUpperCase()}${q.slice(1)}`), price: PRICES[colourOf()][q] })), choice.quality, (v) => { choice.quality = v; });
   const stl = choice.format === "stl";
   radios($("td-colour"), [{ value: "off", label: t("colOff") }, { value: "4k", label: "4K", disabled: stl }, { value: "8k", label: "8K", disabled: stl }], colourOf(), (v) => { choice.colour = v; });
   const fine = ["high", "xhigh", "ultra"].includes(choice.quality);
