@@ -51,6 +51,7 @@ export default async (request, context) => {
       automation: 'Automation',
       automationText: 'AI employee for your chats and calls',
       automationNew: 'New',
+      photoTo3d: 'Photo to 3D',
       trend: 'Trend',
       more: 'See more',
       closeModels: 'Close models menu',
@@ -76,6 +77,7 @@ export default async (request, context) => {
       automation: 'Ավտոմատացում',
       automationText: 'AI աշխատակից՝ չաթերի և զանգերի համար',
       automationNew: 'Նոր',
+      photoTo3d: 'Լուսանկարից 3D',
       trend: 'Թրենդ',
       more: 'Տեսնել ավելին',
       closeModels: 'Փակել մոդելների ընտրացանկը',
@@ -101,6 +103,7 @@ export default async (request, context) => {
       automation: 'Автоматизация',
       automationText: 'ИИ-сотрудник для чатов и звонков',
       automationNew: 'Новое',
+      photoTo3d: 'Фото в 3D',
       trend: 'Тренды',
       more: 'Смотреть ещё',
       closeModels: 'Закрыть меню моделей',
@@ -678,6 +681,7 @@ export default async (request, context) => {
         <svg class="hs-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg>
       </button>
       <div class="hs-feature-list" id="hs-feature-list">
+        <a href="${localizedPath('/photo-to-3d.html')}">${copy.photoTo3d}</a>
         <a href="${localizedPath('/motion-studio.html')}">Motion Studio</a>
         <a href="${localizedPath('/upscale.html?mode=image')}">Image upscale</a>
         <a href="${localizedPath('/expand.html?mode=angles')}">Full angles</a>

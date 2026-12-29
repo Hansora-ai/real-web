@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="utf-8" />
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07070c" />
+  <title data-i18n="title">Լուսանկարից 3D · Hansora AI</title>
+  <meta name="description" data-i18n-content="desc" content="Լուսանկարը դարձրեք գունավոր 3D մոդել։ Պտտեք այն բրաուզերում և ներբեռնեք GLB, USDZ, STL, OBJ, FBX կամ 3MF՝ խաղերի, AR-ի և 3D տպագրության համար։" />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/search-models-tailwind.css" />
+  <link rel="stylesheet" href="/header.css" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261208e" />
+  <link rel="stylesheet" href="/photo-to-3d/style.css?v=1" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="/header.js"></script>
+  <script type="module" src="/photo-to-3d/app.mjs?v=1"></script>
+</head>
+<body class="ms ms-ws td">
+  <div id="sharedHeader"></div>
+  <main class="ms-main">
+    <section class="ms-app">
+      <aside class="ms-panel">
+        <h2 class="ms-panel-title" data-i18n="create">Լուսանկարից 3D</h2>
+
+        <div class="ms-field" id="td-drop-field">
+          <label class="ms-drop" id="td-drop" tabindex="0">
+            <input type="file" id="td-file" accept="image/*" hidden />
+            <span class="ms-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+            <b data-i18n="dropTitle">Վերբեռնեք լուսանկար</b>
+            <span data-i18n="dropHint">JPG, PNG կամ WebP · մեկ առարկա՝ ամբողջությամբ կադրում</span>
+          </label>
+          <div class="td-photo" id="td-photo" hidden>
+            <img id="td-photo-img" alt="" />
+            <div class="td-photo-bar"><button type="button" id="td-replace" data-i18n="replace">Փոխել լուսանկարը</button><button type="button" id="td-remove" data-i18n="remove">Հեռացնել լուսանկարը</button></div>
+          </div>
+          <p class="ms-hint" data-i18n="rule">Առարկաների, ապրանքների, խաղալիքների և կերպարների համար։ Ոչ իրական մարդկանց լուսանկարների համար։</p>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="sidesTitle">Մյուս կողմերը</b><em data-i18n="optional">ըստ ցանկության</em></div>
+          <div class="td-sides" id="td-sides"></div>
+          <input type="file" id="td-side-file" accept="image/*" hidden />
+          <p class="ms-hint" data-i18n="sidesHint">Նույն առարկայի լուսանկարները մյուս կողմերից մոդելն ավելի ճշգրիտ են դարձնում։</p>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="quality">Որակ</b></div>
+          <div class="td-quality" id="td-quality" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="colours">Գույներ</b></div>
+          <div class="ms-seg" id="td-colour" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field" id="td-detail-field" hidden>
+          <div class="ms-field-head"><b data-i18n="detail">Մակերես</b></div>
+          <div class="ms-seg" id="td-detail" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="format">Ֆայլի ձևաչափ</b></div>
+          <div class="td-formats" id="td-format" role="radiogroup"></div>
+          <p class="ms-hint" id="td-format-hint"></p>
+        </div>
+
+        <div class="ms-field ms-go">
+          <div class="ms-price"><span data-i18n="price">Գին</span><b id="td-price">72⚡</b></div>
+          <button class="ms-btn ms-btn-primary" id="td-generate" type="button" disabled><svg viewBox="0 0 24 24"><path d="M12 3l8 4.600v8.800L12 21l-8-4.600V7.600zM4 7.600l8 4.600 8-4.600M12 12.2V21"/></svg><span id="td-generate-text" data-i18n="generate">Ստեղծել 3D մոդել</span></button>
+          <p class="ms-note ms-ok" id="td-note" role="status" hidden></p>
+          <p class="ms-error td-error" id="td-error" role="alert" hidden></p>
+        </div>
+      </aside>
+
+      <div class="ms-results">
+        <div class="ms-board">
+          <div class="ms-toolbar">
+            <h1><span data-i18n="h1a">Լուսանկարը դարձրեք</span> <span class="ms-grad" data-i18n="h1b">3D մոդել</span></h1>
+            <span class="ms-pill"><i></i><span data-i18n="pill">Նոր</span></span>
+          </div>
+          <div class="td-stage" id="td-stage">
+            <div class="td-floor" aria-hidden="true"></div>
+            <div class="td-view" id="td-view"></div>
+            <div class="td-load" id="td-load"><i></i><span id="td-load-text" data-i18n="loading">3D մոդելը բեռնվում է…</span></div>
+            <div class="td-tag" id="td-tag"><img id="td-tag-img" src="/photo-to-3d/samples/grandpa.webp" alt="" /><div><span id="td-tag-title" data-i18n="sample">Օրինակ</span><small id="td-tag-text"></small></div></div>
+            <div class="td-tools" id="td-tools" hidden>
+              <a id="td-full" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span data-i18n="full">Ամբողջ էկրանով</span></a>
+              <a id="td-download" class="main"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19h14"/></svg><span data-i18n="download">Ներբեռնել</span></a>
+            </div>
+            <p class="td-drag-note" id="td-drag-note" data-i18n="drag">Քաշեք՝ պտտելու համար · ոլորեք կամ մոտեցրեք մատներով</p>
+            <div class="td-make" id="td-make" hidden>
+              <div class="td-scan"><img id="td-make-img" alt="" /></div>
+              <div class="td-steps" role="status"><h2 data-i18n="working">Ստեղծում ենք ձեր 3D մոդելը</h2>
+                <ol id="td-steps"><li data-i18n="s1">Ուսումնասիրում ենք լուսանկարը</li><li data-i18n="s2">Կառուցում ենք ձևը</li><li data-i18n="s3" id="td-step-colour">Ավելացնում ենք գույները</li><li data-i18n="s4">Պահպանում ենք մոդելը</li></ol>
+                <time id="td-clock"></time>
+                <p data-i18n="waitNote">Սովորաբար տևում է 2–5 րոպե։ Կարող եք փակել էջը, մոդելը կպահպանվի ձեր հաշվում։</p>
+              </div>
+            </div>
+          </div>
+          <div class="td-samples" id="td-samples"><b data-i18n="tryIt">Տեսեք օրինակները</b></div>
+        </div>
+
+        <div class="ms-board td-mine">
+          <div class="td-mine-head"><h2 data-i18n="mine">Ձեր 3D մոդելները</h2><span data-i18n="mineHint">Սեղմեք մոդելի վրա՝ պտտելու կամ ներբեռնելու համար։</span></div>
+          <div class="ms-empty" id="td-empty"><b data-i18n="emptyTitle">Այստեղ կհայտնվեն ձեր 3D մոդելները</b><p id="td-empty-text" data-i18n="emptyText">Վերբեռնեք լուսանկար և սեղմեք «Ստեղծել 3D մոդել»։</p></div>
+          <div class="td-grid" id="td-grid"></div>
+        </div>
+
+        <section class="ms-how">
+          <div><span>1</span><b data-i18n="how1t">Վերբեռնեք լուսանկար</b><p data-i18n="how1">Մեկ հստակ լուսանկարը բավական է։ Ավելացրեք մյուս կողմերը, եթե ունեք։</p></div>
+          <div><span>2</span><b data-i18n="how2t">AI-ը կառուցում է 3D-ն</b><p data-i18n="how2">Ձևն ու գույները, նաև այն կողմերի համար, որոնք լուսանկարում չեն երևում։</p></div>
+          <div><span>3</span><b data-i18n="how3t">Օգտագործեք ամենուր</b><p data-i18n="how3">Ներբեռնեք խաղերի, AR-ի, կայքերի, անիմացիայի կամ 3D տպագրության համար։</p></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
