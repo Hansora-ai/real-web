@@ -136,6 +136,7 @@ async function generate() {
     else showError(t(ERRORS[error.code] || "failed"));
   } finally { starting = false; renderForm(); }
 }
+let returned = false; // set once the visitor's last model was put back on the stage, or they chose something themselves
 function poll(delay) { clearTimeout(pollTimer); pollTimer = setTimeout(loadRuns, delay); }
 async function loadRuns() {
   const auth = await token();
@@ -146,6 +147,10 @@ async function loadRuns() {
   // A model that has just started may not be in the list yet.
   const fresh = runs.filter((r) => r.status === "working" && Date.now() - Date.parse(r.created_at) < 60000 && !next.some((n) => n.run_id === r.run_id));
   runs = [...fresh, ...next];
+  // Back after closing the tab: the model being created, or one that finished in the meantime, is on the stage again.
+  const last = runs.find((r) => r.status === "working") || (runs[0]?.status === "done" && Date.now() - Date.parse(runs[0].created_at) < 30 * 60000 ? runs[0] : null);
+  if (!returned && !shown && !starting && last) show(last);
+  returned = true;
   if (shown) {
     const now = runs.find((r) => r.run_id === shown.run_id);
     if (now && now.status !== shown.status) {
@@ -244,7 +249,7 @@ zone.addEventListener("drop", (e) => addPhoto("front", [...e.dataTransfer.files]
 $("td-samples").append(...SAMPLES.map((name) => {
   const b = document.createElement("button"); b.type = "button"; b.dataset.name = name;
   const img = document.createElement("img"); img.src = `/photo-to-3d/samples/${name}.webp`; img.alt = ""; b.append(img, t(name));
-  b.onclick = () => { showSample(name); renderRuns(); };
+  b.onclick = () => { returned = true; showSample(name); renderRuns(); };
   return b;
 }));
 renderPhotos();
