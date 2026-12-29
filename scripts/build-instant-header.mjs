@@ -51,7 +51,7 @@ export function barMarkup(headerJs, language) {
     LOGO_URL: between(headerJs, "const LOGO_URL = '", "'"),
     FEEDBACK_LABEL: new Function(`return {${between(headerJs, 'const FEEDBACK_LABEL = {', '}')}}`)(),
     CURRENT_LANGUAGE: language,
-    IMAGE_MENU_MODELS: [], IMAGE_MENU_TOOLS: [], VIDEO_MENU_ITEMS: [], FEATURE_MENU_ITEMS: [], AUDIO_MENU_ITEMS: [], PROMPT_BUILDER_TOOL: null,
+    IMAGE_MENU_MODELS: [], IMAGE_MENU_TOOLS: [], VIDEO_MENU_ITEMS: [], FEATURE_MENU_ITEMS: [], AUDIO_MENU_ITEMS: [], PROMPT_BUILDER_TOOL: null, PHOTO_TO_3D_TOOL: null,
     cachedLoggedIn: false, cachedCredits: '0', cachedAvatar: '',
   };
   const html = new Function(...Object.keys(scope), `return \`${template}\``)(...Object.values(scope));

@@ -583,7 +583,6 @@
 
   const FEATURE_MENU_ITEMS = [
     { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Transform video characters' },
-    PHOTO_TO_3D_TOOL,
     MOTION_STUDIO_TOOL,
     CAPTION_STUDIO_TOOL,
     { label: 'Video upscale', href: '/upscale.html?mode=video', icon: 'VU', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/25.png', note: 'Increase video quality' },
@@ -3157,7 +3156,7 @@
               label: copy('featureMenu'),
               className: 'hansora-mega-wide hansora-mega-features',
               sections: [
-                { title: copy('imageTools'), items: [...IMAGE_MENU_TOOLS, PROMPT_BUILDER_TOOL] },
+                { title: copy('imageTools'), items: [PHOTO_TO_3D_TOOL, ...IMAGE_MENU_TOOLS, PROMPT_BUILDER_TOOL] },
                 { title: copy('videoAudioTools'), items: FEATURE_MENU_ITEMS },
               ]
             })}
