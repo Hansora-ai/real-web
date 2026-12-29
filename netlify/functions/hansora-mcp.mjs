@@ -1656,7 +1656,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     title: 'Read a product page',
     description: 'Reads a public product or business web page the user gave: the product name, brand, description and up to four product photos, saved as links the video models accept (photos). Use the photos as image_urls in create_generation.',
     inputSchema: z.object({ url: z.string().min(4).max(2000).describe('The web page link the user gave.') }),
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   }, async ({ url }) => {
     try {
       const page = await readProductPage(/^https?:\/\//i.test(url) ? url : `https://${url}`);
