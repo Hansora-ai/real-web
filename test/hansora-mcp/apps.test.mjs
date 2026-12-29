@@ -13,7 +13,7 @@ test('Hansora AI (/mcp) shows ChatGPT exactly what it showed before the apps wer
   // JSON ChatGPT receives (the in-memory connection used here passes objects, so it is compared as JSON).
   assert.equal(JSON.stringify(await appSurface('https://hansora.co/mcp'), null, 2) + '\n', readFileSync(new URL('./fixtures/main-app-surface.json', import.meta.url), 'utf8'));
   assert.equal(BEFORE.serverInfo.name, 'Hansora AI');
-  assert.equal(BEFORE.tools.length, 16);
+  assert.equal(BEFORE.tools.length, 18);
 });
 
 test('an address that belongs to no app is served as Hansora AI', async () => {
