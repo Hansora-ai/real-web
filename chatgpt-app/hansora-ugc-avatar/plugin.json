@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hansora-ugc-avatar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AI UGC video maker: an AI presenter talks to the camera about your product, like a creator's review, in the language you choose.",
   "author": {
     "name": "Hansora",

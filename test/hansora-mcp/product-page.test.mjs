@@ -46,3 +46,14 @@ test('read_product_page saves the photos it can read and skips the rest', async 
   assert.deepEqual(page.photos, ['https://storage.example.com/saved-1.jpg']);
   assert.deepEqual(stored, ['image/jpeg']);
 });
+
+test('read_product_page is not marked read-only: it saves copies of the photos (OpenAI review 6.3)', async () => {
+  const { appSurface } = await import('./app-surface.mjs');
+  for (const path of ['/ads/app/mcp', '/ugc/app/mcp']) {
+    const tool = (await appSurface(`https://hansora.co${path}`)).tools.find((item) => item.name === 'read_product_page');
+    assert.ok(tool, path);
+    assert.deepEqual(
+      { readOnlyHint: tool.annotations.readOnlyHint, destructiveHint: tool.annotations.destructiveHint, openWorldHint: tool.annotations.openWorldHint },
+      { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, path);
+  }
+});

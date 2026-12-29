@@ -1656,7 +1656,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     title: 'Read a product page',
     description: 'Reads a public product or business web page the user gave: the product name, brand, description and up to four product photos, saved as links the video models accept (photos). Use the photos as image_urls in create_generation.',
     inputSchema: z.object({ url: z.string().min(4).max(2000).describe('The web page link the user gave.') }),
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   }, async ({ url }) => {
     try {
       const page = await readProductPage(/^https?:\/\//i.test(url) ? url : `https://${url}`);
@@ -2771,7 +2771,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === EDIT_SOURCE && await editRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === THREE_D_SOURCE && !generation.result_url && await check3dRun({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
-      if (generation?.meta?.source === PRODUCTION_SOURCE && !generation.result_url && await production.nudge({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
+      // Read only: a finished piece that still waits for its mix is picked up by audio-production-sweep (every minute).
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
