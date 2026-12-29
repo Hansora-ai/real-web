@@ -378,6 +378,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
 
     function mediaKind(url, row){
       const meta = parseMeta(row.meta);
+      if (meta.source === 'photo-to-3d' && meta.preview_url) return '3d';
       const hint = [
         meta.media_type, meta.mediaType, meta.type, meta.mime_type, meta.mimeType,
         meta.file_type, meta.fileType, meta.file_name, meta.fileName,
@@ -532,9 +533,16 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       return ok;
     }
 
-    function renderMedia(url, kind, title, preview){
+    function renderMedia(url, kind, title, preview, row){
       const safeUrl = escapeHtml(url);
       const safeTitle = escapeHtml(title);
+      if (kind === '3d') {
+        const meta = parseMeta(row && row.meta);
+        const viewer = '/3d-viewer.html?' + new URLSearchParams({ url: meta.preview_url, download: url, format: meta.file_format || '' });
+        return preview
+          ? `<iframe src="${escapeHtml(viewer)}" title="${safeTitle}" style="width:100%;height:100%;min-height:min(70vh,560px);border:0;border-radius:12px"></iframe>`
+          : `<div class="media-box"><img src="${escapeHtml(meta.photo_url || '/media/features/photo-to-3d.webp')}" alt="${safeTitle}" loading="lazy" decoding="async" /><div class="video-badge">3D</div></div>`;
+      }
       if (kind === 'audio') {
         if (preview) {
           return `<div class="preview-audio"><div><div class="audio-disc"></div><h2 class="text-xl font-black safe-name">${safeTitle}</h2><audio src="${safeUrl}" controls autoplay preload="auto"></audio></div></div>`;
@@ -669,7 +677,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       if (!host) return;
       host.innerHTML = '';
       if (kind === 'image') addPreviewAction(host, 'create-video', 'Create Video', row, url, kind);
-      addPreviewAction(host, 'recreate', 'Recreate', row, url, kind);
+      if (kind !== '3d') addPreviewAction(host, 'recreate', 'Recreate', row, url, kind);
       addPreviewAction(host, 'download', 'Download', row, url, kind);
       addDeleteAction(host, row);
     }
@@ -742,7 +750,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
             </div>
             <span class="status-dot ${failed ? 'failed' : processing ? 'processing' : ''}"></span>
           </div>
-          ${failed ? `<div class="media-box file-box failed-box"><div><div class="failed-icon">!</div><div>Failed</div></div></div>` : processing ? `<div class="media-box file-box processing-box"><div><div class="processing-spinner" aria-hidden="true"></div><div class="font-black">Processing…</div><div class="processing-note">Your generation is still running</div></div></div>` : renderMedia(url, kind, title, false)}
+          ${failed ? `<div class="media-box file-box failed-box"><div><div class="failed-icon">!</div><div>Failed</div></div></div>` : processing ? `<div class="media-box file-box processing-box"><div><div class="processing-spinner" aria-hidden="true"></div><div class="font-black">Processing…</div><div class="processing-note">Your generation is still running</div></div></div>` : renderMedia(url, kind, title, false, row)}
           <div class="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
             <span>${escapeHtml(created)}</span>
             <span>${escapeHtml(kind)}</span>
@@ -888,7 +896,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       const created = row.created_at ? new Date(row.created_at).toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'}) : '-';
       $('previewContent').innerHTML = `
         <div class="preview-layout">
-          <div class="preview-media-pane">${renderMedia(url, kind, title, true)}</div>
+          <div class="preview-media-pane">${renderMedia(url, kind, title, true, row)}</div>
           <aside class="preview-side">
             <div class="preview-head">
               <div class="preview-avatar"></div>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+<!-- OpenAI Ads pixel (ads in ChatGPT). Conversion events: /oai-ads.js -->
+<script>
+(function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments);};q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);})(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");
+oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
+</script>
+<script defer src="/oai-ads.js"></script>
+
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07070c" />
+  <title data-i18n="title">Photo to 3D · Hansora AI</title>
+  <meta name="description" data-i18n-content="desc" content="Turn a photo into a 3D model with colours. Turn it in your browser and download GLB, USDZ, STL, OBJ, FBX or 3MF for games, AR and 3D printing." />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/search-models-tailwind.css" />
+  <link rel="stylesheet" href="/header.css" />
+  <link rel="stylesheet" href="/motion-studio/studio.css?v=20261208e" />
+  <link rel="stylesheet" href="/photo-to-3d/style.css?v=2" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="/header.js"></script>
+  <script type="module" src="/photo-to-3d/app.mjs?v=2"></script>
+</head>
+<body class="ms ms-ws td">
+  <div id="sharedHeader"></div>
+  <main class="ms-main">
+    <section class="ms-app">
+      <aside class="ms-panel">
+        <h2 class="ms-panel-title" data-i18n="create">Photo to 3D</h2>
+
+        <div class="ms-field" id="td-drop-field">
+          <label class="ms-drop" id="td-drop" tabindex="0">
+            <input type="file" id="td-file" accept="image/*" hidden />
+            <span class="ms-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+            <b data-i18n="dropTitle">Upload a photo</b>
+            <span data-i18n="dropHint">JPG, PNG or WebP · one object, all of it in the picture</span>
+          </label>
+          <div class="td-photo" id="td-photo" hidden>
+            <img id="td-photo-img" alt="" />
+            <div class="td-photo-bar"><button type="button" id="td-replace" data-i18n="replace">Change photo</button><button type="button" id="td-remove" data-i18n="remove">Remove photo</button></div>
+          </div>
+          <p class="ms-hint" data-i18n="rule">For objects, products, toys and characters. Not for photos of real people.</p>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="sidesTitle">More sides</b><em data-i18n="optional">optional</em></div>
+          <div class="td-sides" id="td-sides"></div>
+          <input type="file" id="td-side-file" accept="image/*" hidden />
+          <p class="ms-hint" data-i18n="sidesHint">Photos of the same object from other sides make the model more exact.</p>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="quality">Quality</b></div>
+          <div class="td-quality" id="td-quality" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="colours">Colours</b></div>
+          <div class="ms-seg" id="td-colour" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field" id="td-detail-field" hidden>
+          <div class="ms-field-head"><b data-i18n="detail">Surface</b></div>
+          <div class="ms-seg" id="td-detail" role="radiogroup"></div>
+        </div>
+
+        <div class="ms-field">
+          <div class="ms-field-head"><b data-i18n="format">File format</b></div>
+          <div class="td-formats" id="td-format" role="radiogroup"></div>
+          <p class="ms-hint" id="td-format-hint"></p>
+        </div>
+
+        <div class="ms-field ms-go">
+          <div class="ms-price"><span data-i18n="price">Price</span><b id="td-price">72⚡</b></div>
+          <button class="ms-btn ms-btn-primary" id="td-generate" type="button" disabled><svg viewBox="0 0 24 24"><path d="M12 3l8 4.600v8.800L12 21l-8-4.600V7.600zM4 7.600l8 4.600 8-4.600M12 12.2V21"/></svg><span id="td-generate-text" data-i18n="generate">Create 3D model</span></button>
+          <p class="ms-note ms-ok" id="td-note" role="status" hidden></p>
+          <p class="ms-error td-error" id="td-error" role="alert" hidden></p>
+        </div>
+      </aside>
+
+      <div class="ms-results">
+        <div class="ms-board">
+          <div class="ms-toolbar">
+            <h1><span data-i18n="h1a">Turn a photo into a</span> <span class="ms-grad" data-i18n="h1b">3D model</span></h1>
+            <span class="ms-pill"><i></i><span data-i18n="pill">New</span></span>
+          </div>
+          <div class="td-stage" id="td-stage">
+            <div class="td-floor" aria-hidden="true"></div>
+            <div class="td-view" id="td-view"></div>
+            <div class="td-load" id="td-load"><i></i><span id="td-load-text" data-i18n="loading">Loading 3D model…</span></div>
+            <div class="td-tag" id="td-tag"><img id="td-tag-img" src="/photo-to-3d/samples/grandpa.webp" alt="" /><div><span id="td-tag-title" data-i18n="sample">Example</span><small id="td-tag-text"></small></div></div>
+            <div class="td-tools" id="td-tools" hidden>
+              <a id="td-full" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span data-i18n="full">Full screen</span></a>
+              <a id="td-download" class="main"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19h14"/></svg><span data-i18n="download">Download</span></a>
+            </div>
+            <p class="td-drag-note" id="td-drag-note" data-i18n="drag">Drag to turn · scroll or pinch to zoom</p>
+            <div class="td-make" id="td-make" hidden>
+              <div class="td-scan"><img id="td-make-img" alt="" /></div>
+              <div class="td-steps" role="status"><h2 data-i18n="working">Creating your 3D model</h2>
+                <ol id="td-steps"><li data-i18n="s1">Studying your photo</li><li data-i18n="s2">Building the shape</li><li data-i18n="s3" id="td-step-colour">Painting the colours</li><li data-i18n="s4">Saving your model</li></ol>
+                <time id="td-clock"></time>
+                <p data-i18n="waitNote">It usually takes 2 to 5 minutes. You can leave this page, your model is saved in your account.</p>
+              </div>
+            </div>
+          </div>
+          <div class="td-samples" id="td-samples"><b data-i18n="tryIt">Try an example</b></div>
+        </div>
+
+        <div class="ms-board td-mine">
+          <div class="td-mine-head"><h2 data-i18n="mine">Your 3D models</h2><span data-i18n="mineHint">Click one to turn it or download it.</span></div>
+          <div class="ms-empty" id="td-empty"><b data-i18n="emptyTitle">Your 3D models appear here</b><p id="td-empty-text" data-i18n="emptyText">Upload a photo and press “Create 3D model”.</p></div>
+          <div class="td-grid" id="td-grid"></div>
+        </div>
+
+        <section class="ms-how">
+          <div><span>1</span><b data-i18n="how1t">Upload a photo</b><p data-i18n="how1">One clear photo is enough. Add other sides if you have them.</p></div>
+          <div><span>2</span><b data-i18n="how2t">AI builds it in 3D</b><p data-i18n="how2">Shape and colours, also for the sides the photo does not show.</p></div>
+          <div><span>3</span><b data-i18n="how3t">Use it anywhere</b><p data-i18n="how3">Download it for games, AR, websites, animation or 3D printing.</p></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

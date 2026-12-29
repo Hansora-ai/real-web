@@ -569,8 +569,21 @@
     badge: 'NEW'
   };
 
+  const PHOTO_TO_3D_COPY = {
+    en: { label: 'Photo to 3D', note: 'Turn a photo into a 3D model' },
+    ru: { label: 'Фото в 3D', note: 'Превратите фото в 3D-модель' },
+    hy: { label: 'Լուսանկարից 3D', note: 'Լուսանկարը դարձրեք 3D մոդել' }
+  };
+  const PHOTO_TO_3D_TOOL = {
+    ...PHOTO_TO_3D_COPY[CURRENT_LANGUAGE],
+    href: '/photo-to-3d.html',
+    logoUrl: '/icons/photo-to-3d.svg',
+    badge: 'NEW'
+  };
+
   const FEATURE_MENU_ITEMS = [
     { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Transform video characters' },
+    PHOTO_TO_3D_TOOL,
     MOTION_STUDIO_TOOL,
     CAPTION_STUDIO_TOOL,
     { label: 'Video upscale', href: '/upscale.html?mode=video', icon: 'VU', logoUrl: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/website%20content/LOGOS/25.png', note: 'Increase video quality' },

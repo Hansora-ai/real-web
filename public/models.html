@@ -300,6 +300,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
 
     const FEATURES = fromHeaderItems([
       { label: 'Henshin', href: '/henshin.html', logoUrl: '/icons/henshin.svg', note: 'Transform video characters' },
+      { label: 'Photo to 3D', href: '/photo-to-3d.html', logoUrl: '/icons/photo-to-3d.svg', note: 'Turn a photo into a 3D model' },
       { label: 'Motion Studio', href: '/motion-studio.html', logoUrl: '/icons/motion-studio.svg', note: 'AI adds animations to your video' },
       { label: 'Caption & Montage', href: '/caption-studio.html', logoUrl: '/icons/caption-studio.svg', note: 'Add captions and edit videos' },
       { label: 'Video Edit', href: '/henshin.html?mode=edit', logo: 22, note: 'Change anything in a video' },
@@ -321,11 +322,11 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       { label: 'Song Creation', href: '/audio.html?tool=song-creation', logo: 20, note: 'Full songs from a prompt' }
     ], 'audio', 9);
 
-    const MX_TAGS = { 'seedance26': 'NEW', 'seedance26-flash': 'NEW', 'nano-banana-3': 'NEW', 'seedance25': 'TOP', 'seedream-5-5': 'NEW', 'happywan': 'NEW', 'magi-2': 'NEW', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-6': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
+    const MX_TAGS = { 'Photo to 3D': 'NEW', 'seedance26': 'NEW', 'seedance26-flash': 'NEW', 'nano-banana-3': 'NEW', 'seedance25': 'TOP', 'seedream-5-5': 'NEW', 'happywan': 'NEW', 'magi-2': 'NEW', 'kling40': 'HOT', 'henshin': 'TOP', 'gpt-image-2-6': 'NEW', 'kling-3': 'HOT', 'nano-banana-pro': 'HOT', 'veo31': 'HOT' };
 
     function tile(m) {
       const dataModel = m.id ? ` data-hansora-model="${m.id}"` : '';
-      const tag = MX_TAGS[m.id] ? `<span class="mx-tag mx-tag-${MX_TAGS[m.id].toLowerCase()}">${MX_TAGS[m.id]}</span>` : '';
+      const mark = MX_TAGS[m.id || m.name]; const tag = mark ? `<span class="mx-tag mx-tag-${mark.toLowerCase()}">${mark}</span>` : '';
       const pic = `<span class="mx-thumb mx-icon"><img src="${m.logo}" alt="" loading="lazy" decoding="async" /></span>`;
       return `
         <a href="${m.href}" data-model-link="1"${dataModel} data-name="${m.name.toLowerCase()}" class="model-name-card mx-card mx-row">
