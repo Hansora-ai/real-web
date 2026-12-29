@@ -2771,7 +2771,7 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
       if (generation?.meta?.source === 'motion-studio' && generation.meta.remote && await motionRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === EDIT_SOURCE && await editRefundIfStuck({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
       if (generation?.meta?.source === THREE_D_SOURCE && !generation.result_url && await check3dRun({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
-      if (generation?.meta?.source === PRODUCTION_SOURCE && !generation.result_url && await production.nudge({ ...generation, user_id: userId }).catch(() => null)) generation = (await getGeneration(userId, run_id)) || generation;
+      // Read only: a finished piece that still waits for its mix is picked up by audio-production-sweep (every minute).
       if (!generation) {
         const starting = startingRun(run_id);
         return starting ? jsonText(starting) : toolError(new Error('generation_not_found'));
