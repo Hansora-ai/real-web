@@ -7,7 +7,7 @@ import { notifyOwner } from '../../lib/automation/notify.mjs';
 import { prepareConversationActions } from '../../lib/automation/tools.mjs';
 import { keepTyping } from '../../lib/automation/typing.mjs';
 import { flagFailedReply } from '../../lib/automation/failure.mjs';
-import { buildConversationContext, loadConversationMemory } from '../../lib/automation/history.mjs';
+import { NO_WORDS, buildConversationContext, loadConversationMemory } from '../../lib/automation/history.mjs';
 import { ensureAgentUpToDate } from '../../lib/automation/agent-sync.mjs';
 import { mediaFallback, mediaMessage, understandMedia } from '../../lib/automation/media.mjs';
 import { matchProductPhoto } from '../../lib/automation/product-match.mjs';
@@ -124,7 +124,7 @@ export async function handler(event) {
       if (understood) aiText = understood.aiText;
       await serviceUpdate('automation_messages', `id=eq.${inbound.id}`, { content: understood?.content || shown, metadata: { sender_id: customerId, conversation_id: conversationId, media_pending: false, ...(media?.mediaPath ? { media_path: media.mediaPath, media_mime: media.mimeType } : {}) } }).catch(() => null);
       if (understood) await serviceUpdate('automation_conversations', `id=eq.${conversation.id}`, { last_message_preview: understood.content.slice(0, 1000) }).catch(() => null);
-    } else if (message.type === 'SHARE_POST') aiText = message.text || 'What about this TikTok post?';
+    } else if (message.type === 'SHARE_POST') aiText = message.text || '[A shared TikTok post, sent without words]';
     if (!aiWillReply && connection?.status === 'connected') await sendWaitingNote({ businessId, conversation, settings, provider: 'tiktok', send: text => sendTikTokText({ ...send, text }) });
     if (!aiWillReply || !String(aiText || '').trim()) { await markProcessed(webhook.id, businessId); return json(200, { ok: true, ai_skipped: true }); }
 
@@ -136,7 +136,7 @@ export async function handler(event) {
     const aiResource = take(await aiResourceP); const affordable = take(await affordableP);
     if (!aiResource) throw new Error('ai_provider_agent_not_ready');
     if (!affordable.ok) { pendingReply = null; await handleOutOfCredits({ businessId, conversationId: conversation.id, channel: 'TikTok', customer: customerName, notifyOwner }); await markProcessed(webhook.id, businessId); return json(200, { ok: true, out_of_credits: true }); }
-    const mediaNote = understood ? understood.note : message.type === 'SHARE_POST' ? `The customer shared a TikTok post${message.postUrl ? ` (${message.postUrl})` : ''}. You cannot watch it; ask what they would like to know about it if it is not clear.` : (!message.text && message.type !== 'TEXT' ? 'The latest customer message is a sticker or another item you cannot open. Do not pretend to know its contents; ask the customer to describe it in text if needed.' : '');
+    const mediaNote = understood ? understood.note : message.type === 'SHARE_POST' ? `The customer shared a TikTok post${message.postUrl ? ` (${message.postUrl})` : ''}.${message.text ? '' : ` ${NO_WORDS}`} You cannot watch it; ask what they would like to know about it if it is not clear.` : (!message.text && message.type !== 'TEXT' ? 'The latest customer message is a sticker or another item you cannot open. Do not pretend to know its contents; ask the customer to describe it in text if needed.' : '');
     const context = buildConversationContext({ intro: ['Continue this TikTok direct message conversation. Keep the reply concise.', actions.contextLine, mediaNote].filter(Boolean), memory: liveMemory, after: [actions.liveBrief, pendingQuestions] });
     const generated = await generateAutomationReply({ businessId, rulesHash: aiResource.safe_config?.rules_hash || null, providerResourceId: aiResource.provider_resource_id, text: aiText, context, channel: 'tiktok', onToolCall: actions.onToolCall, checkTimes: actions.checkTimes, knownTimes: actions.knownTimes });
     const handedOff = generated.toolCalls?.some(call => call.name === 'handoff_to_human' && call.ok);
