@@ -14,6 +14,7 @@ import { VIDEO_SIZES, imageFactorFor, normalizeSize, sizesFor } from '../../lib/
 import { startRemoteRun, measureVideo, remoteConfigured, ownFile as ownMotionFile, priceFor as motionPrice, refundIfStuck as motionRefundIfStuck } from '../../lib/motion-studio/remote.mjs';
 import { quoteEdit, startEdit, editorConfigured, refundIfStuck as editRefundIfStuck, WORK_FIELDS as EDIT_WORK_FIELDS, ASPECT_CHOICES as EDIT_ASPECTS, SOURCE as EDIT_SOURCE, MODEL_ID as EDIT_MODEL_ID, MODEL_NAME as EDIT_MODEL_NAME } from '../../lib/video-editor/remote.mjs';
 import { MAX_INPUT_SECONDS as EDIT_MAX_SECONDS, MAX_CLIPS as EDIT_MAX_CLIPS } from '../../lib/video-editor/plan.mjs';
+import { newUploadLink as new3dUploadLink, readUpload as read3dUpload, viewerUrl as threeDViewerUrl } from '../../lib/photo-to-3d/upload-link.mjs';
 import { quote as quote3d, start as start3d, checkRun as check3dRun, configured as threeDConfigured, WORK_FIELDS as THREE_D_WORK_FIELDS, SOURCE as THREE_D_SOURCE, MODEL_ID as THREE_D_MODEL_ID, MODEL_NAME as THREE_D_MODEL_NAME } from '../../lib/photo-to-3d/run.mjs';
 import { plan as productionPlan, partPayload as productionPartPayload, KINDS as PRODUCTION_KINDS, NAMES as PRODUCTION_NAMES, VOICES as PRODUCTION_VOICES, SOURCE as PRODUCTION_SOURCE } from '../../lib/audio-production/plan.mjs';
 import production from '../../lib/audio-production/finish.cjs';
@@ -1833,6 +1834,71 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
     } catch (error) { return toolError(error); }
   });
 
+  // Photo to 3D in Claude (lib/hansora-mcp/apps.mjs CLAUDE_PHOTO_TO_3D): the photos come from a private upload page.
+  server.registerTool('open_3d_upload', {
+    title: 'Get a private link to upload photos for a 3D model',
+    description: 'Gives a private hansora.co link (valid for 2 hours) where the user uploads 1 to 6 photos of one object for a 3D model: the front first, other sides optional. Nothing is saved or charged by this call. Give the user the link, and when they say they uploaded, call quote_3d_upload with the upload_id.',
+    inputSchema: z.object({}),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  }, async () => {
+    try {
+      if (!threeDConfigured()) return threeDProblem('unavailable', threeDMessage({ error: 'unavailable' }));
+      const link = new3dUploadLink(userId);
+      return jsonText({
+        ok: true, ...link,
+        next_step: `Give the user this link as a clickable link: ${link.upload_url} . On it they choose the photos (the front first) and press Upload. When they say they have uploaded, call quote_3d_upload with upload_id ${link.upload_id} and their choices. The link works for 2 hours.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('quote_3d_upload', {
+    title: 'Price a 3D model from the uploaded photos',
+    description: `Reads the photos the user uploaded on the private link from open_3d_upload and returns the exact price in credits for their choices, with a file_ref for start_3d_model. Nothing is charged. Choices: quality (${THREE_D_QUALITIES.join(', ')}; default medium), texture (colours from the photo, default true), texture_resolution (${THREE_D_TEXTURES.join(' or ')}, default 4k), file_format (${THREE_D_FORMATS.join(', ')}; default glb), detail (${THREE_D_DETAILS.join(' or ')}, only from high quality up). Only for objects, never 3D models of real people.`,
+    inputSchema: z.object({
+      upload_id: z.string().min(8).max(64).describe('The upload_id from open_3d_upload.'),
+      quality: z.string().max(20).nullish().describe(`Shape detail: ${THREE_D_QUALITIES.join(', ')} (default medium).`),
+      texture: z.union([z.boolean(), z.string().max(10)]).nullish().describe('Colours from the photo (default true). false gives a plain shape and costs less.'),
+      texture_resolution: z.string().max(10).nullish().describe(`Colour sharpness when texture is on: ${THREE_D_TEXTURES.join(' or ')} (default 4k).`),
+      file_format: z.string().max(10).nullish().describe(`${THREE_D_FORMATS.join(', ')} (default glb; stl has no colours).`),
+      detail: z.string().max(10).nullish().describe(`Only from high quality up: ${THREE_D_DETAILS.join(' or ')}. Leave out otherwise.`)
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }, async (input) => {
+    try {
+      if (!threeDConfigured()) return threeDProblem('unavailable', threeDMessage({ error: 'unavailable' }));
+      const upload = await read3dUpload(userId, input.upload_id);
+      if (!upload.ok) return jsonText({ ok: false, error: 'not_uploaded', charged: false, next_step: 'The photos are not uploaded yet. Ask the user to choose the photos on the upload link and press Upload, then call quote_3d_upload again. If the link expired, call open_3d_upload for a new one.' });
+      const quoted = quote3d({ photoUrls: upload.photoUrls, views: upload.views, choices: { quality: input.quality, texture: input.texture, texture_resolution: input.texture_resolution, file_format: input.file_format, detail: input.detail } });
+      if (!quoted.ok) return threeDProblem(quoted.error, threeDMessage(quoted), quoted);
+      const notes = quoted.notes.map((note) => THREE_D_NOTES[note]).filter(Boolean);
+      return jsonText({
+        ok: true, charged: false, file_ref: quoted.file_ref, credits: quoted.credits, photos: quoted.views.length, views: quoted.views, choices: quoted.options, summary: quoted.summary,
+        ...(notes.length ? { notes } : {}),
+        next_step: `Nothing was charged yet. Tell the user in one short line that this 3D model (${quoted.summary}, from ${quoted.views.length} ${quoted.views.length === 1 ? 'photo' : 'photos'}) costs ${quoted.credits} credits${notes.length ? ` (${notes.join(' ')})` : ''}, that they can change quality, colours or format, and ask if they want to go ahead. When they agree, call start_3d_model with this file_ref and credits ${quoted.credits}.`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('get_3d_model', {
+    title: 'Check a 3D model',
+    description: 'Says whether the 3D model started with start_3d_model is ready, and when it is, gives a link to turn it in a 3D viewer in the browser and a download link.',
+    inputSchema: z.object({ run_id: z.string().min(1).max(200).describe('The run_id from start_3d_model.') }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  }, async ({ run_id }) => {
+    try {
+      const row = await getGeneration(userId, run_id);
+      if (!row || row.meta?.source !== THREE_D_SOURCE) return jsonText({ ok: false, error: 'not_found', next_step: 'No 3D model with this run_id was found for this account.' });
+      const status = row.meta?.status;
+      if (status === 'failed') return jsonText({ ok: true, status: 'failed', refunded: row.meta?.refunded === true, next_step: 'The 3D model could not be made and the credits were given back. Offer to try again, for example with a clearer photo of the front.' });
+      const viewer = status === 'done' ? threeDViewerUrl(row) : '';
+      if (!viewer) return jsonText({ ok: true, status: 'working', next_step: 'Still being made; it usually takes a few minutes. Tell the user, and check again when they ask.' });
+      return jsonText({
+        ok: true, status: 'ready', viewer_url: viewer, download_url: row.result_url, file_format: row.meta?.file_format || '',
+        next_step: `The 3D model is ready. Give the user both as clickable links: the viewer, where they turn it in the browser (${viewer}), and the download (${row.result_url}).`
+      });
+    } catch (error) { return toolError(error); }
+  });
+
   server.registerTool('start_3d_model', {
     title: 'Make the 3D model with Hansora',
     description: 'Starts the 3D model the user agreed to, with the file_ref and credits from quote_3d_model. The card shows the progress and then the 3D model, which the user can turn, open in a full 3D viewer and download (usually a few minutes).',
@@ -2924,4 +2990,4 @@ export default async function hansoraMcp(request, context) {
 // /video-editor/app/mcp Hansora Video Editor and /photo-to-3d/app/mcp Hansora Photo to 3D (/music/mcp, /audio/mcp,
 // /photo-animator/mcp, /ads/mcp, /upscaler/mcp, /ugc/mcp, /video-editor/mcp, /photo-to-3d/mcp, /background-changer/mcp: their
 // developer-mode test connectors) and /background-changer/app/mcp Hansora Background Changer.
-export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp', '/photo-to-3d/app/mcp', '/photo-to-3d/mcp', '/background-changer/app/mcp', '/background-changer/mcp'] };
+export const config = { path: ['/mcp', '/music/app/mcp', '/music/mcp', '/audio/app/mcp', '/audio/mcp', '/photo-animator/app/mcp', '/photo-animator/mcp', '/ads/app/mcp', '/ads/mcp', '/upscaler/app/mcp', '/upscaler/mcp', '/ugc/app/mcp', '/ugc/mcp', '/video-editor/app/mcp', '/video-editor/mcp', '/photo-to-3d/app/mcp', '/photo-to-3d/mcp', '/photo-to-3d/claude/mcp', '/background-changer/app/mcp', '/background-changer/mcp'] };

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Upload photos for your 3D model · Hansora</title>
+  <link rel="icon" href="/favicon.png" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f0f13; color: #ececf1; }
+    main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+    .brand { color: #a78bfa; font-weight: 700; text-decoration: none; }
+    h1 { font-size: 24px; margin: 20px 0 8px; }
+    p { color: #b4b4c0; margin: 0 0 16px; }
+    .pick { display: block; border: 2px dashed #3f3f50; border-radius: 14px; padding: 28px; text-align: center; cursor: pointer; }
+    .pick:hover { border-color: #a78bfa; }
+    input[type=file] { display: none; }
+    ul { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px; }
+    li { display: flex; gap: 12px; align-items: center; background: #1a1a22; border-radius: 12px; padding: 10px; }
+    li img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+    li .grow { flex: 1; min-width: 0; }
+    select, button { font: inherit; border-radius: 10px; border: 1px solid #3f3f50; background: #24242e; color: inherit; padding: 8px 10px; }
+    button.main { width: 100%; background: #7c3aed; border: 0; padding: 12px; font-weight: 600; cursor: pointer; }
+    button.main:disabled { opacity: .5; cursor: default; }
+    .remove { background: none; border: 0; color: #8b8b99; cursor: pointer; }
+    #status { margin-top: 16px; min-height: 24px; }
+    .done { background: #15291e; border: 1px solid #2f6b47; border-radius: 12px; padding: 16px; color: #c8f5d6; }
+    .error { color: #ff9b9b; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="brand" href="https://hansora.co/">Hansora</a>
+  <h1>Upload photos for your 3D model</h1>
+  <p>Add one clear photo of the object. Up to 5 more photos of the same object from other sides make the model more exact. Photos of objects only, not of people.</p>
+  <label class="pick" id="pick">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple /></label>
+  <ul id="list"></ul>
+  <button class="main" id="send" disabled>Upload</button>
+  <div id="status"></div>
+</main>
+<script>
+  // The link from Claude (open_3d_upload) carries the permission to upload: u, id, e, t.
+  (function () {
+    var VIEWS = ['front', 'back', 'left', 'right', 'top', 'bottom'];
+    var MAX = 6, SIDE = 1600;
+    var params = new URLSearchParams(location.search);
+    var link = { u: params.get('u'), id: params.get('id'), e: params.get('e'), t: params.get('t') };
+    var list = document.getElementById('list'), send = document.getElementById('send'), status = document.getElementById('status');
+    var photos = [];
+    var say = function (text, kind) { status.className = kind || ''; status.textContent = text; };
+    if (!link.u || !link.id || !link.e || !link.t) { say('This link is not complete. Ask Claude for a new upload link.', 'error'); document.getElementById('pick').hidden = true; send.hidden = true; return; }
+    if (Number(link.e) < Date.now()) { say('This link has expired. Ask Claude for a new upload link.', 'error'); document.getElementById('pick').hidden = true; send.hidden = true; return; }
+
+    // Smaller photos upload fast and are plenty for the 3D model.
+    function shrink(file) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () {
+          var scale = Math.min(1, SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('photo')); }, 'image/jpeg', 0.9);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photo')); };
+        img.src = url;
+      });
+    }
+    function draw() {
+      list.innerHTML = '';
+      photos.forEach(function (photo, i) {
+        var li = document.createElement('li');
+        var img = document.createElement('img'); img.src = photo.preview; img.alt = '';
+        var grow = document.createElement('div'); grow.className = 'grow';
+        var select = document.createElement('select');
+        VIEWS.forEach(function (view) { var o = document.createElement('option'); o.value = view; o.textContent = view.charAt(0).toUpperCase() + view.slice(1); select.appendChild(o); });
+        select.value = photo.view;
+        select.onchange = function () { photo.view = select.value; };
+        grow.appendChild(select);
+        var remove = document.createElement('button'); remove.className = 'remove'; remove.textContent = 'Remove';
+        remove.onclick = function () { photos.splice(i, 1); draw(); };
+        li.appendChild(img); li.appendChild(grow); li.appendChild(remove); list.appendChild(li);
+      });
+      send.disabled = !photos.length;
+      document.getElementById('pick').hidden = photos.length >= MAX;
+    }
+    document.getElementById('files').onchange = function (event) {
+      var files = Array.prototype.slice.call(event.target.files || [], 0, MAX - photos.length);
+      event.target.value = '';
+      say('');
+      Promise.all(files.map(function (file) {
+        return shrink(file).then(function (blob) {
+          var used = photos.map(function (p) { return p.view; });
+          var view = VIEWS.filter(function (v) { return used.indexOf(v) < 0; })[0] || 'front';
+          photos.push({ blob: blob, preview: URL.createObjectURL(blob), view: view });
+        });
+      })).then(draw, function () { draw(); say('One of the photos could not be read. Try a JPG or PNG photo.', 'error'); });
+    };
+    function base64(blob) {
+      return new Promise(function (resolve) { var r = new FileReader(); r.onload = function () { resolve(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); });
+    }
+    var MESSAGES = {
+      link_invalid: 'This link is not valid. Ask Claude for a new upload link.',
+      link_expired: 'This link has expired. Ask Claude for a new upload link.',
+      sides_needed: 'Give each photo its own side.', front_needed: 'One photo must be the front.', duplicate_view: 'Give each photo its own side.',
+      photo_too_large: 'A photo is too large. Try a smaller one.', photo_type: 'Use JPG, PNG or WebP photos.'
+    };
+    send.onclick = function () {
+      var views = photos.map(function (p) { return p.view; });
+      if (views.indexOf('front') < 0) return say('One photo must be the front.', 'error');
+      if (new Set(views).size !== views.length) return say('Give each photo its own side.', 'error');
+      send.disabled = true; say('Uploading…');
+      Promise.all(photos.map(function (p) { return base64(p.blob).then(function (data) { return { view: p.view, mime: 'image/jpeg', data: data }; }); }))
+        .then(function (items) {
+          return fetch('/.netlify/functions/photo-to-3d-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, link, { photos: items })) });
+        })
+        .then(function (response) { return response.json().catch(function () { return {}; }); })
+        .then(function (result) {
+          if (!result.ok) { send.disabled = false; return say(MESSAGES[result.error] || 'The photos could not be uploaded. Please try again.', 'error'); }
+          document.getElementById('pick').hidden = true; send.hidden = true;
+          Array.prototype.forEach.call(list.querySelectorAll('select, .remove'), function (el) { el.disabled = true; });
+          status.className = 'done';
+          status.textContent = 'Done: ' + result.photos + (result.photos === 1 ? ' photo' : ' photos') + ' uploaded. Go back to Claude and say "uploaded".';
+        })
+        .catch(function () { send.disabled = false; say('The photos could not be uploaded. Please check your connection and try again.', 'error'); });
+    };
+  })();
+</script>
+</body>
+</html>
