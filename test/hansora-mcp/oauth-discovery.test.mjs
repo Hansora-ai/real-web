@@ -24,6 +24,7 @@ test('OAuth discovery supports the root fallback and the MCP-specific URL', asyn
     '/.well-known/oauth-protected-resource/video-editor/mcp',
     '/.well-known/oauth-protected-resource/photo-to-3d/app/mcp',
     '/.well-known/oauth-protected-resource/photo-to-3d/mcp',
+    '/.well-known/oauth-protected-resource/photo-to-3d/claude/mcp',
     '/.well-known/oauth-protected-resource/background-changer/app/mcp',
     '/.well-known/oauth-protected-resource/background-changer/mcp'
   ]);
