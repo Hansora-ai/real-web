@@ -250,7 +250,7 @@ test('the Dodo webhook routes auto top-up events to their own handler', async ()
   const saved = { ...process.env };
   const realFetch = globalThis.fetch;
   const secret = Buffer.from('test-webhook-secret').toString('base64');
-  Object.assign(process.env, ENV, { DODO_WEBHOOK_SECRET: `whsec_${secret}` });
+  Object.assign(process.env, ENV, { DODO_WEBHOOK_SECRET: `whsec_${secret}`, DODO_WEBHOOK_ENABLED: '1' });
   globalThis.fetch = b.fetchImpl;
   try {
     const { handler } = await import('../../netlify/functions/dodo-webhook.mjs');

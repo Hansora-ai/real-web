@@ -92,6 +92,12 @@ export function productFromPayload(data = {}) {
 
 export async function handler(event) {
   try {
+    // Dodo is no longer used (owner, 30 Dec 2026): every request is refused and nothing is granted. Setting
+    // DODO_WEBHOOK_ENABLED=1 in Netlify turns it back on; even then an unsigned request needs Dodo's API to confirm it.
+    if (process.env.DODO_WEBHOOK_ENABLED !== "1") {
+      console.warn("Dodo webhook is turned off: request refused");
+      return json(410, { error: "Dodo payments are turned off" });
+    }
     if (event.httpMethod !== "POST") {
       return json(405, { error: "Method Not Allowed" });
     }

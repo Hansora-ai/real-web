@@ -23,7 +23,7 @@ test('Dodo signature: real Dodo messages pass, fakes and old replays are rejecte
 
 async function run(payload, { signed = true } = {}) {
   const old = { ...process.env }; const oldFetch = globalThis.fetch; const writes = [];
-  Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', DODO_WEBHOOK_SECRET: SECRET });
+  Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', DODO_WEBHOOK_SECRET: SECRET, DODO_WEBHOOK_ENABLED: '1' });
   globalThis.fetch = async (url, options = {}) => {
     const u = String(url); writes.push({ u, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null });
     const ok = body => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) });

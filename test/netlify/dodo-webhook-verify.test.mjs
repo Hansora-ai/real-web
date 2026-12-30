@@ -38,6 +38,7 @@ test("unsigned non-payment events and mismatched ids are refused", async () => {
 test("handler refuses the forged request when no secret is set and Dodo has no such payment", async () => {
   const saved = { ...process.env };
   delete process.env.DODO_WEBHOOK_SECRET;
+  process.env.DODO_WEBHOOK_ENABLED = "1";
   process.env.DODO_PAYMENTS_API_KEY = "test";
   process.env.SUPABASE_URL = "https://supabase.invalid";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
@@ -48,6 +49,22 @@ test("handler refuses the forged request when no secret is set and Dodo has no s
     const res = await handler({ httpMethod: "POST", headers: {}, body: JSON.stringify(forged) });
     assert.equal(res.statusCode, 401);
     assert.ok(calls.every(url => url.includes("dodopayments.com/payments/")), "nothing but the Dodo lookup was called");
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env = saved;
+  }
+});
+
+test("the Dodo webhook is off by default: the forged request gets 410 and nothing is called", async () => {
+  const saved = { ...process.env };
+  delete process.env.DODO_WEBHOOK_ENABLED;
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { calls.push(String(url)); return new Response("{}", { status: 200 }); };
+  try {
+    const res = await handler({ httpMethod: "POST", headers: {}, body: JSON.stringify(forged) });
+    assert.equal(res.statusCode, 410);
+    assert.equal(calls.length, 0);
   } finally {
     globalThis.fetch = realFetch;
     process.env = saved;
