@@ -48,7 +48,7 @@ const PLAN_PRODUCTS = {
 };
 
 // Dodo signs every webhook (Standard Webhooks): HMAC-SHA256 of "<webhook-id>.<webhook-timestamp>.<body>" with the
-// signing secret (whsec_…, base64). Without DODO_WEBHOOK_SECRET the check is skipped (old behaviour) and logged.
+// signing secret (whsec_…, base64). Without DODO_WEBHOOK_SECRET every request is unsigned: see confirmUnsignedWithDodo.
 export function dodoSignatureState(rawBody, headers = {}, secret = process.env.DODO_WEBHOOK_SECRET || "", now = Date.now()) {
   if (!secret) return "not_configured";
   const header = name => {
@@ -65,6 +65,21 @@ export function dodoSignatureState(rawBody, headers = {}, secret = process.env.D
     const value = Buffer.from(part.split(",")[1] || "");
     return value.length === expected.length && timingSafeEqual(value, expected);
   }) ? "valid" : "invalid";
+}
+
+// For a request without a valid signature: look the payment up at Dodo and return a body built only from Dodo's
+// answer ({ type, data: payment }), or null. The request's own fields (status, metadata, product, amount) are dropped.
+export async function confirmUnsignedWithDodo(body, { lookup = retrieveDodoPayment } = {}) {
+  const root = body && typeof body === "object" ? body : {};
+  const data = root.data && typeof root.data === "object" ? root.data : root;
+  const type = String(root.type || root.payload_type || data.type || data.payload_type || "");
+  if (!type.toLowerCase().startsWith("payment.")) return null;
+  const paymentId = data.payment_id || root.payment_id || null;
+  if (!paymentId || typeof paymentId !== "string") return null;
+  let payment;
+  try { payment = await lookup(paymentId); } catch { return null; }
+  if (!payment || typeof payment !== "object" || payment.payment_id !== paymentId) return null;
+  return { type, data: payment };
 }
 
 export function productFromPayload(data = {}) {
@@ -87,11 +102,22 @@ export async function handler(event) {
       console.warn("Dodo webhook rejected: invalid signature");
       return json(401, { error: "Invalid webhook signature" });
     }
-    if (signature === "not_configured") console.warn("DODO_WEBHOOK_SECRET is not set: webhook signature not checked");
 
     let body;
     try { body = JSON.parse(rawBody || "{}"); }
     catch { return json(400, { error: "Bad JSON" }); }
+
+    // Without a valid signature nothing in the request is trusted. A payment event is only accepted when Dodo's own
+    // API confirms the payment, and then the payment Dodo returns replaces the request body. Anything else is refused.
+    // (On 30 Dec 2026 a forged "payment.succeeded" with a made-up payment id granted 1,050,000 credits.)
+    if (signature !== "valid") {
+      const confirmed = await confirmUnsignedWithDodo(body);
+      if (!confirmed) {
+        console.warn("Dodo webhook rejected: unsigned and not confirmed by the Dodo API");
+        return json(401, { error: "Webhook not verified" });
+      }
+      body = confirmed;
+    }
 
     // ---- Normalize Dodo payload ----
     const root = body || {};
