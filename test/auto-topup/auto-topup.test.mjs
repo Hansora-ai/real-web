@@ -249,11 +249,17 @@ test('the Dodo webhook routes auto top-up events to their own handler', async ()
   const b = fakeBackend({ settings: [{ user_id: U1, enabled: false, status: 'pending', pack_credits: 90, threshold_credits: 30 }] });
   const saved = { ...process.env };
   const realFetch = globalThis.fetch;
-  Object.assign(process.env, ENV, { DODO_WEBHOOK_SECRET: '' });
+  const secret = Buffer.from('test-webhook-secret').toString('base64');
+  Object.assign(process.env, ENV, { DODO_WEBHOOK_SECRET: `whsec_${secret}`, DODO_WEBHOOK_ENABLED: '1' });
   globalThis.fetch = b.fetchImpl;
   try {
     const { handler } = await import('../../netlify/functions/dodo-webhook.mjs');
-    const res = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ type: 'subscription.active', data: { subscription_id: 'sub_8', product_id: 'pdt_auto', metadata: { uid: U1, auto_topup: '1' } } }) });
+    const { createHmac } = await import('node:crypto');
+    // Signed like Dodo signs it: an unsigned subscription event is refused (see dodo-webhook-verify.test.mjs).
+    const body = JSON.stringify({ type: 'subscription.active', data: { subscription_id: 'sub_8', product_id: 'pdt_auto', metadata: { uid: U1, auto_topup: '1' } } });
+    const id = 'msg_test', ts = String(Math.floor(Date.now() / 1000));
+    const sig = createHmac('sha256', Buffer.from(secret, 'base64')).update(`${id}.${ts}.${body}`).digest('base64');
+    const res = await handler({ httpMethod: 'POST', headers: { 'webhook-id': id, 'webhook-timestamp': ts, 'webhook-signature': `v1,${sig}` }, body });
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(JSON.parse(res.body).auto_topup, 'card_saved');
     assert.equal(b.tables.auto_topups[0].subscription_id, 'sub_8');
