@@ -89,8 +89,8 @@ test("Instagram's own card for a phone number is not a photo, and never a separa
 
 test('a reel that cannot be opened is still answered honestly, with its caption', () => {
   const fallback = mediaFallback({ source: 'share', kind: 'video', title: 'Grey rug in our living room' });
-  assert.equal(fallback.aiText, 'What about this post?');
-  assert.match(fallback.note, /could not be opened, so you cannot see it\. Its caption says: "Grey rug in our living room"/);
+  assert.equal(fallback.aiText, '[A shared post or reel, sent without words]');
+  assert.match(fallback.note, /could not be opened, so you cannot see it\. The customer wrote no words with it\. Its caption says: "Grey rug in our living room"/);
   assert.match(fallback.content, /Shared a post or reel — caption: Grey rug/);
 });
 

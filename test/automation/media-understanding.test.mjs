@@ -45,8 +45,8 @@ test('a photo is described by Gemini and answered with the caption or a default 
   assert.equal(withCaption.content, '📷 Photo — A grey two-seat sofa.\nDo you have it in blue?');
   assert.equal(withCaption.aiText, 'Do you have it in blue?');
   assert.match(withCaption.note, /grey two-seat sofa/);
-  assert.equal(mediaMessage({ source: 'share', media }).aiText, 'What about this post?');
-  assert.equal(mediaMessage({ source: 'image', media }).aiText, 'What about this?');
+  assert.equal(mediaMessage({ source: 'share', media }).aiText, '[A shared post or reel, sent without words]');
+  assert.equal(mediaMessage({ source: 'image', media }).aiText, '[A photo, sent without words]');
 });
 
 test('a failed download, a too-large file or a provider error falls back to nothing (old behaviour)', async () => {
