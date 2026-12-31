@@ -60,3 +60,12 @@ test('pages get the phone menu and link preview while building; netlify.toml rul
   assert.equal(headers.find((rule) => rule.for === '/header.js').values['Cache-Control'], 'public, max-age=300, stale-while-revalidate=604800');
   assert.equal(headers.find((rule) => rule.for === '/business.html').values['X-Frame-Options'], 'DENY');
 });
+
+test('a file over 25 MB is stored compressed and served at its own address', async () => {
+  const site = createSite({ files: ['/vendor/core.wasm.br'] });
+  const env = { ASSETS: { fetch: async (request) => { assert.equal(new URL(request.url).pathname, '/vendor/core.wasm.br'); return new Response('packed', { headers: { etag: '"a"', 'content-type': 'application/octet-stream' } }); } } };
+  const answer = await site(new Request('https://site.dev/vendor/core.wasm'), env);
+  assert.equal(answer.status, 200); assert.equal(answer.headers.get('content-type'), 'application/wasm');
+  assert.equal(answer.headers.get('content-encoding'), 'br'); assert.equal(answer.headers.get('etag'), '"a"');
+  assert.equal((await site(new Request('https://site.dev/vendor/other.wasm'), env)).status, 404);
+});
