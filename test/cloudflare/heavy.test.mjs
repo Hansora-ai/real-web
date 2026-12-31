@@ -62,19 +62,22 @@ test('a background job answers at once, runs later and is tried three times at m
 });
 
 test('the container stays awake while it works, sleeps when it is quiet, and gets the secrets', async () => {
-  let state = { active: 1, idleMs: IDLE_MS * 2 }, destroyed = 0, started;
-  const container = { running: false, start(options) { started = options; this.running = true; }, monitor: async () => {}, destroy: async () => { destroyed += 1; }, getTcpPort: () => ({ fetch: async (url) => (url.endsWith('/idle') ? Response.json(state) : new Response(url)) }) };
+  let state = { active: 1, idleMs: IDLE_MS * 2 }, destroyed = 0, started, quiet, image = 'v2';
+  const container = { images: { base: 'v2' }, inspect: async () => ({ image }), running: false, start(options) { started = options; this.running = true; }, setInactivityTimeout: async (ms) => { quiet = ms; }, monitor: async () => {}, destroy: async () => { destroyed += 1; }, getTcpPort: () => ({ fetch: async (url) => (url.endsWith('/idle') ? Response.json(state) : new Response(url)) }) };
   const box = new (heavyContainer(Base))({ container, storage: storage() }, { KEY: 'v', ASSETS: {} });
   assert.equal(await (await box.fetch(new Request('https://container/task'))).text(), 'http://container/task');
-  assert.deepEqual(started, { env: { KEY: 'v' }, enableInternet: true });
+  assert.deepEqual(started, { image: 'v2', instance: 'standard-2', env: { KEY: 'v' }, enableInternet: true });
+  assert.ok(quiet > 15 * 60_000, 'Cloudflare must not stop it during the longest job');
   await box.alarm(); assert.equal(destroyed, 0);
   state = { active: 0, idleMs: IDLE_MS }; await box.alarm(); assert.equal(destroyed, 1);
+  state = { active: 0, idleMs: 0 }; await box.alarm(); assert.equal(destroyed, 1);
+  image = 'v1'; await box.alarm(); assert.equal(destroyed, 2);
 });
 
 test('a container that does not come up is replaced once; then the work fails with a clear error', async () => {
   const run = async (good) => {
-    let starts = 0;
-    const container = { running: false, start() { starts += 1; this.running = starts === good; }, monitor: async () => { if (starts !== good) throw Error('no image'); }, destroy: async () => {}, getTcpPort: () => ({ fetch: async () => Response.json({}) }) };
+    let starts = 0, quiet;
+    const container = { images: {}, running: false, start() { starts += 1; this.running = starts === good; }, setInactivityTimeout: async (ms) => { quiet = ms; }, monitor: async () => { if (starts !== good) throw Error('no image'); }, destroy: async () => {}, getTcpPort: () => ({ fetch: async () => Response.json({}) }) };
     const box = new (heavyContainer(Base))({ container, storage: storage() }, {});
     const error = console.error; console.error = () => {};
     try { return [(await box.fetch(new Request('https://container/task'))).status, starts]; } catch (problem) { return [problem.message, starts]; } finally { console.error = error; }

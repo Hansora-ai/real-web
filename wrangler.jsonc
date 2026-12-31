@@ -23,5 +23,9 @@
   "durable_objects": { "bindings": [{ "name": "JOBS", "class_name": "BackgroundJob" }, { "name": "HEAVY", "class_name": "HeavyContainer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BackgroundJob", "HeavyContainer"] }],
   // ffmpeg and photo work (cloudflare/container/). Asleep, and free, when nobody needs it.
-  "containers": [{ "class_name": "HeavyContainer", "image": "./cloudflare/container/Dockerfile", "image_build_context": ".", "instance_type": "standard-2", "max_instances": 5 }]
+  "containers": [{
+    "class_name": "HeavyContainer",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./cloudflare/container/Dockerfile", "build_context": "." } }
+  }]
 }

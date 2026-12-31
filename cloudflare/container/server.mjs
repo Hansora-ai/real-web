@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const JOB = fileURLToPath(new URL('./job.mjs', import.meta.url));
 const MAX_JOBS = Number(process.env.CONTAINER_JOBS || 3);
 const LIMIT_MS = 15 * 60_000;
-let active = 0, last = Date.now();
+let active = 0, last = Date.now(), closing = false;
 
 function run(message) {
   return new Promise((resolve, reject) => {
@@ -39,7 +39,7 @@ export const server = createServer(async (req, res) => {
     if (req.url === '/idle') return send(200, { 'content-type': 'application/json' }, JSON.stringify({ active, idleMs: Date.now() - last }));
     const parts = []; for await (const part of req) parts.push(part);
     const body = Buffer.concat(parts);
-    if (active >= MAX_JOBS) return send(503, { 'x-busy': '1' }, '');
+    if (closing || active >= MAX_JOBS) return send(503, { 'x-busy': '1' }, '');
     last = Date.now();
     if (req.url === '/task') { const { text } = await run({ task: body.toString() }); return send(200, { 'content-type': 'application/json' }, text); }
     const url = req.headers['x-container-url'] || '';
@@ -56,4 +56,9 @@ export const server = createServer(async (req, res) => {
     if (!res.headersSent) send(502, { 'content-type': 'application/json' }, JSON.stringify({ error: { message: 'The file could not be processed. Please try again.' } }));
   }
 });
-if (process.argv[1] === fileURLToPath(import.meta.url)) server.listen(8080, '0.0.0.0');
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  server.listen(8080, '0.0.0.0');
+  // Cloudflare asks before it stops a container for maintenance: finish what is running, take nothing new.
+  process.on('SIGTERM', () => { closing = true; setInterval(() => { if (!active) process.exit(0); }, 250); });
+}
