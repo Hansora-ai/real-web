@@ -3847,7 +3847,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
     })();
   </script>
 
-<script defer src="/creem-buy.js?v=20261217"></script>
+<script defer src="/creem-buy.js?v=20261231"></script>
 <script id="hansora-home-payg-checkout">
 (() => {
   const SUPABASE_URL = 'https://qmaealblegvcwodlmeht.supabase.co';
@@ -3892,21 +3892,17 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       if (user.email) url.searchParams.set('email', user.email);
       url.searchParams.set('label', `hansora_web|${credits}|${user.id}|${String(user.email || '').replace(/\|/g, '')}`);
     } else {
-      // Creem first (the merchant of record for credit packs); Dodo opens as before when Creem cannot sell it.
+      // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
       if (button.dataset.opening === '1') return;
       button.dataset.opening = '1';
       button.style.opacity = '.6';
-      const creemUrl = window.hansoraCreemCheckout ? await window.hansoraCreemCheckout({ credits, returnUrl: '/pricing_ru.html' }) : '';
-      if (creemUrl) { window.location.href = creemUrl; return; }
+      const result = window.hansoraCreemCheckoutResult ? await window.hansoraCreemCheckoutResult({ credits, returnUrl: '/pricing_ru.html' }) : { error: 'helper_missing' };
+      if (result.url) { window.location.href = result.url; return; }
       button.dataset.opening = '';
       button.style.opacity = '';
-      if (!url.searchParams.has('quantity')) url.searchParams.set('quantity', '1');
-      url.searchParams.set('minimalAddress', 'true');
-      url.searchParams.set('metadata_uid', user.id);
-      if (user.email) url.searchParams.set('metadata_email', user.email);
-      url.searchParams.set('metadata_credits', String(credits));
-      const chatSessionId = new URLSearchParams(location.search).get('chat_session') || '';
-      if (/^[0-9a-f-]{36}$/i.test(chatSessionId)) url.searchParams.set('metadata_chat_session_id', chatSessionId);
+      if (result.error === 'not_signed_in') { window.location.href = '/login.html'; return; }
+      if (window.hansoraCheckoutFailed) window.hansoraCheckoutFailed(result.error || 'unknown', `credits_${credits}`);
+      return;
     }
     window.location.href = url.toString();
   }, true);

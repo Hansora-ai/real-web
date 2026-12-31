@@ -193,12 +193,10 @@
     try {
       const stored = pack.credits + pack.bonus;
       if (payment === 'ru') return location.assign(yooMoneyUrl(pack, stored, user));
-      // Creem first (merchant of record for AI credits); when Creem is not available, Dodo opens as before.
+      // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
       const creemUrl = await creemCheckoutUrl(stored);
-      if (creemUrl) return location.assign(creemUrl);
-      const url = await dodoUrl(pack.product, user);
-      url.searchParams.set('metadata_credits', String(stored));
-      location.assign(url.toString());
+      if (creemUrl && creemUrl !== 'already_subscribed') return location.assign(creemUrl);
+      checkoutFailed(button, `auto_credits_${stored}`);
     } catch (error) {
       console.error('Unable to open checkout.', error); resetButton(button);
       ui?.toast('The checkout could not open. Please try again.', 'error');
@@ -214,13 +212,11 @@
     if (activePlan()) return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info');
     busy(button);
     try {
-      // Creem first; Dodo only when Creem does not sell this plan for this account.
+      // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
       const creemUrl = await creemCheckoutUrl({ plan_id: plan.id });
       if (creemUrl === 'already_subscribed') { resetButton(button); return ui?.toast('To change your plan, cancel the current one first. It stays active until the end of the month.', 'info'); }
       if (creemUrl) return location.assign(creemUrl);
-      const url = await dodoUrl(plan.product, user);
-      url.searchParams.set('metadata_plan_id', plan.id);
-      location.assign(url.toString());
+      checkoutFailed(button, plan.id);
     } catch (error) {
       console.error('Unable to open checkout.', error); resetButton(button);
       ui?.toast('The checkout could not open. Please try again.', 'error');
@@ -229,11 +225,20 @@
 
   // Asks the server for a Creem checkout of a pack (stored credits) or a plan ({ plan_id }). Returns its URL,
   // "already_subscribed" when an Automation plan is already active, or "" when Creem is unavailable.
+  // lastCheckoutError: why the last request returned "" (the server's code, "not_signed_in", "network", ...).
+  let lastCheckoutError = '';
+  function checkoutFailed(button, what) {
+    resetButton(button);
+    console.warn('checkout_failed', lastCheckoutError || 'unknown', what);
+    if (lastCheckoutError === 'not_signed_in') return ui?.toast('Please sign in again, then press Buy.', 'info');
+    ui?.toast("We couldn't open the payment page. Nothing was charged. Please try again in a moment, or write to contact@hansora.org.", 'error');
+  }
   async function creemCheckoutUrl(credits) {
+    lastCheckoutError = '';
     try {
       const sb = window.__HANSORA_SB__; // created by automation-client.js
       const token = sb?.auth ? (await sb.auth.getSession())?.data?.session?.access_token : '';
-      if (!token) return '';
+      if (!token) { lastCheckoutError = 'not_signed_in'; return ''; }
       const res = await fetch('/.netlify/functions/creem-checkout', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -241,8 +246,10 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && data.error === 'already_subscribed') return 'already_subscribed';
-      return res.ok && typeof data.url === 'string' && data.url.startsWith('https://') ? data.url : '';
-    } catch (_) { return ''; }
+      if (res.ok && typeof data.url === 'string' && data.url.startsWith('https://')) return data.url;
+      lastCheckoutError = typeof data.error === 'string' ? data.error.slice(0, 60) : `http_${res.status}`;
+      return '';
+    } catch (_) { lastCheckoutError = 'network'; return ''; }
   }
 
   async function dodoUrl(product, user) {
