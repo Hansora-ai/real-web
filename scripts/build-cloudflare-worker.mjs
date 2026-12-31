@@ -1,8 +1,8 @@
 // Lists every function for the Cloudflare Worker (lib/cloudflare/worker.mjs) and packs them, each loaded only when used.
-// Output: cloudflare/generated/ (not in git). Upload settings: cloudflare/wrangler.jsonc.
+// Output: cloudflare/generated/ (not in git). Upload settings: wrangler.jsonc.
 import { build } from 'esbuild';
 import { builtinModules } from 'node:module';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { buildFunctions } from './build-netlify-functions.mjs';
 
@@ -34,3 +34,8 @@ await build({
   define: { 'import.meta.url': '"file:///worker/worker.mjs"' },
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire('file:///worker/worker.mjs');" },
 });
+
+// The pages. Cloudflare refuses files over 25 MB (ffmpeg for Henshin): left out for now. Search engines must not list the trial.
+const pages = `${root}cloudflare/generated/public`;
+await cp(`${root}public`, pages, { recursive: true, filter: async (path) => { const info = await stat(path); return info.isDirectory() || info.size <= 25 * 1024 * 1024 || (console.log(`Left out (over 25 MB): ${path.slice(root.length)}`), false); } });
+await writeFile(`${pages}/_headers`, '/*\n  X-Robots-Tag: noindex\n');
