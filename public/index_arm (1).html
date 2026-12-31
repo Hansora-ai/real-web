@@ -3594,13 +3594,9 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
       if (user.email) url.searchParams.set('email', user.email);
       url.searchParams.set('label', `hansora_web|${credits}|${user.id}|${String(user.email || '').replace(/\|/g, '')}`);
     } else {
-      if (!url.searchParams.has('quantity')) url.searchParams.set('quantity', '1');
-      url.searchParams.set('minimalAddress', 'true');
-      url.searchParams.set('metadata_uid', user.id);
-      if (user.email) url.searchParams.set('metadata_email', user.email);
-      url.searchParams.set('metadata_credits', String(credits));
-      const chatSessionId = new URLSearchParams(location.search).get('chat_session') || '';
-      if (/^[0-9a-f-]{36}$/i.test(chatSessionId)) url.searchParams.set('metadata_chat_session_id', chatSessionId);
+      // Dodo is switched off: buy on the pricing page (Creem).
+      window.location.href = '/pricing_arm.html';
+      return;
     }
     window.location.href = url.toString();
   }, true);

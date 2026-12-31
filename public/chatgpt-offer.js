@@ -725,49 +725,47 @@
       else if (event.target.closest("[data-cgo-buy]")) { track("welcome_starter_buy_clicked"); buyStarter(event.target.closest("[data-cgo-buy]")); }
     });
   }
+  function askToSignUpForStarter() {
+    // Logged out: sign up first, then the checkout opens (here, or on the pricing page after a Google login).
+    try {
+      localStorage.setItem(PENDING_STARTER_KEY, String(Date.now()));
+      localStorage.setItem("hansora:pricing-buy-return", JSON.stringify({ path: location.pathname + location.search, buy: "starter:" + offer.starter.credits, mode: "international", createdAt: Date.now() }));
+    } catch (_) {}
+    if (popup) { popup.remove(); popup = null; }
+    var api = window.HansoraHeader;
+    if (api && typeof api.openAuth === "function") api.openAuth("signup");
+  }
   function buyStarter(button) {
     if (!offer || !offer.starter) return;
-    if (!user) {
-      // Logged out: sign up first, then the checkout opens (here, or on the pricing page after a Google login).
-      try {
-        localStorage.setItem(PENDING_STARTER_KEY, String(Date.now()));
-        localStorage.setItem("hansora:pricing-buy-return", JSON.stringify({ path: location.pathname + location.search, buy: "starter:" + offer.starter.credits, mode: "international", createdAt: Date.now() }));
-      } catch (_) {}
-      if (popup) { popup.remove(); popup = null; }
-      var api = window.HansoraHeader;
-      if (api && typeof api.openAuth === "function") api.openAuth("signup");
-      return;
-    }
+    if (!user) { askToSignUpForStarter(); return; }
     if (button) button.disabled = true;
-    // Creem first; when Creem is not switched on for this account, the Dodo checkout opens as before.
-    creemStarterUrl(offer.starter.credits).then(function (creemUrl) {
-      if (creemUrl) { (window.hansoraPricingNavigate || function (u) { window.location.href = u; })(creemUrl); return; }
-      openDodoStarter();
+    // Creem only: Dodo is switched off. A login that ended in the meantime (logged out in another tab or on this
+    // page) asks to sign in again; any other failure tells the buyer and records why. Nobody is sent to Dodo.
+    creemStarterCheckout(offer.starter.credits).then(function (result) {
+      if (result && result.url) { (window.hansoraPricingNavigate || function (u) { window.location.href = u; })(result.url); return; }
+      if (button) button.disabled = false;
+      var reason = (result && result.error) || "unknown";
+      if (reason === "not_signed_in") { user = null; askToSignUpForStarter(); return; }
+      if (typeof window.hansoraCheckoutFailed === "function") window.hansoraCheckoutFailed(reason, "welcome_starter");
+      else alert("We couldn't open the payment page. Nothing was charged. Please try again in a moment.");
     });
   }
-  function creemStarterUrl(credits) {
-    var sb = window.__HANSORA_SB__;
-    if (!sb || !sb.auth || typeof fetch !== "function") return Promise.resolve("");
-    return sb.auth.getSession().then(function (res) {
-      var token = res && res.data && res.data.session && res.data.session.access_token;
-      if (!token) return "";
-      return fetch("/.netlify/functions/creem-checkout", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ credits: credits, starter: true, return_url: "/profile.html" })
-      }).then(function (r) { return r.json().then(function (d) { return r.ok && d && typeof d.url === "string" && d.url.indexOf("https://") === 0 ? d.url : ""; }); });
-    }).catch(function () { return ""; });
+  // The shared checkout helper (public/creem-buy.js), loaded here when the page did not load it itself.
+  function loadCreemBuy() {
+    if (typeof window.hansoraCreemCheckoutResult === "function") return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var script = document.createElement("script");
+      script.src = "/creem-buy.js?v=20261231";
+      script.onload = function () { resolve(typeof window.hansoraCreemCheckoutResult === "function"); };
+      script.onerror = function () { resolve(false); };
+      document.head.appendChild(script);
+    });
   }
-  function openDodoStarter() {
-    var url = new URL(offer.starter.checkout_url);
-    url.searchParams.set("quantity", "1");
-    url.searchParams.set("redirect_url", "https://hansora.co/profile.html?checkout=success");
-    url.searchParams.set("minimalAddress", "true");
-    url.searchParams.set("metadata_uid", user.id);
-    url.searchParams.set("metadata_credits", String(offer.starter.credits));
-    if (user.email) { url.searchParams.set("email", user.email); url.searchParams.set("metadata_email", user.email); }
-    if (typeof window.hansoraPricingNavigate === "function") window.hansoraPricingNavigate(url.toString());
-    else window.location.href = url.toString();
+  function creemStarterCheckout(credits) {
+    return loadCreemBuy().then(function (ok) {
+      if (!ok) return { error: "helper_missing" };
+      return window.hansoraCreemCheckoutResult({ credits: credits, starter: true, returnUrl: "/profile.html" });
+    }).catch(function () { return { error: "exception" }; });
   }
 
   // ---------- other pages: the $4.99 gift, once, without a clock ----------

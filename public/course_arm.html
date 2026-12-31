@@ -1003,22 +1003,12 @@ Return only the final ready-to-use image-editing prompt.`,
       if(!session?.user){closeModals();openModal('#signupModal');return}
       if(!beginCheckoutOpening(button))return;
       try{
-        // Creem first (the merchant of record for credit packs); Dodo opens as before when Creem cannot sell it.
-        const creemUrl=window.hansoraCreemCheckout?await window.hansoraCreemCheckout({credits:button.dataset.credits,accessToken:session?.access_token,returnUrl:location.pathname+'?checkout=success'}):'';
-        if(creemUrl){location.href=creemUrl;return}
-        const email=getCheckoutEmail(session.user);
-        const url=new URL(button.dataset.product);
-        url.searchParams.set('quantity','1');
-        url.searchParams.set('forceLanguage','ru');
-        url.searchParams.set('country','AM');
-        url.searchParams.set('zipCode','0010');
-        url.searchParams.set('minimalAddress','true');
-        url.searchParams.set('redirect_url',location.origin+location.pathname+'?checkout=success');
-        url.searchParams.set('metadata_uid',session.user.id);
-        url.searchParams.set('metadata_credits',button.dataset.credits);
-        url.searchParams.set('metadata_course_id','hansora-ai-course');
-        if(email){url.searchParams.set('email',email);url.searchParams.set('metadata_email',email)}
-        location.href=url.toString();
+        // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
+        const result=window.hansoraCreemCheckoutResult?await window.hansoraCreemCheckoutResult({credits:button.dataset.credits,accessToken:session?.access_token,returnUrl:location.pathname+'?checkout=success'}):{error:'helper_missing'};
+        if(result.url){location.href=result.url;return}
+        endCheckoutOpening(button);
+        if(result.error==='not_signed_in'){closeModals();openModal('#signupModal');return}
+        if(window.hansoraCheckoutFailed)window.hansoraCheckoutFailed(result.error||'unknown','course_credits_'+button.dataset.credits);
       }catch(error){endCheckoutOpening(button);throw error}
     }
     async function submitFeedback(event){
@@ -1063,6 +1053,6 @@ Return only the final ready-to-use image-editing prompt.`,
     document.addEventListener('DOMContentLoaded',init);
   })();
   </script>
-<script defer src="/creem-buy.js?v=20261217"></script>
+<script defer src="/creem-buy.js?v=20261231"></script>
 </body>
 </html>
