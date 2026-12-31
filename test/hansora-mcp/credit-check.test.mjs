@@ -424,7 +424,7 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   assert.match(guide, /answers vaguely \("ok", "go", "yes"\), start the first option that fits without asking again \(the last video's model when it is listed\)/);
   assert.match(guide, /12\. Quality: never ask about resolution\. If the user did not say a quality, use the one named above \(Seedance 2\.6: 720p\)/);
   assert.match(guide, /Video edits .*: use Henshin Lite directly, without asking which version, at 720p unless the user asks for 1080p \(it costs 220 credits per 10 seconds of their video at 720p, 340 at 1080p\)/);
-  assert.match(guide, /After a Henshin Lite result, only if the user is not satisfied, offer to redo it with Henshin, the stronger version \(per 10 seconds of video: 480p 175, 720p 380, 1080p 900 credits\)/);
+  assert.match(guide, /After a Henshin Lite result, only if the user is not satisfied, offer to redo it with Henshin, the stronger version \(per 10 seconds of video: 480p 122, 720p 243, 1080p 486 credits\)/);
   assert.match(guide, /For every other model, use the default quality without asking\./);
   assert.match(guide, /13\. Sexual or NSFW requests: Hansora does not create them with any model\. Do not submit them\./);
   assert.match(guide, /11\. Reference videos: .*a short clip of just the part that matters usually gives a better and more affordable result\. Keep it a tip only: do not explain how video length affects the price/);

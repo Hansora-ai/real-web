@@ -3,7 +3,7 @@ process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_SERV
 const common=require('../../lib/henshin/common.cjs');
 const url='https://example.supabase.co/storage/v1/object/public/generation-history/source.mp4';
 const body={run_id:'fixture-run',resolution:'480p',source_video_duration:5.1,video_url:url,image_urls:[url.replace('.mp4','.png')],mode:'motion'};
-test('All three resolutions round billing seconds upward and preserve decimal rates',()=>{for(const [resolution,expected]of [['480p',10.5],['720p',22.8],['1080p',54]])assert.equal(common.validate({...body,resolution}).cost,expected);});
+test('All three resolutions round billing seconds upward and preserve decimal rates',()=>{for(const [resolution,expected]of [['480p',7.3],['720p',14.6],['1080p',29.2]])assert.equal(common.validate({...body,resolution}).cost,expected);});
 test('Invalid resolution, duration, references and storage hosts are rejected',()=>{for(const patch of [{resolution:'780p'},{source_video_duration:NaN},{source_video_duration:3},{source_video_duration:31},{video_url:'http://127.0.0.1/video.mp4'},{image_urls:[]},{image_urls:Array(31).fill(url)},{mode:'bad'},{audio_url:'https://attacker.test/a.mp3'}])assert.throws(()=>common.validate({...body,...patch}));});
 test('Prompt assigns images to identity and video to the camera and timing',()=>{const prompt=common.promptFor(body);assert.match(prompt,/Strictly keep these exactly as in @Video 1/);assert.match(prompt,/@Image 1/);assert.match(prompt,/Ignore the pose, camera angle/);assert.doesNotMatch(common.promptFor({...body,mode:'swap',audio_url:url}),/@Audio/);});
 const response=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
@@ -41,9 +41,10 @@ function mockServices({credits=100,reject=false}={}){
  }};
 }
 const event=patch=>({httpMethod:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify({...body,...patch})});
+const videoOf=input=>input.media.find(item=>item.type==='reference_video').url;
 test('Standard Henshin charges verified duration, sends silent footage and saves the original soundtrack',async()=>{
  const original=global.fetch,services=mockServices();global.fetch=services.fetch;
- try{const {handler}=require('../../netlify/functions/run-henshin');let result=await handler(event({audio_url:url,generate_audio:true}));assert.equal(result.statusCode,201);assert.equal(JSON.parse(result.body).debited,8.8);assert.equal(services.state().credits,91.2);assert.equal(services.state().providerInput.duration,-1);assert.equal(services.state().providerInput.omni_reference_task_type,'edit');assert.equal(services.state().providerInput.generate_audio,false);assert.equal(Object.hasOwn(services.state().providerInput,'audio_urls'),false);assert.deepEqual(services.state().record.meta.reference_audio_urls,[]);assert.doesNotMatch(services.state().providerInput.prompt,/@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);assert.match(services.state().providerInput.video_urls[0],/silent-source\.mp4$/);assert.equal(services.state().media.size,2);assert.equal(services.state().record.meta.finish_video,true);assert.equal(services.state().record.meta.generate_audio,false);assert.equal(services.state().record.meta.refund_amount,8.8);result=await handler(event());assert.equal(result.statusCode,200);assert.equal(services.state().submits,1);assert.equal(services.state().credits,91.2);}finally{global.fetch=original;}
+ try{const {handler}=require('../../netlify/functions/run-henshin');let result=await handler(event({audio_url:url,generate_audio:true}));assert.equal(result.statusCode,201);assert.equal(JSON.parse(result.body).debited,6.1);assert.equal(services.state().credits,93.9);assert.equal(services.state().providerInput.duration,-1);assert.equal(services.state().providerInput.model,'happywan');assert.equal(services.state().providerInput.reference_task_type,'edit');assert.equal(services.state().providerInput.ratio,'adaptive');assert.equal(services.state().providerInput.audio,false);assert.equal(Object.hasOwn(services.state().providerInput,'audio_urls'),false);assert.deepEqual(services.state().record.meta.reference_audio_urls,[]);assert.doesNotMatch(services.state().providerInput.prompt,/@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);assert.match(videoOf(services.state().providerInput),/silent-source\.mp4$/);assert.equal(services.state().media.size,2);assert.equal(services.state().record.meta.finish_video,true);assert.equal(services.state().record.meta.generate_audio,false);assert.equal(services.state().record.meta.refund_amount,6.1);result=await handler(event());assert.equal(result.statusCode,200);assert.equal(services.state().submits,1);assert.equal(services.state().credits,93.9);}finally{global.fetch=original;}
 });
 test('Built-in instructions go only to the provider; the saved row keeps just the user text',async()=>{
  for(const [patch,saved] of [[{mode:'swap',prompt:'',keep_audio:true,audio_url:url},'Henshin · Object swap'],[{mode:'edit',prompt:'Make the jacket red.',keep_audio:false,audio_url:url},'Make the jacket red.']]){
@@ -51,9 +52,9 @@ test('Built-in instructions go only to the provider; the saved row keeps just th
   try{const result=await require('../../netlify/functions/run-henshin').handler(event(patch));assert.equal(result.statusCode,201);
    const {record,providerInput,media:objects}=services.state();assert.match(providerInput.prompt,/camera angle, camera position, camera movement/);
    assert.equal(Object.hasOwn(providerInput,'audio_urls'),false);assert.doesNotMatch(providerInput.prompt,/@Audio/);
-   assert.equal(providerInput.generate_audio,false);if(patch.keep_audio)assert.match(record.meta.source_audio_url,/source-audio\.m4a$/);else assert.equal(record.meta.source_audio_url,null);assert.equal(objects.size,patch.keep_audio?2:1);
+   assert.equal(providerInput.audio,false);assert.match(providerInput.prompt,/Video 1/);assert.doesNotMatch(providerInput.prompt,/@(Video|Image)/);if(patch.keep_audio)assert.match(record.meta.source_audio_url,/source-audio\.m4a$/);else assert.equal(record.meta.source_audio_url,null);assert.equal(objects.size,patch.keep_audio?2:1);
    const media=require('../../lib/henshin/server-media.cjs');await media.withCore(async core=>{
-    core.FS.writeFile('provider-video.mp4',objects.get(providerInput.video_urls[0]));
+    core.FS.writeFile('provider-video.mp4',objects.get(videoOf(providerInput)));
     assert.deepEqual(media.probe(core,'provider-video.mp4').streams.map(s=>s.codec_type),['video']);
    });
    assert.equal(record.prompt,saved);assert.equal(record.meta.user_prompt,patch.prompt);assert.doesNotMatch(JSON.stringify(record),/camera angle, camera position/);
@@ -63,7 +64,13 @@ test('Built-in instructions go only to the provider; the saved row keeps just th
 });
 test('Insufficient balance never launches a provider task',async()=>{const original=global.fetch,services=mockServices({credits:1});global.fetch=services.fetch;try{const result=await require('../../netlify/functions/run-henshin').handler(event());assert.equal(result.statusCode,402);assert.equal(services.state().submits,0);assert.equal(services.state().credits,1);}finally{global.fetch=original;}});
 test('Explicit provider rejection restores the debit and records a refund',async()=>{const original=global.fetch,services=mockServices({reject:true});global.fetch=services.fetch;try{await require('../../netlify/functions/run-henshin').handler(event());assert.equal(services.state().credits,100);assert.equal(services.state().record.meta.status,'failed');assert.equal(services.state().record.meta.refunded,true);}finally{global.fetch=original;}});
-test('Ambiguous provider timeout retains the reserved charge for callback reconciliation',async()=>{const original=global.fetch,services=mockServices();global.fetch=(url,options)=>String(url).includes('/videos/generations')?Promise.reject(Error('Timed out')):services.fetch(url,options);try{const result=await require('../../netlify/functions/run-henshin').handler(event());assert.equal(result.statusCode,202);assert.equal(JSON.parse(result.body).submission_uncertain,true);assert.equal(services.state().credits,91.2);assert.equal(services.state().record.meta.status,'pending');assert.equal(services.state().record.meta.submission_uncertain,true);}finally{global.fetch=original;}});
+test('An older app that still shows the higher price pays the new lower one; a price below it is refused',async()=>{
+ for(const [expected_credits,status,credits]of [[88,201,93.9],[61,201,93.9],[60,409,100]]){
+  const original=global.fetch,services=mockServices();global.fetch=services.fetch;
+  try{const result=await require('../../netlify/functions/run-henshin').handler(event({expected_credits}));assert.equal(result.statusCode,status);assert.equal(services.state().credits,credits);assert.equal(services.state().submits,status===201?1:0);}finally{global.fetch=original;}
+ }
+});
+test('Ambiguous provider timeout retains the reserved charge for callback reconciliation',async()=>{const original=global.fetch,services=mockServices();global.fetch=(url,options)=>String(url).includes('/videos/generations')?Promise.reject(Error('Timed out')):services.fetch(url,options);try{const result=await require('../../netlify/functions/run-henshin').handler(event());assert.equal(result.statusCode,202);assert.equal(JSON.parse(result.body).submission_uncertain,true);assert.equal(services.state().credits,93.9);assert.equal(services.state().record.meta.status,'pending');assert.equal(services.state().record.meta.submission_uncertain,true);}finally{global.fetch=original;}});
 test('Templates preserve the complete recreation recipe and reject invalid modes/hosts',()=>{
  const {templateInput,templatePublic}=require('../../lib/henshin/templates.cjs');
  const input=templateInput({video_url:url,source_video_url:url,image_urls:body.image_urls,prompt:'Change the jacket',mode:'edit',resolution:'1080p',keep_audio:false});
@@ -112,7 +119,7 @@ test('A temporary Market HTTP error stays pending and never refunds or saves inp
 });
 test('Provider timeout does not overwrite a result already saved by the callback',async()=>{
  const original=global.fetch,services=mockServices();global.fetch=(raw,options)=>{if(String(raw).includes('/videos/generations')){const record=services.state().record;record.meta={...record.meta,task_id:'callback-task',status:'done'};record.result_url='https://results.example/generated.mp4';return Promise.reject(Error('Timed out'));}return services.fetch(raw,options);};
- try{const result=await require('../../netlify/functions/run-henshin').handler(event());assert.equal(result.statusCode,202);assert.equal(JSON.parse(result.body).taskId,'callback-task');assert.equal(services.state().record.meta.status,'done');assert.equal(services.state().credits,91.2);}finally{global.fetch=original;}
+ try{const result=await require('../../netlify/functions/run-henshin').handler(event());assert.equal(result.statusCode,202);assert.equal(JSON.parse(result.body).taskId,'callback-task');assert.equal(services.state().record.meta.status,'done');assert.equal(services.state().credits,93.9);}finally{global.fetch=original;}
 });
 
 test('Every mode keeps its detailed built-in instructions; the user text is only added as an extra request',()=>{
@@ -296,11 +303,11 @@ test('Video edit accepts no images without inventing an image reference, includi
  const original=global.fetch,services=mockServices();global.fetch=services.fetch;
  try{
   const input={...body,mode:'edit',image_urls:[],prompt:'Make the background blue.',keep_audio:true};
-  assert.equal(common.validate(input).cost,10.5);assert.doesNotMatch(common.promptFor(input),/@Image|@Audio/);assert.match(common.promptFor(input),/Make the background blue/);
+  assert.equal(common.validate(input).cost,7.3);assert.doesNotMatch(common.promptFor(input),/@Image|@Audio/);assert.match(common.promptFor(input),/Make the background blue/);
   for(const mode of ['motion','swap'])assert.throws(()=>common.validate({...input,mode}),/1–30/);
   const {templateInput}=require('../../lib/henshin/templates.cjs');assert.deepEqual(templateInput(input).reference_image_urls,[]);
   const response=await require('../../netlify/functions/run-henshin').handler(event(input));assert.equal(response.statusCode,201);
-  assert.equal(services.state().providerInput.image_urls,undefined);assert.doesNotMatch(services.state().providerInput.prompt,/@Image|@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);
+  assert.deepEqual(services.state().providerInput.media.map(item=>item.type),['reference_video']);assert.doesNotMatch(services.state().providerInput.prompt,/@Image|@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);
  }finally{global.fetch=original;}
 });
 test('Library pages return 24 recipes and an explicit next offset, with a separate playback preview',async()=>{
@@ -329,4 +336,16 @@ test('Lite finishing trims fractional source lengths with and without reconnecti
    await require('../../lib/henshin/server-media.cjs').withCore(async core=>{core.FS.writeFile('finished.mp4',bytes);const report=require('../../lib/henshin/server-media.cjs').probe(core,'finished.mp4');assert.ok(Math.abs(Number(report.format.duration)-4.5)<.15);assert.ok(report.streams.some(s=>s.codec_type==='audio'));});
   }finally{global.fetch=original;}
  }
+});
+test('A HappyWan result a few frames short is stretched back to the source length, so the lips stay with the original sound',async()=>{
+ const media=require('../../lib/henshin/server-media.cjs'),source=fs.readFileSync('test/henshin/fixtures/source.mp4'),original=global.fetch;
+ const [short,seconds]=await media.withCore(async core=>{core.FS.writeFile('source',source);const full=Number(media.probe(core,'source').streams.find(s=>s.codec_type==='video').duration);assert.equal(core.exec('-i','source','-an','-t',String(full-.125),'-c:v','libx264','-preset','ultrafast','short.mp4'),0);return [Buffer.from(core.FS.readFile('short.mp4')),full];});
+ let saved;const at=name=>url.replace(/[^/]+$/,name);
+ global.fetch=async(raw,options={})=>{const path=String(raw);if(options.method==='POST'){saved=Buffer.from(options.body);return response({});}return new Response(path.endsWith('short.mp4')?short:source);};
+ try{
+  for(const [model,stretched]of [['happywan',true],['doubao-seedance-2.5-face',false]]){
+   await media.restoreSoundtrack({id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',user_id:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',meta:{model,generated_video_url:at('short.mp4'),source_audio_url:at('audio.mp4'),source_video_duration:seconds,duration:Math.ceil(seconds),finish_video:true}});
+   await media.withCore(async core=>{core.FS.writeFile('final.mp4',saved);const streams=media.probe(core,'final.mp4').streams,video=Number(streams.find(s=>s.codec_type==='video').duration);assert.ok(streams.some(s=>s.codec_type==='audio'));assert.equal(Math.abs(video-seconds)<.05,stretched,`${model} ${video} of ${seconds}`);});
+  }
+ }finally{global.fetch=original;}
 });

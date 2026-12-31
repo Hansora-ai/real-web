@@ -73,9 +73,9 @@
  const hero=$('heroVideo');hero.src=config.heroVideoURL;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)hero.play().catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){hero.pause();syncLibraryPlayback();}else{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)hero.play().catch(()=>{});syncLibraryPlayback();}});
- const rates=window.SeedancePricing.henshinRates;
+ const rates=window.HappyWanPricing.rates;
  function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
- function quote(duration=seconds,quality=resolution,model=henshinModel){return model==='lite'?window.Kling4Pricing.quote({resolution:quality,inputSeconds:duration,lite:true}):window.SeedancePricing.quote({model:'seedance25',resolution:quality,inputSeconds:duration,edit:true});}
+ function quote(duration=seconds,quality=resolution,model=henshinModel){return model==='lite'?window.Kling4Pricing.quote({resolution:quality,inputSeconds:duration,lite:true}):window.HappyWanPricing.quote({resolution:quality,inputSeconds:duration,edit:true});}
  function cost(){return seconds?quote().displayedCredits:0;}
  function imageLimit(){return henshinModel==='lite'?10:30;}
  function selectHenshinModel(model){if(busy)return;henshinModel=model==='standard'?'standard':'lite';$('henshinModelLabel').textContent=henshinModel==='lite'?'Henshin Lite':'Henshin';$('prompt').maxLength=henshinModel==='lite'?8000:18000;if(henshinModel==='lite'&&resolution==='480p')document.querySelector('[data-resolution="720p"]').click();document.querySelector('[data-resolution="480p"]').hidden=henshinModel==='lite';if(images.length>imageLimit())$('imageStatus').textContent=t('Remove extra images to use Henshin Lite (up to 10).');else if($('imageStatus').textContent===t('Remove extra images to use Henshin Lite (up to 10).'))$('imageStatus').textContent='';document.querySelectorAll('[data-henshin-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.henshinModel===henshinModel)));renderImages();update();}
