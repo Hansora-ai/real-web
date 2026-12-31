@@ -21,8 +21,10 @@ test('functions answer at their Netlify address and at their own address', async
   assert.equal(waited.length, 1);
 });
 
-test('background and scheduled functions never run by accident; unknown names are not found', async () => {
-  assert.equal((await get('/.netlify/functions/work-background')).status, 501);
+test('background functions become jobs, scheduled ones never run; unknown names are not found', async () => {
+  const env = { JOBS: { newUniqueId: () => 'id', get: () => ({ fetch: async (request) => new Response(new URL(request.url).pathname, { status: 202 }) }) } };
+  const queued = await worker.fetch(new Request('https://test.dev/.netlify/functions/work-background', { method: 'POST' }), env, {});
+  assert.equal(queued.status, 202);
   for (const name of ['sweep', 'nothing', 'constructor', '__proto__']) assert.equal((await get(`/.netlify/functions/${name}`)).status, 404, name);
 });
 

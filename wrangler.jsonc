@@ -9,5 +9,23 @@
   "assets": { "directory": "cloudflare/generated/public", "binding": "ASSETS", "html_handling": "none" },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // The site's own address, as Netlify sets it: functions call each other and get providers' answers here.
+  "vars": {
+    "URL": "https://hansora-test.tight-pond-aa07.workers.dev",
+    "DEPLOY_PRIME_URL": "https://hansora-test.tight-pond-aa07.workers.dev",
+    "SITE_BASE": "https://hansora-test.tight-pond-aa07.workers.dev",
+    "SITE_URL": "https://hansora-test.tight-pond-aa07.workers.dev",
+    "CONTAINERS": "4"
+  },
+  "services": [{ "binding": "SELF", "service": "hansora-test" }],
+  "durable_objects": { "bindings": [{ "name": "JOBS", "class_name": "BackgroundJob" }, { "name": "HEAVY", "class_name": "HeavyContainer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BackgroundJob", "HeavyContainer"] }],
+  // ffmpeg and photo work (cloudflare/container/). Asleep, and free, when nobody needs it.
+  "containers": [{
+    "class_name": "HeavyContainer",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./cloudflare/container/Dockerfile", "build_context": "." } }
+  }]
 }
