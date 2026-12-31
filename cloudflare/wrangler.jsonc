@@ -1,0 +1,11 @@
+// The Cloudflare trial (not production). Build first: node scripts/build-cloudflare-worker.mjs
+// No secrets here: they are saved in Cloudflare. No "triggers" (timers) while Netlify still runs them.
+{
+  "name": "hansora-test",
+  "main": "generated/dist/worker.mjs",
+  "no_bundle": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.mjs"] }],
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true
+}

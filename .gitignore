@@ -1,3 +1,4 @@
 node_modules/
 netlify/runtime-functions/
 public/app-preview/
+cloudflare/generated/
