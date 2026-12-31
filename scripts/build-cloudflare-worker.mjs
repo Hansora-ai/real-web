@@ -4,6 +4,8 @@ import { build } from 'esbuild';
 import { builtinModules } from 'node:module';
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { brotliCompress, constants } from 'node:zlib';
 import { HEAVY_FILES, HEAVY_FUNCTIONS, workerSource } from '../lib/cloudflare/heavy-tasks.mjs';
 import { buildPages } from '../lib/cloudflare/pages.mjs';
 import { buildFunctions } from './build-netlify-functions.mjs';
@@ -21,9 +23,17 @@ const lines = entries.map(({ name, content }) => {
 });
 await rm(`${root}cloudflare/generated`, { recursive: true, force: true });
 await mkdir(`${root}cloudflare/generated`, { recursive: true });
-// The pages. Cloudflare refuses files over 25 MB (ffmpeg for Henshin): left out for now.
+// The pages. Cloudflare refuses files over 25 MB (ffmpeg for Henshin): those are stored compressed, as name.br, and
+// createSite() serves them at their own address.
 const pages = `${root}cloudflare/generated/public`;
-await cp(`${root}public`, pages, { recursive: true, filter: async (path) => { const info = await stat(path); return info.isDirectory() || info.size <= 25 * 1024 * 1024 || (console.log(`Left out (over 25 MB): ${path.slice(root.length)}`), false); } });
+const LIMIT = 25 * 1024 * 1024, big = [];
+await cp(`${root}public`, pages, { recursive: true, filter: async (path) => { const info = await stat(path); return info.isDirectory() || info.size <= LIMIT || (big.push(path.slice(`${root}public`.length)), false); } });
+for (const file of big) {
+  const packed = await promisify(brotliCompress)(await readFile(`${root}public${file}`), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } });
+  if (packed.length > LIMIT) throw new Error(`Too big for Cloudflare, even compressed: public${file}`);
+  await writeFile(`${pages}${file}.br`, packed);
+  console.log(`Stored compressed: public${file}, ${Math.round(packed.length / 1e5) / 10} MB`);
+}
 const site = await buildPages(pages, toml);
 console.log(`Cloudflare pages: ${site.pages.length}`);
 
