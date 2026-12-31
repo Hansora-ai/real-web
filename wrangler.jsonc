@@ -6,7 +6,7 @@
   "no_bundle": true,
   "rules": [{ "type": "ESModule", "globs": ["**/*.mjs"] }],
   "build": { "command": "node scripts/build-cloudflare-worker.mjs" },
-  "assets": { "directory": "cloudflare/generated/public", "binding": "ASSETS" },
+  "assets": { "directory": "cloudflare/generated/public", "binding": "ASSETS", "html_handling": "none" },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true
