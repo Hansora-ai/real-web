@@ -1,7 +1,7 @@
 [build]
   publish = "public"
   functions = "netlify/runtime-functions"
-  command = "npm run build:functions && node scripts/build-instant-header.mjs"
+  command = "npm run build:functions && node scripts/build-instant-header.mjs && node scripts/copy-keys-to-cloudflare.mjs"
 
 # The compatibility adapter and LiveKit SDK require Node 22.
 [build.environment]
