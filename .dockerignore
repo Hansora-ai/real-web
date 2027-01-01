@@ -1,0 +1,14 @@
+# Files for the container in cloudflare/container/Dockerfile. It has to be here: Cloudflare's deploy reads only the
+# .dockerignore of the main folder.
+*
+!package.json
+!package-lock.json
+!netlify.toml
+!scripts
+!lib
+!netlify/functions
+!public
+!cloudflare/container
+public/templates-media
+public/voices
+public/media

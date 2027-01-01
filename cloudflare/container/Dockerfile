@@ -1,7 +1,8 @@
 FROM node:22-slim
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+# Without npm's download cache: it doubled the largest piece that every deployment uploads.
+RUN npm ci --omit=dev --no-audit --no-fund && rm -rf /root/.npm
 COPY netlify.toml ./
 COPY scripts ./scripts
 COPY lib ./lib
