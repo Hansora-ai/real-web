@@ -19,6 +19,7 @@ test("provider cost of each run matches the owner's price sheet", () => {
     close(cost({ provider: "Seedance 2.5", model: "doubao-seedance-2.5-face", resolution: res, duration: 10, input_seconds: 0 }), usd, `Seedance 2.5 ${res}`);
   close(cost({ provider: "Hansora Henshin", model: "doubao-seedance-2.5-face", resolution: "720p", duration: 10, input_seconds: 10 }), 3.202, "Henshin 720p");
   close(cost({ provider: "Hansora Henshin Lite", model: "kling-4.0/reference-to-video", resolution: "720p", duration: 10, input_seconds: 10 }), 1.7, "Henshin Lite 720p");
+  close(cost({ provider: "Hansora Henshin Lite", engine: "henshin-lite-magi", model: "magi-2.5", resolution: "1080p", duration: 20, input_seconds: 19.6 }), 2.6, "Henshin Lite on MAGI-2.5");
   close(cost({ provider: "Kling 4.0", model: "kling-4.0/reference-to-video", resolution: "720p", duration: 10, input_seconds: 0 }), 1.425, "Kling 4.0 720p");
   close(cost({ provider: "Nano Banana 2.1", model: "nano-banana-2-1", resolution: "1K" }), 0.02, "Nano Banana 2.1 1K");
   close(cost({ provider: "Suno Music", charged_cost: 1.5 }), 0.06, "Suno song");
