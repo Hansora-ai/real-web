@@ -133,7 +133,7 @@ test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the web
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 10 }).displayedCredits, 243);
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 4.2, resolution: '480p' }).displayedCredits, 61);
   assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
-  const order = ['Our best, cinema quality: Seedance 2.6', 'Newest model, great quality, low price: HappyWan', 'Sharp 1080p, low price: MAGI-2.5', 'Normal quality, lowest price: Muse Video 2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  const order = ['Our best, cinema quality: Seedance 2.6', 'Newest model, great quality, low price: HappyWan', 'Sharp 1080p, low price: MAGI-2', 'Normal quality, lowest price: Muse Video 2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
   const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
   assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
@@ -187,10 +187,12 @@ test('Muse Video 2: step 4 option, 720p price, frames or image, video and audio 
   assert.throws(() => buildGenerationPayload('muse-video-2', { prompt: 'x', first_frame_url: 'https://cdn.test/f.png', video_urls: ['https://cdn.test/v.mp4'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
 });
 
-test('MAGI-2.5 is the suggested MAGI, at the website price, with a request its launcher accepts', async () => {
+test('MAGI-2.5 runs at the website price, with a request its launcher accepts (Ads and Photo Animator offer it)', async () => {
   const { default: request } = await import('../../lib/reapi/magi25-request.cjs');
-  for (const name of ['magi-2.5', 'Magi 2.5', 'magi-2-5', 'magi25', 'magi']) assert.equal(getRunner(name), '/.netlify/functions/run-magi-2-5', name);
-  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2\.5, 1080p/);
+  for (const name of ['magi-2.5', 'Magi 2.5', 'magi-2-5', 'magi25']) assert.equal(getRunner(name), '/.netlify/functions/run-magi-2-5', name);
+  // Hansora AI keeps suggesting MAGI-2 (owner, 1 Jan 2027).
+  assert.equal(getRunner('magi'), '/.netlify/functions/run-magi-2');
+  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2, 1080p/);
   const photo = 'https://cdn.test/a.png', clip = 'https://cdn.test/v.mp4';
   for (const [input, options, inputSeconds] of [
     [{ duration: 10 }, {}, 0],

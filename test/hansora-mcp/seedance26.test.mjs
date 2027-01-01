@@ -8,7 +8,7 @@ import { build } from '../../lib/reapi/seedance26-request.cjs';
 const img = (name) => `https://s.test/${name}.png`;
 
 test('Seedance 2.6 is the first complex-video option; Muse Video 2 is fourth, normal quality at the lowest price', () => {
-  const order = ['Our best, cinema quality: Seedance 2.6, 720p', 'Newest model, great quality, low price: HappyWan, 720p', 'Sharp 1080p, low price: MAGI-2.5, 1080p', 'Normal quality, lowest price: Muse Video 2, 720p']
+  const order = ['Our best, cinema quality: Seedance 2.6, 720p', 'Newest model, great quality, low price: HappyWan, 720p', 'Sharp 1080p, low price: MAGI-2, 1080p', 'Normal quality, lowest price: Muse Video 2, 720p']
     .map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
   assert.doesNotMatch(VIDEO_SELECTION_GUIDE, /Our best, cinema quality: Seedance 2\.5/);

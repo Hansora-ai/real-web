@@ -341,12 +341,13 @@ test('Photo Animator requires one photo and submits the selected image to the vi
 
 test('Photo Animator offers HappyWan, Magi 2.5, Kling 4 and Grok and starts each from the photo', async () => {
   const app = APPS.photoAnimator;
-  assert.deepEqual(app.models, ['happywan', 'magi-2-5', 'kling40', 'grok-video', 'magi-2', 'video-upscale']);
+  assert.deepEqual(app.models, ['happywan', 'magi-2-5', 'kling40', 'grok-video', 'video-upscale']);
   for (const name of ['HappyWan', 'Magi 2.5', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
   const photo = 'https://example.com/beach.jpg';
   for (const [model, check] of [
     ['happywan', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
-    ['magi-2-5', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    // ChatGPT saved "magi-2" in Photo Animator at approval: it runs MAGI-2.5.
+    ['magi-2', (body) => { assert.equal(body.target_endpoint, '/.netlify/functions/run-magi-2-5'); assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
     ['magi-2', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
     ['kling40', (body) => { assert.deepEqual(body.payload.image_urls, [photo]); assert.match(body.payload.prompt, /@image_1/); }]
   ]) {
@@ -387,7 +388,9 @@ test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyW
   const opened = await openApp('https://hansora.co' + APPS.photoAnimator.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan' })).content[0].text);
-    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2-5', 'kling40', 'grok-video']);
+    // Shown under the id ChatGPT saved (magi-2), named Magi 2.5.
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2', 'kling40', 'grok-video']);
+    assert.equal(quoted.model_choice.options[1].name, 'Magi 2.5');
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
     assert.equal(listed.video_selection_guide, undefined);
@@ -470,4 +473,27 @@ test('Hansora Ads makes several ads in a row with the product photo as a referen
       assert.notEqual(text.isError, true, JSON.stringify(text));
     } finally { await opened.close(); }
   });
+});
+
+test('MAGI-2.5 replaces MAGI-2 in Ads and Photo Animator only; Hansora AI, UGC Avatar and Background Changer keep MAGI-2', async () => {
+  const { TIERS } = await import('../../lib/background-changer/engine.mjs');
+  assert.equal(TIERS.lite.modelId, 'magi-2');
+  for (const key of ['main', 'ugc', 'backgroundChanger']) assert.equal(APPS[key].modelAliases, undefined, key);
+  for (const [key, url] of [['main', 'https://hansora.co/mcp'], ['ads', 'https://hansora.co' + APPS.ads.path], ['ugc', 'https://hansora.co' + APPS.ugc.path]]) {
+    const keeps = key !== 'ads';
+    await withSafeRun({ submitted: true }, async (sent) => {
+      const opened = await openApp(url);
+      try {
+        const made = await opened.call('create_generation', { model_id: 'magi-2', prompt: 'A product on a table, slow push in', duration: 5 });
+        assert.notEqual(made.isError, true, JSON.stringify(made));
+        assert.equal(sent.find(call => call.url.endsWith('/safe-run')).body.target_endpoint, keeps ? '/.netlify/functions/run-magi-2' : '/.netlify/functions/run-magi-2-5', key);
+      } finally { await opened.close(); }
+    });
+    const opened = await openApp(url);
+    try {
+      const ids = (JSON.parse((await opened.call('list_models', { category: 'video' })).content[0].text).models || []).map(model => model.id);
+      assert.equal(ids.includes('magi-2'), keeps, key);
+      assert.equal(ids.includes('magi-2-5'), !keeps, key);
+    } finally { await opened.close(); }
+  }
 });

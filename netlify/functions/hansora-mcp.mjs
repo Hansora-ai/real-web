@@ -26,7 +26,7 @@ import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
 import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } from '../../lib/hansora-mcp/failures.mjs';
 import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
-import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
+import { MAIN_APP, appForUrl, applyModelAliases, modelAllowed, presentModels, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
 import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
@@ -1436,11 +1436,13 @@ export function adsChoice(duration, count) {
 // Hansora UGC Avatar: the Ads models for English or Chinese speech, and Gemini Omni 1.2 Flash for any other
 // language (the only one of them that speaks it), each priced at the same length and for the number of videos.
 const UGC_OTHER_LANGUAGE = { model_id: 'gemini-omni-flash-1-2', name: 'Gemini Omni 1.2', about: 'Speaks any language. 720p, vertical or horizontal, up to 15 seconds per video.', resolution: '720p', min: 3, max: 15, refer: 'the reference image' };
+// UGC Avatar keeps Magi 2 (its review recording uses it); Ads offers Magi 2.5.
+const UGC_CHOICES = ADS_CHOICES.map((choice) => (choice.model_id === 'magi-2-5' ? { ...choice, model_id: 'magi-2', name: 'Magi 2' } : choice));
 export function ugcChoice(duration, count) {
   const videos = Math.max(1, Math.min(5, Math.round(Number(count) || 1)));
   const asked = Math.round(Number(duration) || 10);
   const label = (options) => options.map(({ ads, ...option }) => (ads ? { ...option, videos: ads } : option));
-  const english = label(choiceOptions(ADS_CHOICES, asked, videos));
+  const english = label(choiceOptions(UGC_CHOICES, asked, videos));
   const parts = Math.ceil(asked / UGC_OTHER_LANGUAGE.max);
   const perPart = Math.ceil(asked / parts);
   const other = label(choiceOptions([UGC_OTHER_LANGUAGE], perPart, videos));
@@ -1504,9 +1506,10 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   const registerTool = server.registerTool.bind(server);
   // An app shows only its own tools (and its own wording for them) and refuses models that are not in it.
   server.registerTool = (name, config, callback) => (toolAllowed(app, name) ? registerTool(name, toolConfigFor(app, name, config), async (input, extra) => {
+    applyModelAliases(app, input);
     const outside = refusedModel(app, input);
     if (outside) return modelOutsideApp(app, outside);
-    const result = withoutProviderNames(app, await callback(input, extra));
+    const result = presentModels(app, withoutProviderNames(app, await callback(input, extra)));
     if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
     keepPhotosOfSentBack(name, input, result);
     recordToolEvent(userId, name, input, result, waitUntil, app.id);
