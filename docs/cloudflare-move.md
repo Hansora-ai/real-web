@@ -16,7 +16,8 @@ Nothing changes for visitors until step C, and step C can be undone in a minute.
 - [x] Pages, functions, background jobs, video container, keys (tested)
 - [x] Images, videos, sound, 3D and Henshin made on the copy; charged once; Creem recorded
 - [x] ChatGPT plugin and Automation answer like the live site; the phone app's server calls too
-- [ ] Timers tested on the copy (`TIMERS` in `wrangler.jsonc`)
+- [x] All 22 timers run in Cloudflare's engine with an empty fake database: right times, no errors
+- [ ] `provider-cost-sync` runs on the copy every 10 minutes (Worker logs: `timer provider-cost-sync 200`)
 - [ ] Owner compared the speed from Armenia (phone and computer). Slower = we do not move.
 - [ ] Small real purchase on the copy: credits arrive once
 
