@@ -30,6 +30,7 @@
   var SLOW_MS = 12000;              // the form did not say "ready": show it anyway and point to the full page
   var REUSE_MS = 15 * 60 * 1000;    // closing and buying the same pack again opens the same checkout
   var PAID_MS = 3200;
+  var ALONE_MS = 1250;              // how long the card is alone at the centre before the checkout opens around it
 
   try {
     var choice = new URLSearchParams(location.search).get("checkout_window");
@@ -42,9 +43,9 @@
   }
 
   var COPY = {
-    en: { label: "Checkout", credits: "credits", once: "One-time payment", monthly: "Billed monthly", month: "/ month", s1: "Pack selected", s1m: "Plan selected", s2: "Creating your checkout", s2done: "Checkout created", s3: "Loading the payment form", ready: "Ready to pay", secure: "Secure payment by Creem", full: "Open full page", slow: "Taking longer than usual?", close: "Close checkout", paid: "Payment received", paidText: "Your credits will appear in a moment." },
-    hy: { label: "Վճարում", credits: "կրեդիտ", once: "Մեկանգամյա վճարում", monthly: "Վճարվում է ամեն ամիս", month: "/ ամիս", s1: "Փաթեթն ընտրված է", s1m: "Պլանն ընտրված է", s2: "Պատրաստում ենք վճարումը", s2done: "Վճարումը պատրաստ է", s3: "Բացվում է վճարման ձևը", ready: "Կարող եք վճարել", secure: "Անվտանգ վճարում Creem-ով", full: "Բացել ամբողջ էջով", slow: "Սովորականից երկա՞ր է տևում", close: "Փակել վճարումը", paid: "Վճարումն ստացվել է", paidText: "Կրեդիտները կհայտնվեն մի քանի վայրկյանից։" },
-    ru: { label: "Оплата", credits: "кредитов", once: "Разовый платёж", monthly: "Оплата каждый месяц", month: "/ месяц", s1: "Пакет выбран", s1m: "План выбран", s2: "Создаём оплату", s2done: "Оплата создана", s3: "Загружаем форму оплаты", ready: "Можно оплачивать", secure: "Безопасная оплата через Creem", full: "Открыть на всю страницу", slow: "Дольше обычного?", close: "Закрыть оплату", paid: "Оплата получена", paidText: "Кредиты появятся через несколько секунд." }
+    en: { label: "Checkout", credits: "credits",  month: "/ month", row: "Credits", free: "free", pay: "Payment", total: "Total", once2: "One time", monthly2: "Every month", wait: "Opening secure payment", ready: "Ready to pay", secure: "Secure payment by Creem", full: "Open full page", slow: "Taking longer than usual?", close: "Close checkout", paid: "Payment received", paidText: "Your credits will appear in a moment." },
+    hy: { label: "Վճարում", credits: "կրեդիտ",  month: "/ ամիս", row: "Կրեդիտներ", free: "անվճար", pay: "Վճարում", total: "Ընդամենը", once2: "Մեկ անգամ", monthly2: "Ամեն ամիս", wait: "Բացվում է անվտանգ վճարումը", ready: "Կարող եք վճարել", secure: "Անվտանգ վճարում Creem-ով", full: "Բացել ամբողջ էջով", slow: "Սովորականից երկա՞ր է տևում", close: "Փակել վճարումը", paid: "Վճարումն ստացվել է", paidText: "Կրեդիտները կհայտնվեն մի քանի վայրկյանից։" },
+    ru: { label: "Оплата", credits: "кредитов",  month: "/ месяц", row: "Кредиты", free: "бесплатно", pay: "Оплата", total: "Итого", once2: "Один раз", monthly2: "Каждый месяц", wait: "Открываем безопасную оплату", ready: "Можно оплачивать", secure: "Безопасная оплата через Creem", full: "Открыть на всю страницу", slow: "Дольше обычного?", close: "Закрыть оплату", paid: "Оплата получена", paidText: "Кредиты появятся через несколько секунд." }
   };
   function language() {
     var lang = String(document.documentElement.lang || "").toLowerCase();
@@ -91,101 +92,90 @@
     return saved && Date.now() - saved.at < REUSE_MS ? saved.url : "";
   }
 
+  // One object: the pack as a black metal card. It turns in at the centre of the screen, alone, then moves to its place on
+  // the left while the checkout opens behind it. No colour except the thin lit edge of the card and the loading line.
   var CSS = [
     ":host{all:initial}",
     "*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}",
-    ".cw{--violet:#a855f7;--blue:#38bdf8;--ink:#05060c;--line:rgba(148,163,255,.2);position:fixed;inset:0;z-index:2147483647;color:#eef2ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;opacity:0;transition:opacity .22s ease;overflow:hidden}",
-    ".cw.on{opacity:1}.cw:focus{outline:none}",
-    ".cw-back{position:absolute;inset:0;background:radial-gradient(60% 70% at 24% 45%,rgba(88,28,180,.42),transparent 70%),radial-gradient(50% 60% at 82% 70%,rgba(3,105,161,.3),transparent 70%),rgba(3,4,10,.9)}",
-    // The panel: cut corners with a light edge. The edge is the outer shape showing 1px around the inner one.
-    ".cw-edge{--cut:26px;position:absolute;inset:24px;margin:auto;max-width:1240px;max-height:740px;background:linear-gradient(135deg,var(--violet),rgba(148,163,255,.28) 26%,rgba(148,163,255,.12) 62%,var(--blue));clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));transform:perspective(1600px) rotateX(9deg) translateY(34px) scale(.95);transition:transform .6s cubic-bezier(.16,1,.3,1)}",
-    ".cw.on .cw-edge{transform:none}",
-    // 800px for the form: from 768px on Creem shows the fields beside the pack, in view at once, instead of under it.
-    ".cw-panel{--cut:25.6px;position:absolute;inset:1px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 800px;background:var(--ink);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));overflow:hidden}",
-    // Left: the stage with the pack as a solid object.
-    ".cw-stage{position:relative;display:flex;flex-direction:column;min-width:0;padding:30px 34px;overflow:hidden;background:radial-gradient(70% 46% at 50% 44%,rgba(124,58,237,.34),transparent 72%),linear-gradient(180deg,#080a16,#05060c)}",
-    ".cw-floor{position:absolute;left:50%;bottom:-6%;width:220%;height:52%;transform:translateX(-50%) perspective(420px) rotateX(62deg);transform-origin:50% 100%;background-image:linear-gradient(rgba(129,140,248,.34) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.34) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);opacity:.55}",
-    ".cw-brand{position:relative;display:flex;align-items:center;gap:11px;font-size:14px;font-weight:700;letter-spacing:.01em}",
-    ".cw-brand img{width:26px;height:26px;display:block}",
-    ".cw-brand span{color:rgba(226,232,255,.5);font-weight:500}",
-    ".cw-scene{position:relative;flex:1;min-height:0;display:grid;place-items:center;perspective:1100px}",
-    ".cw-glow{position:absolute;width:300px;height:44px;top:calc(50% + 138px);border-radius:50%;background:radial-gradient(closest-side,rgba(129,92,246,.75),transparent);filter:blur(10px)}",
-    ".cw-object{position:absolute;left:50%;top:50%;width:600px;height:376px;margin:-188px 0 0 -300px;transform-style:preserve-3d;transform:scale3d(var(--k,.5),var(--k,.5),var(--k,.5)) rotateX(var(--rx,12deg)) rotateY(var(--ry,-24deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}",
-    ".cw-float{position:absolute;inset:0;transform-style:preserve-3d;animation:cwFloat 7s ease-in-out infinite}",
-    "@keyframes cwFloat{0%,100%{transform:translateY(14px) rotateZ(-1.2deg)}50%{transform:translateY(-18px) rotateZ(1.2deg)}}",
-    ".cw-turn{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.3,1.25,.4,1)}",
-    ".cw.paid .cw-turn{transform:rotateY(180deg)}",
-    ".cw-slice{position:absolute;inset:0;border-radius:30px;background:linear-gradient(120deg,#6d28d9,#3730a3 50%,#0369a1)}",
-    ".cw-face{position:absolute;inset:0;border-radius:30px;padding:40px 44px;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(125deg,#1b1140 0%,#150f33 38%,#0a1c38 100%);box-shadow:inset 0 0 0 2px rgba(196,181,253,.45)}",
-    ".cw-face::before{content:'';position:absolute;inset:-30%;background:radial-gradient(38% 52% at 26% 24%,rgba(168,85,247,.62),transparent),radial-gradient(40% 56% at 78% 76%,rgba(14,165,233,.55),transparent),linear-gradient(118deg,transparent 46%,rgba(129,140,248,.3) 46% 58%,transparent 58%);transform:translate(var(--sx,0),var(--sy,0));transition:transform .5s ease-out}",
-    ".cw-face::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.2) 50%,transparent 58%);transform:translateX(-120%);animation:cwGlint 5.5s ease-in-out 1s infinite}",
-    "@keyframes cwGlint{0%{transform:translateX(-120%)}32%,100%{transform:translateX(120%)}}",
-    ".cw-face>*{position:relative}",
-    ".cw-top{display:flex;justify-content:space-between;align-items:center;font-size:25px;font-weight:600;color:rgba(237,233,254,.86)}",
-    ".cw-top img{width:60px;height:60px}",
-    ".cw-number{font-size:112px;line-height:1;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:#fff}",
-    ".cw-number.long{font-size:78px;letter-spacing:-.035em}",
-    ".cw-unit{margin-top:10px;font-size:29px;font-weight:500;color:rgba(224,231,255,.72)}",
-    ".cw-back-face{transform:rotateY(180deg) translateZ(18px);align-items:center;justify-content:center;gap:24px;text-align:center;background:linear-gradient(125deg,#04332b,#07293f)}",
-    ".cw-back-face b{font-size:40px;font-weight:700}",
-    ".cw-check{width:110px;height:110px;color:#5eead4}",
-    ".cw-check path{stroke-dasharray:40;stroke-dashoffset:40}",
-    ".cw.paid .cw-check path{stroke-dashoffset:0;transition:stroke-dashoffset .6s ease .6s}",
-    // Two rings that really pass in front of and behind the slab.
-    ".cw-ring{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border-radius:50%;border:9px solid var(--c2);border-top-color:var(--c);border-right-color:var(--c);transform-style:preserve-3d}",
-    ".cw-r1{--d:800px;--c:#c084fc;--c2:rgba(192,132,252,.22);animation:cwR1 11s linear infinite}",
-    ".cw-r2{--d:900px;--c:#38bdf8;--c2:rgba(56,189,248,.18);animation:cwR2 17s linear infinite}",
-    "@keyframes cwR1{from{transform:rotateX(70deg) rotateY(8deg) rotateZ(0)}to{transform:rotateX(70deg) rotateY(8deg) rotateZ(360deg)}}",
-    "@keyframes cwR2{from{transform:rotateX(72deg) rotateY(30deg) rotateZ(360deg)}to{transform:rotateX(72deg) rotateY(30deg) rotateZ(0)}}",
-    ".cw.loading .cw-r1{animation-duration:3.2s}.cw.loading .cw-r2{animation-duration:4.6s}",
-    ".cw-gift{position:relative;margin-bottom:12px;font-size:17px;font-weight:700;color:#6ee7b7}.cw-gift s,.cw-mini s{margin-right:4px;font-weight:600;color:rgba(226,232,255,.45)}",
-    ".cw-price{position:relative;display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}",
-    ".cw-price b{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.035em}",
-    ".cw-price s{font-size:17px;color:rgba(226,232,255,.42)}",
-    ".cw-price i{font-style:normal;font-size:14px;color:rgba(226,232,255,.62)}",
-    ".cw-steps{position:relative;list-style:none;display:grid;gap:9px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line);font-size:14px}",
-    ".cw-steps li{display:flex;align-items:center;gap:11px;color:rgba(226,232,255,.4);transition:color .3s}",
-    ".cw-steps li::before{content:'';width:9px;height:9px;flex:none;transform:rotate(45deg);border:1.5px solid rgba(148,163,255,.4);transition:background .3s,border-color .3s}",
-    ".cw-steps li.now{color:#fff}.cw-steps li.now::before{border-color:var(--blue);animation:cwPulse 1s ease-in-out infinite}",
-    "@keyframes cwPulse{50%{background:var(--blue);box-shadow:0 0 14px var(--blue)}}",
-    ".cw-steps li.done{color:rgba(226,232,255,.78)}.cw-steps li.done::before{background:var(--violet);border-color:var(--violet)}",
-    // Right: Creem's form, with a drawing of it on top until it is ready.
-    ".cw-pay{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:#0a0a0a;border-left:1px solid var(--line)}",
-    ".cw-bar{flex:none;height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px 0 20px;border-bottom:1px solid rgba(148,163,255,.14);font-size:13px;color:rgba(226,232,255,.66)}",
+    ".cw{--ease:cubic-bezier(.76,0,.18,1);position:fixed;inset:0;z-index:2147483647;color:#f4f5f7;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}",
+    ".cw:focus{outline:none}",
+    ".cw-back{position:absolute;inset:0;background:#050506;opacity:0;transition:opacity .3s ease}",
+    ".cw.on .cw-back{opacity:.94}",
+    // The checkout. Pinned to the edges of the screen: no percentage heights a browser could keep from an older size.
+    ".cw-edge{position:absolute;inset:24px;margin:auto;max-width:1240px;max-height:740px;background:#2a2c31;border-radius:3px;overflow:hidden;clip-path:inset(0 50% 0 50%);transition:clip-path .8s var(--ease)}",
+    ".cw.open .cw-edge{clip-path:inset(0 0 0 0)}",
+    ".cw-panel{position:absolute;inset:1px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 800px;border-radius:2px;overflow:hidden;background:#0b0c0e}",
+    ".cw-stage{position:relative;display:flex;flex-direction:column;min-width:0;padding:26px 30px 24px;background:linear-gradient(160deg,#16181c,#0b0c0e 58%)}",
+    ".cw-brand{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}",
+    ".cw-brand img{width:24px;height:24px;display:block}",
+    ".cw-slot{flex:1;min-height:0}",
+    ".cw-stage>*:not(.cw-slot){opacity:0;transition:opacity .45s ease .45s}.cw.open .cw-stage>*:not(.cw-slot){opacity:1}",
+    ".cw-rows{font-size:14px;color:#9a9ea8;font-variant-numeric:tabular-nums}",
+    ".cw-rows div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:11px 0;border-top:1px solid #25272c}",
+    ".cw-rows dd{color:#f4f5f7;font-weight:500;text-align:right}.cw-rows s{color:#70747e;font-weight:400;margin-right:7px}",
+    ".cw-rows em{display:block;margin-top:3px;font-style:normal;font-size:13px;color:#5fd3a2}",
+    ".cw-rows .sum{padding-top:15px;color:#f4f5f7;font-weight:600}.cw-rows .sum dd{font-size:30px;line-height:1;font-weight:700;letter-spacing:-.035em}.cw-rows .sum s{font-size:15px;letter-spacing:0}",
+    ".cw-status{margin-top:12px;min-height:20px;font-size:13px;color:#9a9ea8}",
+    ".cw.paid .cw-status{color:#5fd3a2}",
+    // The card. Drawn large and scaled down, so its text stays crisp on every screen.
+    ".cw-hero{position:absolute;left:0;top:0;width:640px;height:404px;margin:-202px 0 0 -320px;perspective:1900px;pointer-events:none;transform:translate(50vw,50vh) scale(.7);transition:opacity .25s ease}",
+    ".cw.move .cw-hero{transition:transform .85s var(--ease),opacity .3s ease}",
+    ".cw-hero *{transform-style:preserve-3d}",
+    ".cw-object,.cw-in,.cw-float,.cw-turn{position:absolute;inset:0}",
+    ".cw-object{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}",
+    // In: edge-on first, only a line of light, then it turns to the viewer and stops dead.
+    ".cw-in{animation:cwIn 1s cubic-bezier(.16,.9,.24,1) both}",
+    "@keyframes cwIn{0%{transform:translateZ(-500px) rotateY(-96deg) rotateX(10deg);opacity:0}14%{opacity:1}100%{transform:none;opacity:1}}",
+    ".cw-float{animation:cwSway 6.5s ease-in-out 1s infinite}",
+    "@keyframes cwSway{0%,100%{transform:none}28%{transform:rotateY(-17deg) rotateX(5deg)}72%{transform:rotateY(15deg) rotateX(-3deg)}}",
+    ".cw-turn{transition:transform .9s var(--ease)}.cw.paid .cw-turn{transform:rotateY(180deg)}",
+    ".cw-slice{position:absolute;inset:0;border-radius:22px;background:linear-gradient(100deg,#8b5cf6,#5b8cff 45%,#4fd1ff)}",
+    ".cw-slice.end{background:#3b3e45}",
+    ".cw-face{position:absolute;inset:0;border-radius:22px;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden;background:repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),linear-gradient(135deg,#25272c,#131417 46%,#0c0d0f);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.13),inset 0 2px 0 rgba(255,255,255,.2)}",
+    // The logo cut into the metal.
+    ".cw-etch{position:absolute;right:-46px;top:-34px;width:472px;height:472px;background:linear-gradient(200deg,rgba(255,255,255,.3),rgba(255,255,255,.05) 62%);-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}",
+    // Light running over the metal: once when it arrives, then now and then.
+    ".cw-light{position:absolute;inset:-30% -60%;background:linear-gradient(112deg,transparent 43%,rgba(255,255,255,.05) 45%,rgba(255,255,255,.3) 50%,rgba(255,255,255,.05) 55%,transparent 57%);transform:translateX(-60%);animation:cwLight 6.5s cubic-bezier(.5,0,.2,1) .35s infinite}",
+    "@keyframes cwLight{0%{transform:translateX(-60%)}22%,100%{transform:translateX(60%)}}",
+    ".cw-name{position:absolute;left:40px;top:36px;font-size:27px;font-weight:600;letter-spacing:-.01em}",
+    ".cw-amount{position:absolute;left:36px;bottom:98px;font-size:132px;line-height:.86;font-weight:700;letter-spacing:-.06em;font-variant-numeric:tabular-nums}",
+    ".cw-amount.long{font-size:112px}",
+    ".cw-unit{position:absolute;left:42px;bottom:34px;font-size:27px;font-weight:500;color:#a6aab4}",
+    ".cw-back-face{transform:rotateY(180deg) translateZ(14px);display:grid;place-content:center;justify-items:center;gap:24px;font-size:42px;font-weight:600;letter-spacing:-.02em}",
+    ".cw-check{width:112px;height:112px;color:#5fd3a2}",
+    ".cw-check path{stroke-dasharray:40;stroke-dashoffset:40}.cw.paid .cw-check path{stroke-dashoffset:0;transition:stroke-dashoffset .5s ease .65s}",
+    // Right: Creem's form, with a plain drawing of it on top until it is ready.
+    ".cw-pay{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:#0a0a0a;border-left:1px solid #25272c}",
+    ".cw-bar{position:relative;flex:none;height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px 0 20px;border-bottom:1px solid #25272c;font-size:13px;color:#9a9ea8}",
+    ".cw-bar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:#fff;transform:scaleX(0);transform-origin:0 50%}",
+    ".cw.loading.open .cw-bar::after{transform:scaleX(.92);transition:transform 6s cubic-bezier(.1,.6,.2,1)}",
+    ".cw.ready .cw-bar::after{transform:scaleX(1);opacity:0;transition:transform .2s ease,opacity .35s ease .2s}",
     ".cw-safe{display:flex;align-items:center;gap:8px;min-width:0}.cw-safe svg{flex:none}",
-    ".cw-x{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:#fff;cursor:pointer;border-radius:8px;transition:background .15s}",
-    ".cw-x:hover{background:rgba(148,163,255,.16)}",
-    "button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}",
+    ".cw-x{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:#f4f5f7;cursor:pointer;border-radius:3px;transition:background .15s}",
+    ".cw-x:hover{background:#25272c}",
+    "button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:-4px}",
     ".cw-frame{position:relative;flex:1;min-height:0}",
-    "iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0a0a0a;color-scheme:dark;opacity:0;transition:opacity .35s ease}",
+    "iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0a0a0a;color-scheme:dark;opacity:0;transition:opacity .3s ease}",
     ".cw.ready iframe{opacity:1}",
-    ".cw-wait{position:absolute;inset:0;padding:64px 32px 32px calc(50% + 32px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(90deg,#0a0a0a 50%,#171717 50%);transition:opacity .35s ease;overflow:hidden}",
+    ".cw-wait{position:absolute;inset:0;padding:64px 32px 32px calc(50% + 32px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(90deg,#0a0a0a 50%,#171717 50%);transition:opacity .3s ease;overflow:hidden}",
     ".cw.ready .cw-wait{opacity:0;pointer-events:none}",
-    ".cw-wait i{display:block;height:44px;border-radius:8px;background:#22232b}",
-    ".cw-wait i.s{height:13px;width:30%;margin-bottom:-9px}.cw-wait i.w{width:62%}.cw-wait i.b{height:50px;margin-top:24px;background:#34353f}",
-    ".cw-wait::after{content:'';position:absolute;left:0;right:0;top:0;height:160px;background:linear-gradient(180deg,transparent,rgba(99,102,241,.16) 92%,rgba(125,211,252,.8) 99%,transparent);animation:cwScan 1.9s cubic-bezier(.5,0,.5,1) infinite}",
-    "@keyframes cwScan{from{transform:translateY(-170px)}to{transform:translateY(720px)}}",
-    ".cw-foot{flex:none;display:none;justify-content:center;gap:8px;align-items:center;padding:0 34px 0 20px;height:42px;border-top:1px solid rgba(148,163,255,.14);font-size:13px;color:rgba(226,232,255,.6)}",
-    ".cw.slow .cw-foot{display:flex}",
-    ".cw-foot a{color:#c4b5fd;text-decoration:underline;text-underline-offset:3px;padding:10px 2px}.cw-foot a[hidden]{display:none}",
-    ".cw-foot a{color:#fff;font-weight:600}",
+    ".cw-wait i{display:block;height:38px;border-radius:8px;background:#212227}",
+    ".cw-wait i.s{height:11px;width:30%;margin-bottom:-9px}.cw-wait i.w{width:62%}.cw-wait i.b{height:44px;margin-top:24px;background:#2e3036}",
+    ".cw-foot{flex:none;display:none;justify-content:center;gap:8px;align-items:center;padding:0 20px;height:42px;border-top:1px solid #25272c;font-size:13px;color:#9a9ea8}",
+    ".cw.slow .cw-foot{display:flex}.cw.paid .cw-foot a{visibility:hidden}",
+    ".cw-foot a{color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:10px 2px}.cw-foot a[hidden]{display:none}",
     ".cw-mini{display:none}",
-    // Not wide enough for both: the stage fills the window while loading, then the form takes its place.
+    // Not wide enough for both: the stage fills the window while loading, then the card goes up into the bar and the form
+    // takes its place.
     "@media (max-width:1199px){.cw-panel{grid-template-columns:minmax(0,1fr)}.cw-pay{border-left:0}" +
-      ".cw-stage{position:absolute;inset:58px 0 0;z-index:2;padding:22px 24px 20px;transition:opacity .35s ease,visibility 0s .35s}" +
+      ".cw-stage{position:absolute;inset:59px 0 0;z-index:2;padding:10px 24px 20px;transition:opacity .3s ease,visibility 0s .3s}" +
       ".cw.ready:not(.paid) .cw-stage{opacity:0;visibility:hidden}.cw-stage .cw-brand{display:none}.cw-wait{display:none}" +
-      ".cw-bar{height:58px;padding:0 6px 0 28px}.cw-safe{display:none}.cw-mini{display:flex;align-items:center;gap:12px;min-width:0}" +
-      ".cw-mini img{width:34px;height:34px;padding:5px;border-radius:8px;background:linear-gradient(135deg,#2e1065,#0c2747);box-shadow:inset 0 0 0 1px rgba(196,181,253,.4),3px 3px 0 #3730a3;transform:perspective(200px) rotateY(-16deg) rotateX(8deg)}" +
-      ".cw-mini b{display:block;font-size:15px;line-height:1.2;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw-mini small{font-size:12.5px;color:rgba(226,232,255,.62)}}",
-    // Phones: full screen.
-    "@media (max-width:880px){.cw-edge{--cut:0px;inset:0;max-width:none;max-height:none}.cw-panel{--cut:0px;inset:0}.cw-bar{padding-left:14px}.cw-foot{padding:0 16px}}",
-    "@media (min-width:1200px){.cw-stage{padding:30px 28px}.cw-object{--k:.46}.cw-r1{--d:740px}.cw-r2{--d:800px}}",
-    "@media (max-width:880px){.cw-r1{--d:690px}.cw-r2{--d:740px}}",
-    "@media (max-width:380px){.cw-object{--k:.42}}",
-    ".cw.paid .cw-foot a{visibility:hidden}",
-    "@media (max-height:520px){.cw-scene{visibility:hidden}}",
-    "@media (max-height:640px){.cw-stage{padding-top:20px;padding-bottom:20px}.cw-object{--k:.34}.cw-glow{top:calc(50% + 86px);width:220px}.cw-steps{margin-top:12px;padding-top:12px;gap:6px}}",
-    "@media (prefers-reduced-motion:reduce){.cw *,.cw *::before,.cw *::after,.cw-edge{animation:none!important;transition-duration:.01ms!important}.cw-ring{transform:rotateX(70deg) rotateY(8deg)}.cw-wait::after{display:none}}"
+      ".cw-bar{height:58px;padding-left:28px}.cw-safe{display:none}.cw-mini{display:flex;align-items:center;gap:12px;min-width:0}" +
+      ".cw-mini img{width:46px;height:29px;padding:4px;object-fit:contain;border-radius:4px;background:linear-gradient(135deg,#2c2e34,#101114);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),1px 1px 0 #5b8cff}" +
+      ".cw-mini b{display:block;font-size:15px;line-height:1.2;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw-mini s{margin-right:4px;font-weight:500;color:#70747e}.cw-mini small{font-size:12.5px;color:#9a9ea8}}",
+    "@media (max-width:880px){.cw-edge{inset:0;max-width:none;max-height:none;border-radius:0}.cw-panel{inset:0}.cw-bar{padding-left:14px}}",
+    "@media (max-height:640px){.cw-rows div{padding:7px 0}.cw-stage{padding-top:18px;padding-bottom:14px}}",
+    "@media (prefers-reduced-motion:reduce){.cw *,.cw *::before,.cw *::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}.cw-light{display:none}}"
   ].join("\n");
 
   var LOCK = '<svg width="13" height="15" viewBox="0 0 13 15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.2 6.4V4.2a3.3 3.3 0 0 1 6.6 0v2.2M1 6.4h11V14H1z"/></svg>';
@@ -195,27 +185,29 @@
   function markup(item, t) {
     var logo = location.origin + "/hansora-logo.png";
     var main = escapeHtml(item.credits || item.name);
-    var amount = (item.usual ? "<s>" + escapeHtml(item.usual) + "</s> " : "") + main + (item.credits ? " " + t.credits : "");
+    var usual = item.usual ? "<s>" + escapeHtml(item.usual) + "</s>" : "";
+    var extra = item.usual ? Number(item.credits.replace(/\D/g, "")) - Number(item.usual.replace(/\D/g, "")) : 0;
     var slices = "";
-    for (var z = -16; z <= 16; z += 4) slices += '<div class="cw-slice" style="transform:translateZ(' + z + 'px)"></div>';
+    for (var z = -12; z <= 12; z += 2) slices += '<div class="cw-slice' + (Math.abs(z) === 12 ? " end" : "") + '" style="transform:translateZ(' + z + 'px)"></div>';
     return '<div class="cw loading" role="dialog" tabindex="-1" aria-modal="true" aria-label="' + t.label + '">' +
       '<div class="cw-back"></div><div class="cw-edge"><div class="cw-panel">' +
-      '<div class="cw-stage"><div class="cw-floor"></div>' +
-      '<div class="cw-brand"><img src="' + logo + '" alt="">Hansora <span>' + t.label + '</span></div>' +
-      '<div class="cw-scene" aria-hidden="true"><div class="cw-glow"></div><div class="cw-object"><div class="cw-ring cw-r1"></div><div class="cw-ring cw-r2"></div><div class="cw-float"><div class="cw-turn">' + slices +
-      '<div class="cw-face" style="transform:translateZ(18px)"><div class="cw-top"><span>' + escapeHtml(item.name && item.credits ? item.name : "Hansora") + '</span><img src="' + logo + '" alt=""></div>' +
-      '<div><div class="cw-number' + (main.length > 7 ? " long" : "") + '">' + main + '</div><div class="cw-unit">' + (item.credits ? t.credits : t.monthly) + '</div></div></div>' +
-      '<div class="cw-face cw-back-face">' + CHECK + '<b>' + t.paid + '</b></div>' +
-      '</div></div></div></div>' +
-      (item.usual ? '<div class="cw-gift">' + amount + '</div>' : '') +
-      '<div class="cw-price"><b>' + escapeHtml(item.price) + '</b>' + (item.oldPrice ? '<s>' + escapeHtml(item.oldPrice) + '</s>' : '') + '<i>' + (item.monthly ? t.month : t.once) + '</i></div>' +
-      '<ol class="cw-steps" aria-live="polite"><li class="done">' + (item.monthly ? t.s1m : t.s1) + '</li><li class="now">' + t.s2 + '</li><li>' + t.s3 + '</li></ol></div>' +
+      '<div class="cw-stage"><div class="cw-brand"><img src="' + logo + '" alt="">Hansora</div><div class="cw-slot"></div>' +
+      '<dl class="cw-rows">' +
+      (item.credits ? '<div><dt>' + t.row + '</dt><dd>' + usual + main + (extra > 0 ? '<em>+' + extra.toLocaleString("en-US") + ' ' + t.free + '</em>' : '') + '</dd></div>' : '') +
+      '<div><dt>' + t.pay + '</dt><dd>' + (item.monthly ? t.monthly2 : t.once2) + '</dd></div>' +
+      '<div class="sum"><dt>' + t.total + '</dt><dd>' + (item.oldPrice ? '<s>' + escapeHtml(item.oldPrice) + '</s>' : '') + escapeHtml(item.price) + '</dd></div></dl>' +
+      '<p class="cw-status" role="status">' + t.wait + '</p></div>' +
       '<div class="cw-pay"><div class="cw-bar"><div class="cw-safe">' + LOCK + t.secure + '</div>' +
-      '<div class="cw-mini"><img src="' + logo + '" alt=""><div><b>' + amount + '</b><small>' + escapeHtml(item.price) + ' · ' + t.label + '</small></div></div>' +
+      '<div class="cw-mini"><img src="' + logo + '" alt=""><div><b>' + usual + ' ' + main + (item.credits ? ' ' + t.credits : '') + '</b><small>' + escapeHtml(item.price) + ' · ' + t.label + '</small></div></div>' +
       '<button type="button" class="cw-x" aria-label="' + t.close + '">' + CROSS + '</button></div>' +
       '<div class="cw-frame"><div class="cw-wait" aria-hidden="true"><i class="s"></i><i></i><i class="s"></i><i></i><i class="s w"></i><i></i><i class="w"></i><i class="b"></i></div></div>' +
       '<div class="cw-foot"><span>' + t.slow + '</span><a href="#" hidden>' + t.full + '</a></div></div>' +
-      '</div></div></div>';
+      '</div></div>' +
+      '<div class="cw-hero" aria-hidden="true" style="--logo:url(' + logo + ')"><div class="cw-object"><div class="cw-in"><div class="cw-float"><div class="cw-turn">' + slices +
+      '<div class="cw-face" style="transform:translateZ(14px)"><div class="cw-etch"></div><div class="cw-name">' + escapeHtml(item.credits && item.name ? item.name : "Hansora") + '</div>' +
+      '<div class="cw-amount' + (main.length > 5 ? " long" : "") + '">' + main + '</div><div class="cw-unit">' + (item.credits ? t.credits : t.monthly2) + '</div><div class="cw-light"></div></div>' +
+      '<div class="cw-face cw-back-face">' + CHECK + '<b>' + t.paid + '</b></div>' +
+      '</div></div></div></div></div></div>';
   }
 
   var current = null;
@@ -235,7 +227,9 @@
     var shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = "<style>" + CSS + "</style>" + markup(item, t);
     var root = shadow.querySelector(".cw");
-    var steps = shadow.querySelectorAll(".cw-steps li");
+    var status = shadow.querySelector(".cw-status");
+    var hero = shadow.querySelector(".cw-hero"), slot = shadow.querySelector(".cw-slot"), edge = shadow.querySelector(".cw-edge");
+    var openTimer = null, still = !!(top.matchMedia && top.matchMedia("(prefers-reduced-motion: reduce)").matches);
     var full = shadow.querySelector(".cw-foot a");
     var object = shadow.querySelector(".cw-object");
     var closeButton = shadow.querySelector(".cw-x");
@@ -248,13 +242,50 @@
     function seconds() { return Math.round((Date.now() - started) / 1000); }
     function where() { return item.pack + ":" + stage + ":" + seconds(); }
 
+    // Puts the card where it belongs now: the centre, its place in the stage, or (small screens, form open) up in the bar.
+    function place() {
+      if (session.closed) return;
+      var w = root.clientWidth, h = root.clientHeight, x = w / 2, y = h / 2;
+      var scale = Math.min(0.82, w * 0.84 / 640, h * 0.62 / 404), shown = 1;
+      if (root.classList.contains("open")) {
+        if (w < 1200 && stage === "form") {
+          var bar = shadow.querySelector(".cw-mini img").getBoundingClientRect();
+          x = bar.left + bar.width / 2; y = bar.top + bar.height / 2; scale = 0.07; shown = 0;
+        } else {
+          var box = slot.getBoundingClientRect();
+          x = box.left + box.width / 2; y = box.top + box.height / 2;
+          scale = Math.min(0.66, box.width * 0.9 / 640, box.height * 0.78 / 404);
+          if (box.height < 110) shown = 0;
+        }
+      }
+      hero.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + Math.max(0.02, scale).toFixed(4) + ")";
+      hero.style.opacity = shown;
+    }
+    function openPanel() {
+      if (session.closed || root.classList.contains("open")) return;
+      root.classList.add("move", "open");
+      place();
+    }
+    // The offer's amount counts up from the usual one while the card is alone.
+    function countUp() {
+      var node = shadow.querySelector(".cw-amount");
+      var to = item.usual ? Number(item.credits.replace(/\D/g, "")) : 0, from = item.usual ? Number(item.usual.replace(/\D/g, "")) : 0;
+      if (still || !(to > from)) return;
+      node.textContent = from.toLocaleString("en-US");
+      var begin = Date.now() + 450;
+      (function step() {
+        if (session.closed) return;
+        var part = Math.max(0, Math.min(1, (Date.now() - begin) / 650));
+        node.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - part, 3))).toLocaleString("en-US");
+        if (part < 1) top.requestAnimationFrame(step);
+      })();
+    }
+
     function tilt(event) {
       if (event.pointerType === "touch") return;
       var x = event.clientX / top.innerWidth - 0.5, y = event.clientY / top.innerHeight - 0.5;
-      object.style.setProperty("--ry", (x * 46 - 12).toFixed(1) + "deg");
-      object.style.setProperty("--rx", (10 - y * 30).toFixed(1) + "deg");
-      object.style.setProperty("--sx", (x * 34).toFixed(1) + "%");
-      object.style.setProperty("--sy", (y * 24).toFixed(1) + "%");
+      object.style.setProperty("--ry", (x * 22).toFixed(1) + "deg");
+      object.style.setProperty("--rx", (y * -16).toFixed(1) + "deg");
     }
     function onKey(event) { if (event.key === "Escape" && stage === "loading") { event.stopPropagation(); close("escape"); } }
     function onBack() { if (stage !== "paid") close("back"); }
@@ -270,7 +301,8 @@
       if (session.closed) return;
       session.closed = true;
       if (current === session) current = null;
-      clearTimeout(slowTimer); clearTimeout(paidTimer);
+      clearTimeout(slowTimer); clearTimeout(paidTimer); clearTimeout(openTimer);
+      top.removeEventListener("resize", onResize);
       if (watcher) watcher.disconnect();
       top.removeEventListener("message", onMessage);
       top.removeEventListener("pointermove", tilt);
@@ -299,8 +331,8 @@
       clearTimeout(slowTimer);
       root.classList.remove("loading", "slow");
       root.classList.add("ready");
-      steps[1].className = steps[2].className = "done";
-      steps[2].textContent = t.ready;
+      status.textContent = t.ready;
+      place();
       track("checkout_window_loaded", item.pack + ":" + (Date.now() - started) + ":" + urlMs + ":" + pageMs);
     }
 
@@ -323,9 +355,9 @@
       nextPage = ownUrl(redirect) || "";
       root.classList.remove("loading", "slow");
       root.classList.add("ready", "paid");
-      steps[1].className = steps[2].className = "done";
-      steps[1].textContent = t.paid;
-      steps[2].textContent = t.paidText;
+      status.textContent = t.paidText;
+      openPanel();
+      place();
       paidTimer = setTimeout(goOn, PAID_MS);
     }
     function onMessage(event) {
@@ -363,9 +395,6 @@
         });
         frame.src = url.toString();
         shadow.querySelector(".cw-frame").insertBefore(frame, shadow.querySelector(".cw-wait"));
-        steps[1].className = "done";
-        steps[1].textContent = t.s2done;
-        steps[2].className = "now";
         slowTimer = setTimeout(function () { ready(); root.classList.add("slow"); }, SLOW_MS);
       },
       dismiss: remove
@@ -388,25 +417,38 @@
 
     doc.documentElement.style.overflow = "hidden";
     doc.body.appendChild(host);
-    // Seen once in Chrome on a Mac: while typing in the form the window kept the height of a shorter page. Its size is
-    // put back and the numbers are saved (window, overlay, page, screen).
-    if (typeof top.ResizeObserver === "function") {
-      var edge = shadow.querySelector(".cw-edge"), repaired = false;
-      watcher = new top.ResizeObserver(function () {
-        var tall = Math.max(top.innerHeight, doc.documentElement.clientHeight);
-        var wanted = top.innerWidth > 880 ? Math.min(740, tall - 48) : tall;
-        if (repaired || session.closed || edge.offsetHeight >= wanted - 40) return;
-        repaired = true;
-        track("checkout_window_small", item.pack + ":" + [edge.offsetHeight, root.offsetHeight, tall, top.screen.availHeight].join(":"));
-        edge.style.bottom = "auto";
+    // Seen once in Chrome on a Mac: while typing in the form the window kept the height of a shorter page. Whenever it is
+    // shorter than the screen allows, its size is set by hand, and the numbers are saved once.
+    var told = false;
+    function fit() {
+      if (session.closed) return;
+      root.style.height = root.style.bottom = edge.style.height = edge.style.bottom = "";
+      var tall = Math.max(top.innerHeight, doc.documentElement.clientHeight);
+      var wanted = top.innerWidth > 880 ? Math.min(740, tall - 48) : tall;
+      if (edge.offsetHeight < wanted - 30) {
+        if (!told) track("checkout_window_small", item.pack + ":" + [edge.offsetHeight, root.offsetHeight, tall, top.screen.availHeight].join(":"));
+        told = true;
+        root.style.bottom = edge.style.bottom = "auto";
+        root.style.height = tall + "px";
         edge.style.height = wanted + "px";
-      });
+      }
+      place();
+    }
+    function onResize() { fit(); }
+    top.addEventListener("resize", onResize);
+    if (typeof top.ResizeObserver === "function") {
+      watcher = new top.ResizeObserver(function () { top.requestAnimationFrame(fit); });
       watcher.observe(edge);
+      watcher.observe(root);
     }
     quiet.forEach(function (node) { node.inert = true; });
     try { if (!(top.history.state && top.history.state.hansoraCheckout)) top.history.pushState({ hansoraCheckout: true }, "", top.location.href); top.addEventListener("popstate", onBack); } catch (_) {}
     void root.offsetWidth;
+    place();
+    void hero.offsetWidth;
     root.classList.add("on");
+    countUp();
+    if (still) openPanel(); else openTimer = setTimeout(openPanel, ALONE_MS);
     try { root.focus({ preventScroll: true }); } catch (_) {}
     current = session;
     track("checkout_window_opened", item.pack);
