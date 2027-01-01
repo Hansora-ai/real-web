@@ -472,7 +472,7 @@ test('Hansora Ads makes several ads in a row with the product photo as a referen
   });
 });
 
-test('MAGI-2.5 replaces MAGI-2 in Hansora AI, Ads and Photo Animator only; UGC Avatar, Background Changer and the website keep MAGI-2', async () => {
+test('MAGI-2.5 replaces MAGI-2 in Ads and Photo Animator only; Hansora AI, UGC Avatar, Background Changer and the website keep MAGI-2', async () => {
   const { ugcChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
   const { TIERS: BG_TIERS } = await import('../../lib/background-changer/engine.mjs');
   // UGC Avatar (its review recording uses Magi 2) and Background Changer Lite stay on MAGI-2.
@@ -480,9 +480,10 @@ test('MAGI-2.5 replaces MAGI-2 in Hansora AI, Ads and Photo Animator only; UGC A
   assert.ok(!JSON.stringify(ugcChoice()).includes('magi-2-5'));
   assert.equal(BG_TIERS.lite.modelId, 'magi-2');
   assert.match(APPS.ugc.instructions, /Magi 2[^.]/);
-  for (const key of ['ugc', 'backgroundChanger']) assert.equal(APPS[key].modelAliases, undefined);
+  for (const key of ['main', 'ugc', 'backgroundChanger']) assert.equal(APPS[key].modelAliases, undefined);
   for (const [key, url] of [['main', 'https://hansora.co/mcp'], ['ads', 'https://hansora.co' + APPS.ads.path], ['ugc', 'https://hansora.co' + APPS.ugc.path]]) {
-    const runs = key === 'ugc' ? 'run-magi-2' : 'run-magi-2-5';
+    const keeps = key !== 'ads';
+    const runs = keeps ? 'run-magi-2' : 'run-magi-2-5';
     await withSafeRun({ submitted: true }, async (sent) => {
       const opened = await openApp(url);
       try {
@@ -495,7 +496,7 @@ test('MAGI-2.5 replaces MAGI-2 in Hansora AI, Ads and Photo Animator only; UGC A
     try {
       const listed = JSON.parse((await opened.call('list_models', { category: 'video' })).content[0].text);
       const ids = (listed.models || []).map(model => model.id);
-      if (key === 'ugc') assert.ok(ids.includes('magi-2'), key);
+      if (keeps) { assert.ok(ids.includes('magi-2'), key); assert.ok(!ids.includes('magi-2-5'), key); }
       else { assert.ok(ids.includes('magi-2-5'), key); assert.ok(!ids.includes('magi-2'), key); }
     } finally { await opened.close(); }
   }
