@@ -1,2 +1,2 @@
-// Retain this URL for existing feature clients; new jobs use the shared Kling pipeline.
-exports.handler=require('../../lib/kling4/features.cjs').launch('video-relight');
+// Retain this URL for existing feature clients; Video Relight runs on MAGI-2.5 (reAPI).
+exports.handler=require('../../lib/reapi/video-tools-magi.cjs').handler('video-relight');
