@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { finishedPage, readToml } from '../../lib/cloudflare/pages.mjs';
-import { createSite, createWorker, toNetlifyRequest } from '../../lib/cloudflare/worker.mjs';
+import { backgroundJobs } from '../../lib/cloudflare/objects.mjs';
+import { createSite, createWorker, isDue, toNetlifyRequest } from '../../lib/cloudflare/worker.mjs';
 
 const seen = [];
 const worker = createWorker({
   hello: { load: async () => ({ default: async (request, context) => { seen.push([request, context]); return new Response('hi'); } }) },
   plugin: { paths: ['/mcp'], load: async () => ({ default: async () => new Response('plugin') }) },
   'work-background': { background: true, load: async () => assert.fail('must not run') },
-  sweep: { scheduled: true, load: async () => assert.fail('must not run') },
+  sweep: { schedule: '*/5 * * * *', load: async () => assert.fail('must not run') },
 });
 const waited = [];
 const get = (path, headers) => worker.fetch(new Request(`https://test.dev${path}`, { headers }), {}, { waitUntil: (p) => waited.push(p) });
@@ -21,7 +22,7 @@ test('functions answer at their Netlify address and at their own address', async
   assert.equal(waited.length, 1);
 });
 
-test('background functions become jobs, scheduled ones never run; unknown names are not found', async () => {
+test('background functions become jobs, timers cannot be started from outside; unknown names are not found', async () => {
   const env = { JOBS: { newUniqueId: () => 'id', get: () => ({ fetch: async (request) => new Response(new URL(request.url).pathname, { status: 202 }) }) } };
   const queued = await worker.fetch(new Request('https://test.dev/.netlify/functions/work-background', { method: 'POST' }), env, {});
   assert.equal(queued.status, 202);
@@ -68,4 +69,44 @@ test('a file over 25 MB is stored compressed and served at its own address', asy
   assert.equal(answer.status, 200); assert.equal(answer.headers.get('content-type'), 'application/wasm');
   assert.equal(answer.headers.get('content-encoding'), 'br'); assert.equal(answer.headers.get('etag'), '"a"');
   assert.equal((await site(new Request('https://site.dev/vendor/other.wasm'), env)).status, 404);
+});
+
+test('timers: nothing runs unless TIMERS allows it, and only at its own minute', async () => {
+  const started = [];
+  const env = (TIMERS) => ({ TIMERS, URL: 'https://test.dev', JOBS: { getByName: (name) => ({ fetch: async (request) => { started.push([name, request.headers.get('x-nf-event'), (await request.json()).next_run]); return new Response(null, { status: 202 }); } }) } });
+  const at = (time) => ({ scheduledTime: Date.parse(time) });
+  for (const off of [undefined, '', 'other']) await worker.scheduled(at('2027-01-01T10:05:00Z'), env(off));
+  await worker.scheduled(at('2027-01-01T10:06:00Z'), env('all'));
+  assert.deepEqual(started, []);
+  await worker.scheduled(at('2027-01-01T10:05:00Z'), env('all'));
+  await worker.scheduled(at('2027-01-01T10:10:00Z'), env('other, sweep'));
+  assert.deepEqual(started, [['timer-sweep', 'schedule', '2027-01-01T10:06:00.000Z'], ['timer-sweep', 'schedule', '2027-01-01T10:11:00.000Z']]);
+});
+
+test('timer times are read like on Netlify (UTC); an unknown spelling is an error, not silence', () => {
+  const due = (schedule, time) => isDue(schedule, Date.parse(`2027-01-01T${time}:00Z`));
+  for (const [schedule, yes, no] of [['20 3 * * *', '03:20', '15:20'], ['7 * * * *', '22:07', '22:08'], ['*/2 * * * *', '01:04', '01:05'], ['*/1 * * * *', '01:05', null]]) {
+    assert.equal(due(schedule, yes), true, schedule); if (no) assert.equal(due(schedule, no), false, schedule);
+  }
+  assert.throws(() => isDue('@daily', 0), /Unknown timer/);
+});
+
+test('a slow timer never runs beside itself; a crashed one waits for its next turn, a normal job is tried again', async () => {
+  class Base { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }
+  const make = (run) => { const data = new Map(); let alarm = null; return [new (backgroundJobs(Base, run))({ storage: { get: async (key) => data.get(key), put: async (key, value) => void data.set(key, value), setAlarm: async (time) => { alarm = time; }, deleteAll: async () => { data.clear(); alarm = null; } } }, {}), () => alarm]; };
+  const ask = (timer) => new Request('https://test.dev/.netlify/functions/sweep', { method: 'POST', body: '{}', headers: timer ? { 'x-timer': '1' } : {} });
+  let runs = 0;
+  const [slow] = make(async () => { runs += 1; });
+  assert.equal((await slow.fetch(ask(true))).status, 202); assert.equal((await slow.fetch(ask(true))).status, 409);
+  await slow.alarm(); assert.equal(runs, 1); assert.equal((await slow.fetch(ask(true))).status, 202);
+  for (const [timer, again] of [[true, false], [false, true]]) {
+    const [job, alarm] = make(async () => { throw new Error('crash'); });
+    await job.fetch(ask(timer)); await job.alarm(); assert.equal(alarm() !== null, again);
+  }
+});
+
+test('www goes to the main address, with the page and its settings', async () => {
+  const answer = await worker.fetch(new Request('https://www.test.dev/models?ref=A'), {}, {});
+  assert.equal(answer.status, 301); assert.equal(answer.headers.get('location'), 'https://test.dev/models?ref=A');
+  assert.equal((await worker.fetch(new Request('https://www.test.dev/mcp', { method: 'POST' }), {}, {})).status, 308);
 });

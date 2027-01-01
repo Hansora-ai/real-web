@@ -8,7 +8,7 @@ const API_KEY    = process.env.KIE_API_KEY || "";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
-const SITE_BASE   = (process.env.SITE_BASE || "https://webhansora.netlify.app").replace(/\/+$/, "");
+const SITE_BASE   = (process.env.SITE_BASE || "https://hansora.co").replace(/\/+$/, "");
 const CALLBACK_URL = `${SITE_BASE}/.netlify/functions/kie-callback`;
 
 const VERSION_TAG  = "seedream_5_pro_fn_v1";
