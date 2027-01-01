@@ -45,6 +45,7 @@ test('a 19.6 s video runs on MAGI-2.5 at 1080p, also from an older page that sen
     assert.doesNotMatch(prompt, /@Video|@Image/);
     assert.match(hook, /\/\.netlify\/functions\/henshin-check\?uid=/);
     assert.ok(log.prepare.maxVideoMB < 50);
+    assert.equal(log.prepare.withSound, true); // the model gets the video with its sound
     const m = log.reserve.meta;
     assert.equal(log.reserve.provider, 'Hansora Henshin Lite');
     assert.deepEqual([m.source, m.checker, m.henshin_model, m.source_feature, m.finish_video, m.audio_strategy], ['reapi', 'henshin-check', 'lite', 'henshin', true, 'original']);
