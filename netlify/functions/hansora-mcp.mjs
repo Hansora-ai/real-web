@@ -26,7 +26,7 @@ import { photoShape } from '../../lib/hansora-mcp/image-shape.mjs';
 import { alternativeFor, classifyFailure, failureView, modelIdOf, switchStep } from '../../lib/hansora-mcp/failures.mjs';
 import { unavailableModels } from '../../lib/hansora-mcp/health.mjs';
 import { veoResting } from '../../lib/hansora-mcp/veo-rest.mjs';
-import { MAIN_APP, appForUrl, applyModelAliases, modelAllowed, presentModels, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
+import { MAIN_APP, appForUrl, modelAllowed, refusedModel, toolAllowed, toolConfigFor } from '../../lib/hansora-mcp/apps.mjs';
 import { readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 import { useSavedFiles } from '../../lib/hansora-mcp/own-results.mjs';
 import { photoCount, recordPendingPhotos, recordPendingVideo, recordToolEvent, recordVideoRecipe } from '../../lib/hansora-mcp/events.mjs';
@@ -34,7 +34,7 @@ import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, choiceResult, firs
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 // Models that add a reference video's length to the price (on every platform that offers them).
-const REFERENCE_VIDEO_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const REFERENCE_VIDEO_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
 const MEASURED_CHARGE_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
@@ -310,7 +310,7 @@ function temporaryIssueResult(model, price, unavailable, reason = '') {
 
 // reAPI runs a limited number of tasks at once for the whole account (150, shared by images and videos). Each
 // user may have up to 50 running per engine, so no single user or runaway series can take them all.
-const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', 'magi-2-5': 'magi-2.5', 'muse-video-2': 'muse-video-2', happywan: 'happywan', seedance26: 'seedance-2-6', 'seedance26-flash': 'seedance-2-6-flash', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
+const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', 'magi-2-5': 'magi-2-5', 'muse-video-2': 'muse-video-2', happywan: 'happywan', seedance26: 'seedance-2-6', 'seedance26-flash': 'seedance-2-6-flash', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
 const MAX_RUNNING_PER_USER = 50;
 function busyResult(model, { running = null, provider = false } = {}) {
   const value = {
@@ -490,13 +490,13 @@ async function linkOpens(url) {
   }
 }
 
-// Henshin Lite and Kling 4.0 run on a provider that takes source videos up to 10 MB. The website shrinks videos
+// Kling 4.0 runs on a provider that takes source videos up to 10 MB. The website shrinks videos
 // in the browser first; a video sent through ChatGPT arrives at its full size.
 function videoTooLargeResult(model) {
   const value = {
     ok: false, error: 'video_too_large', generated: false, credits_used: 0, model_id: model.id, model_name: model.name, max_video_mb: 10,
     message: `${model.name} takes videos up to 10 MB, and this one is larger. Nothing was charged.`,
-    next_step: `Nothing was generated or charged. Tell the user in one short line that ${model.name} takes videos up to 10 MB and theirs is larger. Offer two ways on: send a shorter or smaller clip (only the part that matters, or exported at 720p), or use ${model.id === 'henshin-lite' ? 'Henshin, the stronger version, which takes videos up to 100 MB' : 'Seedance 2.5, which takes reference videos up to 200 MB'}; get its price from quote_generation and start only after they choose.`
+    next_step: `Nothing was generated or charged. Tell the user in one short line that ${model.name} takes videos up to 10 MB and theirs is larger. Offer two ways on: send a shorter or smaller clip (only the part that matters, or exported at 720p), or use Seedance 2.5, which takes reference videos up to 200 MB; get its price from quote_generation and start only after they choose.`
   };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }
@@ -1399,7 +1399,7 @@ const ADS_CHOICES = [
   { model_id: 'happywan', name: 'HappyWan', about: 'Top choice: the highest quality at a good price. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45, refer: 'Image 1, Image 2' },
   { model_id: 'seedance25', name: 'Seedance 2.5', about: 'The highest quality, at a higher price. 720p, up to 30 seconds.', resolution: '720p', min: 4, max: 30, refer: '@image1, @image2' },
   { model_id: 'kling40', name: 'Kling 4', about: 'High quality at a normal price. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30, refer: '@image_1, @image_2' },
-  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' }
+  { model_id: 'magi-2-5', name: 'Magi 2.5', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' }
 ];
 
 function choiceOptions(list, asked, count) {
@@ -1421,10 +1421,9 @@ function choiceOptions(list, asked, count) {
   return options;
 }
 
-const ADS_MAGI25_CHOICES = ADS_CHOICES.map((choice) => (choice.model_id === 'magi-2' ? { ...choice, model_id: 'magi-2-5', name: 'Magi 2.5' } : choice));
 export function adsChoice(duration, count) {
   const ads = Math.max(1, Math.min(5, Math.round(Number(count) || 1)));
-  const options = choiceOptions(ADS_MAGI25_CHOICES, Math.round(Number(duration) || 10), ads);
+  const options = choiceOptions(ADS_CHOICES, Math.round(Number(duration) || 10), ads);
   return {
     options,
     other_models: 'Any other Hansora video model (for example Grok, or one the user heard about) can be used when the user asks for it by name: check it with get_model and quote_generation. Grok takes the first product photo as the opening frame, so it suits text-only ads best.',
@@ -1479,13 +1478,13 @@ export function photoAnimatorChoice(duration) {
   };
 }
 
-// Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2 / MAGI-2.5 take it as the first frame
+// Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2.5 take it as the first frame
 // (a plain image would only be a reference for them); Kling 4.0 takes images as references only, so its prompt
 // names the photo as the picture to animate.
 export function animateThePhoto(modelId, input) {
   const photo = Array.isArray(input.image_urls) ? input.image_urls[0] : '';
   if (!photo) return input;
-  if (modelId === 'happywan' || modelId === 'magi-2' || modelId === 'magi-2-5') {
+  if (modelId === 'happywan' || modelId === 'magi-2-5' || modelId === 'magi-2') {
     input.first_frame_url = photo;
     input.image_urls = [];
   } else if (modelId === 'kling40' && !/@image_?1\b/i.test(String(input.prompt || ''))) {
@@ -1505,10 +1504,9 @@ export function createHansoraServer(ctx, app = appForUrl(ctx?.requestInfo?.url))
   const registerTool = server.registerTool.bind(server);
   // An app shows only its own tools (and its own wording for them) and refuses models that are not in it.
   server.registerTool = (name, config, callback) => (toolAllowed(app, name) ? registerTool(name, toolConfigFor(app, name, config), async (input, extra) => {
-    applyModelAliases(app, input);
     const outside = refusedModel(app, input);
     if (outside) return modelOutsideApp(app, outside);
-    const result = presentModels(app, withoutProviderNames(app, await callback(input, extra)));
+    const result = withoutProviderNames(app, await callback(input, extra));
     if (restoredPhotoInputs.has(input) && result?.structuredContent) result.structuredContent.photo_restored = true;
     keepPhotosOfSentBack(name, input, result);
     recordToolEvent(userId, name, input, result, waitUntil, app.id);

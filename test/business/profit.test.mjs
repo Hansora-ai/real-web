@@ -19,6 +19,7 @@ test("provider cost of each run matches the owner's price sheet", () => {
     close(cost({ provider: "Seedance 2.5", model: "doubao-seedance-2.5-face", resolution: res, duration: 10, input_seconds: 0 }), usd, `Seedance 2.5 ${res}`);
   close(cost({ provider: "Hansora Henshin", model: "doubao-seedance-2.5-face", resolution: "720p", duration: 10, input_seconds: 10 }), 3.202, "Henshin 720p");
   close(cost({ provider: "Hansora Henshin Lite", model: "kling-4.0/reference-to-video", resolution: "720p", duration: 10, input_seconds: 10 }), 1.7, "Henshin Lite 720p");
+  close(cost({ provider: "Hansora Henshin Lite", engine: "henshin-lite-magi", model: "magi-2.5", resolution: "1080p", duration: 20, input_seconds: 19.6 }), 2.6, "Henshin Lite on MAGI-2.5");
   close(cost({ provider: "Kling 4.0", model: "kling-4.0/reference-to-video", resolution: "720p", duration: 10, input_seconds: 0 }), 1.425, "Kling 4.0 720p");
   close(cost({ provider: "Nano Banana 2.1", model: "nano-banana-2-1", resolution: "1K" }), 0.02, "Nano Banana 2.1 1K");
   close(cost({ provider: "Suno Music", charged_cost: 1.5 }), 0.06, "Suno song");
@@ -169,6 +170,12 @@ test("Grok (model name 'grok-imagine') is costed as Grok, never as MAGI-2", () =
   const background = runCost({ kind: "video", provider: "Background Change", model: "magi-2-reference-to-video", status: "done", resolution: "1080p", duration: 10, charged_cost: 11.5 });
   assert.equal(background.model, "MAGI-2");
   assert.ok(Math.abs(background.usd - 0.8) < 1e-9, String(background.usd));
+  // Video Relight runs on MAGI-2.5: new and uploaded seconds.
+  for (const provider of ["Video Relight"]) {
+    const run = runCost({ kind: "video", provider, model: "magi-2.5", status: "done", resolution: "1080p", duration: 10, input_seconds: 10, charged_cost: 18.6 });
+    assert.equal(run.model, "MAGI-2.5");
+    assert.ok(Math.abs(run.usd - 1.3) < 1e-9, String(run.usd));
+  }
   for (const model of ["magi-2-text-to-video", "magi-2-reference-to-video"]) {
     assert.equal(runCost({ kind: "video", provider: "MAGI-2", model, status: "done", resolution: "1080p", duration: 5 }).model, "MAGI-2");
   }

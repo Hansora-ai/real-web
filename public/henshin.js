@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id), config=window.HenshinConfig;
  const sb=window.__HANSORA_SB__||window.supabase.createClient(config.url,config.key);window.__HANSORA_SB__=sb;
  const OWNER='hansora.ai.bot@gmail.com';
- let source=null,seconds=0,sourceURL='',images=[],resolution='720p',mode='motion',filter='all',busy=false,rows=[],refreshing=false,sessionUser='',uploadingTemplate=false;
+ let source=null,seconds=0,sourceURL='',images=[],resolution='1080p',mode='motion',filter='all',busy=false,rows=[],refreshing=false,sessionUser='',uploadingTemplate=false;
  let sourceSelection=0,sourcePending=false,imagePending=0,imageChain=Promise.resolve(),activePreview=null,submission=null,submissionId=null,libraryOwner=false,libraryObserver=null,templatePromise=null,libraryEpoch=0;
  let henshinModel='lite';const activeDownloads=new Set();
  let copyReset=null;
@@ -75,10 +75,10 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden){hero.pause();syncLibraryPlayback();}else{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)hero.play().catch(()=>{});syncLibraryPlayback();}});
  const rates=window.HappyWanPricing.rates;
  function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
- function quote(duration=seconds,quality=resolution,model=henshinModel){return model==='lite'?window.Kling4Pricing.quote({resolution:quality,inputSeconds:duration,lite:true}):window.HappyWanPricing.quote({resolution:quality,inputSeconds:duration,edit:true});}
+ function quote(duration=seconds,quality=resolution,model=henshinModel){return model==='lite'?window.Magi25Pricing.quoteLite({inputSeconds:duration}):window.HappyWanPricing.quote({resolution:quality,inputSeconds:duration,edit:true});}
  function cost(){return seconds?quote().displayedCredits:0;}
  function imageLimit(){return henshinModel==='lite'?10:30;}
- function selectHenshinModel(model){if(busy)return;henshinModel=model==='standard'?'standard':'lite';$('henshinModelLabel').textContent=henshinModel==='lite'?'Henshin Lite':'Henshin';$('prompt').maxLength=henshinModel==='lite'?8000:18000;if(henshinModel==='lite'&&resolution==='480p')document.querySelector('[data-resolution="720p"]').click();document.querySelector('[data-resolution="480p"]').hidden=henshinModel==='lite';if(images.length>imageLimit())$('imageStatus').textContent=t('Remove extra images to use Henshin Lite (up to 10).');else if($('imageStatus').textContent===t('Remove extra images to use Henshin Lite (up to 10).'))$('imageStatus').textContent='';document.querySelectorAll('[data-henshin-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.henshinModel===henshinModel)));renderImages();update();}
+ function selectHenshinModel(model){if(busy)return;const before=henshinModel;henshinModel=model==='standard'?'standard':'lite';$('henshinModelLabel').textContent=henshinModel==='lite'?'Henshin Lite':'Henshin';$('prompt').maxLength=henshinModel==='lite'?8000:18000;for(const quality of ['480p','720p'])document.querySelector(`[data-resolution="${quality}"]`).hidden=henshinModel==='lite';if(henshinModel==='lite')document.querySelector('[data-resolution="1080p"]').click();else if(before==='lite')document.querySelector('[data-resolution="720p"]').click();if(images.length>imageLimit())$('imageStatus').textContent=t('Remove extra images to use Henshin Lite (up to 10).');else if($('imageStatus').textContent===t('Remove extra images to use Henshin Lite (up to 10).'))$('imageStatus').textContent='';document.querySelectorAll('[data-henshin-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.henshinModel===henshinModel)));renderImages();update();}
  $('henshinModelButton').onclick=()=>{if(!busy)$('henshinModelDialog').showModal();};$('henshinModelClose').onclick=()=>$('henshinModelDialog').close();for(const button of document.querySelectorAll('[data-henshin-model]'))button.onclick=()=>{selectHenshinModel(button.dataset.henshinModel);$('henshinModelDialog').close();};
  function update(){ $('cost').hidden=!seconds; $('cost').textContent=seconds?(i18n?.credits(cost())||`${cost()} credits`):'';$('generate').disabled=busy||sourcePending||imagePending>0||!source||!seconds||(mode!=='edit'&&!images.length)||images.length>imageLimit();$('imagesAddEmpty').querySelector('small').textContent=mode==='edit'?t('Optional · up to {n} reference images',{n:imageLimit()}):t('Up to {n} reference images',{n:imageLimit()}); }
  async function session(){return (await sb.auth.getSession()).data.session;}
@@ -143,7 +143,7 @@
   el.addEventListener('drop',e=>handle(Array.from(e.dataTransfer.files)));
  }
  drop('videoDrop','videoInput',files=>setSource(files[0]));drop('imagesDrop','imagesInput',addImages);$('clearVideo').onclick=clearSource;$('imagesAddEmpty').onclick=()=>{if(!busy)$('imagesInput').click();};
- for(const button of document.querySelectorAll('[data-resolution]'))button.onclick=()=>{if(busy||(henshinModel==='lite'&&button.dataset.resolution==='480p'))return;resolution=button.dataset.resolution;document.querySelectorAll('[data-resolution]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});update();};
+ for(const button of document.querySelectorAll('[data-resolution]'))button.onclick=()=>{if(busy||(henshinModel==='lite'&&button.dataset.resolution!=='1080p'))return;resolution=button.dataset.resolution;document.querySelectorAll('[data-resolution]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});update();};
  for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>{if(busy)return;mode=button.dataset.mode;document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});update();};
  {const wanted=new URLSearchParams(location.search).get('mode');if(['motion','swap','edit'].includes(wanted))document.querySelector(`[data-mode="${wanted}"]`).click();}
  for(const button of document.querySelectorAll('[data-filter]'))button.onclick=()=>{filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});renderResults();};
@@ -259,7 +259,7 @@
   const input=source,refs=images.map(i=>i.file),duration=seconds,quality=resolution,selectedModel=henshinModel,chosenMode=mode,prompt=$('prompt').value,preserve=$('keepAudio').checked;
   const runId=crypto.randomUUID(),timing=submissionTiming(s,runId,selectedModel,input.size,clickedAt);
   try{
-   status(t('Processing request…'));const prepared=await window.HenshinMedia.compress(input,{maxMB:selectedModel==='lite'&&duration>15?9.5:100,passthrough:selectedModel==='lite'});
+   status(t('Processing request…'));const prepared=await window.HenshinMedia.compress(input,{maxMB:selectedModel==='lite'?48:100,passthrough:selectedModel==='lite'});
    timing.next('uploading',{prepared_bytes:prepared.size});
    const videoURL=await upload(prepared),imageURLs=[];for(const file of refs) imageURLs.push(await upload(file));
    timing.next('submitting');

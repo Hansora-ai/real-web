@@ -410,20 +410,20 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   // the user's last video comes first, so "ok" keeps the price they already know.
   assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.6, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   - Normal quality, lowest price: Muse Video 2, 720p \(up to 30 seconds\)\n   List them in this order\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.6, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Sharp 1080p, low price: MAGI-2\.5, 1080p\n   - Normal quality, lowest price: Muse Video 2, 720p \(up to 30 seconds\)\n   List them in this order\./);
   // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
   assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
   assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);
   // HappyWan is the only model for 31 to 45 seconds.
   assert.match(guide, /31 to 45 seconds: only HappyWan makes this in one video\./);
   assert.match(guide, /   - 31 to 45 seconds: HappyWan, 720p\./);
-  assert.match(guide, /If the last model is Seedance 2\.6, Seedance 2\.6 Flash, Seedance 2\.5, HappyWan, Muse Video 2, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
+  assert.match(guide, /If the last model is Seedance 2\.6, Seedance 2\.6 Flash, Seedance 2\.5, HappyWan, Muse Video 2, Kling 4\.0, MAGI-2\.5 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
   assert.match(guide, /1080p \(sharpest, only when the user asks for 1080p or the best possible quality; never pick it on your own\)/);
-  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, Seedance 2\.6 and Seedance 2\.6 Flash 30 seconds, MAGI-2 30 seconds, Muse Video 2 30 seconds, HappyWan 45 seconds/);
+  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, Seedance 2\.6 and Seedance 2\.6 Flash 30 seconds, MAGI-2\.5 and MAGI-2 30 seconds, Muse Video 2 30 seconds, HappyWan 45 seconds/);
   assert.match(guide, /Gemini Omni uses only the first 10 seconds of a video/);
   assert.match(guide, /answers vaguely \("ok", "go", "yes"\), start the first option that fits without asking again \(the last video's model when it is listed\)/);
   assert.match(guide, /12\. Quality: never ask about resolution\. If the user did not say a quality, use the one named above \(Seedance 2\.6: 720p\)/);
-  assert.match(guide, /Video edits .*: use Henshin Lite directly, without asking which version, at 720p unless the user asks for 1080p \(it costs 220 credits per 10 seconds of their video at 720p, 340 at 1080p\)/);
+  assert.match(guide, /Video edits .*: use Henshin Lite directly, without asking which version \(always 1080p; it costs 186 credits per 10 seconds of their video\)/);
   assert.match(guide, /After a Henshin Lite result, only if the user is not satisfied, offer to redo it with Henshin, the stronger version \(per 10 seconds of video: 480p 122, 720p 243, 1080p 486 credits\)/);
   assert.match(guide, /For every other model, use the default quality without asking\./);
   assert.match(guide, /13\. Sexual or NSFW requests: Hansora does not create them with any model\. Do not submit them\./);
@@ -706,7 +706,7 @@ test('Henshin Lite is offered for video edits and starts at the measured price w
   const list = await callTool('list_models', { category: 'video' }, { credits: 100 });
   const lite = list.result.structuredContent.models.find((model) => model.id === 'henshin-lite');
   assert.equal(lite.name, 'Henshin Lite');
-  assert.deepEqual(lite.input.resolutions, ['720p', '1080p']);
+  assert.deepEqual(lite.input.resolutions, ['1080p']);
   assert.match(lite.recommendation, /Default for video edits: use it directly/);
 
   // After a Lite result ChatGPT may offer the stronger Henshin, but only if the user is unhappy.
@@ -722,14 +722,14 @@ test('Henshin Lite is offered for video edits and starts at the measured price w
   }, {
     credits: 100,
     runner: () => (++calls === 1
-      ? { status: 409, body: { ok: false, input_seconds: 12.3, displayed_credits: 442 } }
-      : { status: 201, body: { ok: true, submitted: true, debited: 44.2 } })
+      ? { status: 409, body: { ok: false, input_seconds: 12.3, displayed_credits: 242 } }
+      : { status: 201, body: { ok: true, submitted: true, debited: 24.2 } })
   });
   assert.equal(submitted[0].target_endpoint, '/.netlify/functions/run-henshin');
   assert.equal(submitted[0].payload.henshin_model, 'lite');
-  assert.deepEqual(submitted.map((call) => call.payload.expected_credits), [340, 442]); // higher, but no question for edits
+  assert.deepEqual(submitted.map((call) => call.payload.expected_credits), [186, 242]); // higher, but no question for edits
   assert.equal(result.structuredContent.ok, true);
-  assert.equal(result.structuredContent.credits, 442);
+  assert.equal(result.structuredContent.credits, 242);
   assert.match(result.structuredContent.credits_note, /based on the length of the uploaded video/);
 });
 
@@ -799,19 +799,19 @@ test('Henshin before its video is chosen gets the rate per 10 seconds instead of
   const value = card.structuredContent;
   assert.equal(value.mode, 'video_upload');
   assert.equal(value.price_by_video_length, true);
-  assert.equal(value.credits_per_10_seconds, 220);
+  assert.equal(value.credits_per_10_seconds, 186);
   assert.equal(value.min_video_seconds, 4);
   assert.equal(value.max_video_seconds, 30);
   assert.equal(value.quote, null);
 
   const rate = (await callTool('quote_generation', { model_id: 'henshin-lite', resolution: '720p' }, { credits: 100 })).result;
   assert.equal(rate.isError, undefined);
-  assert.equal(rate.structuredContent.credits_per_10_seconds, 220);
-  assert.match(rate.structuredContent.next_step, /priced by the length of the user's video: 220 credits per 10 seconds at 720p/);
+  assert.equal(rate.structuredContent.credits_per_10_seconds, 186);
+  assert.match(rate.structuredContent.next_step, /priced by the length of the user's video: 186 credits per 10 seconds at 1080p/);
 
   // With the length (the card reads it from the chosen file) the exact price comes back as before.
   const exact = (await callTool('quote_generation', { model_id: 'henshin-lite', duration: 19, resolution: '720p' }, { credits: 100 })).result.structuredContent;
-  assert.equal(exact.credits, 418);
+  assert.equal(exact.credits, 353);
   const henshin = (await callTool('start_video_generation', { model_id: 'henshin', prompt: 'Restyle it', resolution: '720p' }, { credits: 100 })).result.structuredContent;
   assert.equal(henshin.price_by_video_length, true);
   // Models with a fixed price are unchanged.
@@ -1173,9 +1173,9 @@ test('a new user\'s first video from a photo explains how to put the person into
   assert.match(list.result.structuredContent.video_selection_guide, /first make the changed picture with Nano Banana 3 \(1K, 3 credits\) from the user's photo, then animate that picture with the video model/);
 });
 
-test('a ChatGPT video over 10 MB for Henshin Lite or Kling 4.0 gets a clear way on instead of a raw error', async () => {
+test('a ChatGPT video over 10 MB for Kling 4.0 gets a clear way on instead of a raw error', async () => {
   const video = 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/big.mp4';
-  for (const [modelId, alternative] of [['henshin-lite', /Henshin, the stronger version, which takes videos up to 100 MB/], ['kling40', /Seedance 2\.5, which takes reference videos up to 200 MB/]]) {
+  for (const [modelId, alternative] of [['kling40', /Seedance 2\.5, which takes reference videos up to 200 MB/]]) {
     const { result } = await callTool('create_generation', { model_id: modelId, prompt: 'Put me in this dance', duration: 10, resolution: '720p', video_urls: [video], image_urls: ['https://cdn.test/me.png'] }, {
       credits: 1000, rest: returningUser, runner: () => ({ status: 400, body: { ok: false, error: 'Media exceeds 10 MB.' } })
     });

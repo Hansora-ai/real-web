@@ -42,9 +42,9 @@ function mockServices({credits=100,reject=false}={}){
 }
 const event=patch=>({httpMethod:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify({...body,...patch})});
 const videoOf=input=>input.media.find(item=>item.type==='reference_video').url;
-test('Standard Henshin charges verified duration, sends silent footage and saves the original soundtrack',async()=>{
+test('Standard Henshin charges verified duration, sends the uploaded video with its sound and saves the original soundtrack',async()=>{
  const original=global.fetch,services=mockServices();global.fetch=services.fetch;
- try{const {handler}=require('../../netlify/functions/run-henshin');let result=await handler(event({audio_url:url,generate_audio:true}));assert.equal(result.statusCode,201);assert.equal(JSON.parse(result.body).debited,6.1);assert.equal(services.state().credits,93.9);assert.equal(services.state().providerInput.duration,-1);assert.equal(services.state().providerInput.model,'happywan');assert.equal(services.state().providerInput.reference_task_type,'edit');assert.equal(services.state().providerInput.ratio,'adaptive');assert.equal(services.state().providerInput.audio,false);assert.equal(Object.hasOwn(services.state().providerInput,'audio_urls'),false);assert.deepEqual(services.state().record.meta.reference_audio_urls,[]);assert.doesNotMatch(services.state().providerInput.prompt,/@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);assert.match(videoOf(services.state().providerInput),/silent-source\.mp4$/);assert.equal(services.state().media.size,2);assert.equal(services.state().record.meta.finish_video,true);assert.equal(services.state().record.meta.generate_audio,false);assert.equal(services.state().record.meta.refund_amount,6.1);result=await handler(event());assert.equal(result.statusCode,200);assert.equal(services.state().submits,1);assert.equal(services.state().credits,93.9);}finally{global.fetch=original;}
+ try{const {handler}=require('../../netlify/functions/run-henshin');let result=await handler(event({audio_url:url,generate_audio:true}));assert.equal(result.statusCode,201);assert.equal(JSON.parse(result.body).debited,6.1);assert.equal(services.state().credits,93.9);assert.equal(services.state().providerInput.duration,-1);assert.equal(services.state().providerInput.model,'happywan');assert.equal(services.state().providerInput.reference_task_type,'edit');assert.equal(services.state().providerInput.ratio,'adaptive');assert.equal(services.state().providerInput.audio,false);assert.equal(Object.hasOwn(services.state().providerInput,'audio_urls'),false);assert.deepEqual(services.state().record.meta.reference_audio_urls,[]);assert.doesNotMatch(services.state().providerInput.prompt,/@Audio/);assert.match(services.state().record.meta.source_audio_url,/source-audio\.m4a$/);assert.match(videoOf(services.state().providerInput),/generation-history\/source\.mp4$/);assert.equal(services.state().media.size,1);assert.equal(services.state().record.meta.finish_video,true);assert.equal(services.state().record.meta.generate_audio,false);assert.equal(services.state().record.meta.refund_amount,6.1);result=await handler(event());assert.equal(result.statusCode,200);assert.equal(services.state().submits,1);assert.equal(services.state().credits,93.9);}finally{global.fetch=original;}
 });
 test('Built-in instructions go only to the provider; the saved row keeps just the user text',async()=>{
  for(const [patch,saved] of [[{mode:'swap',prompt:'',keep_audio:true,audio_url:url},'Henshin · Object swap'],[{mode:'edit',prompt:'Make the jacket red.',keep_audio:false,audio_url:url},'Make the jacket red.']]){
@@ -52,11 +52,8 @@ test('Built-in instructions go only to the provider; the saved row keeps just th
   try{const result=await require('../../netlify/functions/run-henshin').handler(event(patch));assert.equal(result.statusCode,201);
    const {record,providerInput,media:objects}=services.state();assert.match(providerInput.prompt,/camera angle, camera position, camera movement/);
    assert.equal(Object.hasOwn(providerInput,'audio_urls'),false);assert.doesNotMatch(providerInput.prompt,/@Audio/);
-   assert.equal(providerInput.audio,false);assert.match(providerInput.prompt,/Video 1/);assert.doesNotMatch(providerInput.prompt,/@(Video|Image)/);if(patch.keep_audio)assert.match(record.meta.source_audio_url,/source-audio\.m4a$/);else assert.equal(record.meta.source_audio_url,null);assert.equal(objects.size,patch.keep_audio?2:1);
-   const media=require('../../lib/henshin/server-media.cjs');await media.withCore(async core=>{
-    core.FS.writeFile('provider-video.mp4',objects.get(videoOf(providerInput)));
-    assert.deepEqual(media.probe(core,'provider-video.mp4').streams.map(s=>s.codec_type),['video']);
-   });
+   assert.equal(providerInput.audio,false);assert.match(providerInput.prompt,/Video 1/);assert.doesNotMatch(providerInput.prompt,/@(Video|Image)/);if(patch.keep_audio)assert.match(record.meta.source_audio_url,/source-audio\.m4a$/);else assert.equal(record.meta.source_audio_url,null);assert.equal(objects.size,patch.keep_audio?1:0);
+   assert.equal(videoOf(providerInput),url); // the customer's own file, with its sound
    assert.equal(record.prompt,saved);assert.equal(record.meta.user_prompt,patch.prompt);assert.doesNotMatch(JSON.stringify(record),/camera angle, camera position/);
   }finally{global.fetch=original;}
  }
@@ -146,7 +143,43 @@ test('Source preparation uploads a silent video and saves the original soundtrac
   });
  }finally{global.fetch=original;}
 });
-test('Lite accepts a source above 10 MB and submits a smaller silent file while saving original audio',async()=>{
+const streamsOf=(media,bytes)=>media.withCore(async core=>{core.FS.writeFile('sent.mp4',bytes);const report=media.probe(core,'sent.mp4');return {types:report.streams.map(s=>s.codec_type).sort(),seconds:Number(report.format.duration)};});
+test('With sound: the uploaded video goes to the model untouched, and its sound is also saved',async()=>{
+ const original=global.fetch,services=mockServices();global.fetch=services.fetch;
+ try{
+  const media=require('../../lib/henshin/server-media.cjs');
+  const prepared=await media.prepareSource(url,{uid:'fixture',id:'with-sound',keepAudio:true,maxVideoMB:48,withSound:true});
+  assert.equal(prepared.videoURL,url);assert.equal(prepared.seconds,5);assert.equal(services.state().media.size,1);
+  assert.deepEqual((await streamsOf(media,services.state().media.get(prepared.audioURL))).types,['audio']);
+  const without=await media.prepareSource(url,{uid:'fixture',id:'with-sound-2',keepAudio:false,withSound:true});
+  assert.equal(without.videoURL,url);assert.equal(without.audioURL,null);
+ }finally{global.fetch=original;}
+});
+test('With sound: a file over the limit is made smaller and still has its sound',async()=>{
+ const original=global.fetch,services=mockServices();
+ const padding=Buffer.alloc(11*1024*1024);padding.writeUInt32BE(padding.length);padding.write('free',4);
+ const large=Buffer.concat([fs.readFileSync('test/henshin/fixtures/source.mp4'),padding]);
+ global.fetch=(raw,options={})=>String(raw).endsWith('/source.mp4')&&!options.method?Promise.resolve(new Response(large)):services.fetch(raw,options);
+ try{
+  const media=require('../../lib/henshin/server-media.cjs');
+  const prepared=await media.prepareSource(url,{uid:'fixture',id:'large-sound',keepAudio:true,maxVideoMB:9.5,withSound:true});
+  assert.match(prepared.videoURL,/source-with-sound\.mp4$/);assert.ok(prepared.audioURL);
+  const sent=services.state().media.get(prepared.videoURL),info=await streamsOf(media,sent);
+  assert.ok(sent.length<9.5*1024*1024);assert.deepEqual(info.types,['audio','video']);assert.ok(Math.abs(info.seconds-5)<.15);
+ }finally{global.fetch=original;}
+});
+test('With sound: unusual frame rates, MKV files and silent videos still work',async()=>{
+ const media=require('../../lib/henshin/server-media.cjs'),original=global.fetch;
+ const make=(...args)=>media.withCore(async core=>{core.FS.writeFile('in.mp4',fs.readFileSync('test/henshin/fixtures/source.mp4'));core.reset();assert.equal(core.exec('-i','in.mp4',...args),0);return Buffer.from(core.FS.readFile(args.at(-1)));});
+ const cases=[[await make('-r','15','-c:a','copy','slow.mp4'),['audio','video']],[await make('-c','copy','box.mkv'),['audio','video']],[await make('-an','-c:v','copy','quiet.mp4'),null]];
+ try{for(const [index,[bytes,types]] of cases.entries()){
+  const services=mockServices();global.fetch=(raw,options={})=>String(raw)===url&&!options.method?Promise.resolve(new Response(bytes)):services.fetch(raw,options);
+  const prepared=await media.prepareSource(url,{uid:'fixture',id:'odd-'+index,keepAudio:true,maxVideoMB:48,withSound:true});
+  if(!types){assert.equal(prepared.videoURL,url);assert.equal(prepared.audioURL,null);assert.equal(prepared.hasAudio,false);continue;}
+  const info=await streamsOf(media,services.state().media.get(prepared.videoURL));assert.deepEqual(info.types,types);assert.ok(Math.abs(info.seconds-5)<.15);assert.ok(prepared.audioURL);
+ }}finally{global.fetch=original;}
+});
+test('Former Lite flow accepts a source above 10 MB and submits a smaller silent file while saving original audio',async()=>{
  const original=global.fetch,services=mockServices();
  const padding=Buffer.alloc(11*1024*1024);padding.writeUInt32BE(padding.length);padding.write('free',4);
  const large=Buffer.concat([fs.readFileSync('test/henshin/fixtures/source.mp4'),padding]);
