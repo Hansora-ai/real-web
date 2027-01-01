@@ -339,14 +339,14 @@ test('Photo Animator requires one photo and submits the selected image to the vi
   });
 });
 
-test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each from the photo', async () => {
+test('Photo Animator offers HappyWan, Magi 2.5, Kling 4 and Grok and starts each from the photo', async () => {
   const app = APPS.photoAnimator;
-  assert.deepEqual(app.models, ['happywan', 'magi-2', 'kling40', 'grok-video', 'video-upscale']);
-  for (const name of ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
+  assert.deepEqual(app.models, ['happywan', 'magi-2-5', 'kling40', 'grok-video', 'video-upscale']);
+  for (const name of ['HappyWan', 'Magi 2.5', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
   const photo = 'https://example.com/beach.jpg';
   for (const [model, check] of [
     ['happywan', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
-    ['magi-2', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['magi-2', (body) => { assert.equal(body.target_endpoint, '/.netlify/functions/run-magi-2-5'); assert.equal(body.model_id, 'magi-2-5'); assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
     ['kling40', (body) => { assert.deepEqual(body.payload.image_urls, [photo]); assert.match(body.payload.prompt, /@image_1/); }]
   ]) {
     await withSafeRun({ submitted: true }, async (sent) => {
@@ -374,7 +374,7 @@ test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each f
 test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyWan recommended, at one length', async () => {
   const { photoAnimatorChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
   const choice = photoAnimatorChoice();
-  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']);
+  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2.5', 'Kling 4', 'Grok']);
   assert.deepEqual(choice.options.map(option => option.duration), [6, 6, 6, 6]);
   assert.deepEqual(choice.options.map(option => option.resolution), ['720p', '1080p', '720p', '720p']);
   assert.match(choice.options[0].description, /strongest.*45 seconds.*Recommended/i);
@@ -387,6 +387,7 @@ test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyW
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan' })).content[0].text);
     assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2', 'kling40', 'grok-video']);
+    assert.equal(quoted.model_choice.options[1].name, 'Magi 2.5');
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
     assert.equal(listed.video_selection_guide, undefined);
@@ -417,7 +418,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   const adsSurface = await appSurface('https://hansora.co' + app.path);
   for (const name of ['list_models', 'create_generation']) assert.match(adsSurface.tools.find(tool => tool.name === name).description, /never shows real people.*even if the user insists.*invented character/);
   const one = adsChoice();
-  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
+  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2.5']);
   assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);
   assert.match(one.options[0].description, /highest quality.*good price.*Recommended/i);
   assert.match(one.options[1].description, /highest quality.*higher price/i);
@@ -437,7 +438,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   const opened = await openApp('https://hansora.co' + app.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan', duration: 10, quantity: 2 })).content[0].text);
-    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2-5']);
     assert.equal(quoted.model_choice.options[0].ads, 2);
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
@@ -469,4 +470,33 @@ test('Hansora Ads makes several ads in a row with the product photo as a referen
       assert.notEqual(text.isError, true, JSON.stringify(text));
     } finally { await opened.close(); }
   });
+});
+
+test('MAGI-2.5 replaces MAGI-2 in Hansora AI, Ads and Photo Animator only; UGC Avatar, Background Changer and the website keep MAGI-2', async () => {
+  const { ugcChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
+  const { TIERS: BG_TIERS } = await import('../../lib/background-changer/engine.mjs');
+  // UGC Avatar (its review recording uses Magi 2) and Background Changer Lite stay on MAGI-2.
+  assert.ok(JSON.stringify(ugcChoice()).includes('"magi-2"'));
+  assert.ok(!JSON.stringify(ugcChoice()).includes('magi-2-5'));
+  assert.equal(BG_TIERS.lite.modelId, 'magi-2');
+  assert.match(APPS.ugc.instructions, /Magi 2[^.]/);
+  for (const key of ['ugc', 'backgroundChanger']) assert.equal(APPS[key].modelAliases, undefined);
+  for (const [key, url] of [['main', 'https://hansora.co/mcp'], ['ads', 'https://hansora.co' + APPS.ads.path], ['ugc', 'https://hansora.co' + APPS.ugc.path]]) {
+    const runs = key === 'ugc' ? 'run-magi-2' : 'run-magi-2-5';
+    await withSafeRun({ submitted: true }, async (sent) => {
+      const opened = await openApp(url);
+      try {
+        const made = await opened.call('create_generation', { model_id: 'magi-2', prompt: 'A product on a table, slow push in', duration: 5 });
+        assert.notEqual(made.isError, true, JSON.stringify(made));
+        assert.equal(sent.find(call => call.url.endsWith('/safe-run')).body.target_endpoint, `/.netlify/functions/${runs}`, key);
+      } finally { await opened.close(); }
+    });
+    const opened = await openApp(url);
+    try {
+      const listed = JSON.parse((await opened.call('list_models', { category: 'video' })).content[0].text);
+      const ids = (listed.models || []).map(model => model.id);
+      if (key === 'ugc') assert.ok(ids.includes('magi-2'), key);
+      else { assert.ok(ids.includes('magi-2-5'), key); assert.ok(!ids.includes('magi-2'), key); }
+    } finally { await opened.close(); }
+  }
 });

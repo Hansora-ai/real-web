@@ -395,6 +395,7 @@ test('a fresh run is not checked with KIE yet', async () => {
 });
 
 test('ChatGPT gets the video selection guide with the model list and with each video model', async () => {
+  // Hansora AI offers MAGI-2.5 in place of MAGI-2 (lib/hansora-mcp/apps.mjs modelAliases), so the guide names it.
   const list = await callTool('list_models', { category: 'video' }, { credits: 30 });
   const guide = list.result.structuredContent.video_selection_guide;
   // Language first, then length, then meaning: simple clips never default to Seedance 2.5.
@@ -410,16 +411,16 @@ test('ChatGPT gets the video selection guide with the model list and with each v
   // the user's last video comes first, so "ok" keeps the price they already know.
   assert.match(guide, /4\. Complex: first read the balance and last_video from the account \(before quoting or showing any price\)\. Then ask one short question before generating, at any length, with these options/);
   assert.match(guide, /If the balance covers none of the options, do not ask and do not show their prices/);
-  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.6, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Sharp 1080p, low price: MAGI-2, 1080p\n   - Normal quality, lowest price: Muse Video 2, 720p \(up to 30 seconds\)\n   List them in this order\./);
+  assert.match(guide, /   - Same quality as your last video: .*it always comes first and is the default\.\n   - Our best, cinema quality: Seedance 2\.6, 720p\n   - Newest model, great quality, low price: HappyWan, 720p\n   - Sharp 1080p, low price: MAGI-2\.5, 1080p\n   - Normal quality, lowest price: Muse Video 2, 720p \(up to 30 seconds\)\n   List them in this order\./);
   // Wan 3.0 left the question (owner, 8 Dec) but stays available on request.
   assert.doesNotMatch(guide, /Good quality, budget: Wan 3\.0/);
   assert.match(guide, /Wan 3\.0 720p or 1080p \(budget\)/);
   // HappyWan is the only model for 31 to 45 seconds.
   assert.match(guide, /31 to 45 seconds: only HappyWan makes this in one video\./);
   assert.match(guide, /   - 31 to 45 seconds: HappyWan, 720p\./);
-  assert.match(guide, /If the last model is Seedance 2\.6, Seedance 2\.6 Flash, Seedance 2\.5, HappyWan, Muse Video 2, Kling 4\.0, MAGI-2 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
+  assert.match(guide, /If the last model is Seedance 2\.6, Seedance 2\.6 Flash, Seedance 2\.5, HappyWan, Muse Video 2, Kling 4\.0, MAGI-2\.5 or Wan 3\.0, list it only once, first, as "Same quality as your last video"\. If the last model cannot do this request .*leave it out and say why in one short line\./);
   assert.match(guide, /1080p \(sharpest, only when the user asks for 1080p or the best possible quality; never pick it on your own\)/);
-  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, Seedance 2\.6 and Seedance 2\.6 Flash 30 seconds, MAGI-2 30 seconds, Muse Video 2 30 seconds, HappyWan 45 seconds/);
+  assert.match(guide, /Wan 3\.0 15 seconds, Seedance 2\.0 15 seconds, Seedance 2\.5 30 seconds, Seedance 2\.6 and Seedance 2\.6 Flash 30 seconds, MAGI-2\.5 30 seconds, Muse Video 2 30 seconds, HappyWan 45 seconds/);
   assert.match(guide, /Gemini Omni uses only the first 10 seconds of a video/);
   assert.match(guide, /answers vaguely \("ok", "go", "yes"\), start the first option that fits without asking again \(the last video's model when it is listed\)/);
   assert.match(guide, /12\. Quality: never ask about resolution\. If the user did not say a quality, use the one named above \(Seedance 2\.6: 720p\)/);

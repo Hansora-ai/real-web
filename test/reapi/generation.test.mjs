@@ -483,6 +483,37 @@ test('MAGI-2 reference video is measured on the server; a rejected task refunds'
  reject=true;assert.equal((await launchMagi(event({resolution:'1080p',duration:5,expected_credits:58}))).statusCode,422);assert.equal(await balance(),994.2);
 });
 
+const launchMagi25=require('../../netlify/functions/run-magi-2-5.js').handler;
+const buildMagi25=require('../../lib/reapi/magi25-request.cjs').build;
+
+test('MAGI-2.5 uses the one documented model with resolution 1080p, a prompt always, and reference mode for references',()=>{
+ const text=buildMagi25({prompt:'A dog on a beach',duration:5,aspect_ratio:'9:16'}).payload;
+ assert.deepEqual(text,{model:'magi-2.5',prompt:'A dog on a beach',duration:5,resolution:'1080p',aspect_ratio:'9:16',generate_audio:true});
+ const frames=buildMagi25({prompt:'Push in',duration:8,aspect_ratio:'21:9',first_frame_url:source+'.png',last_frame_url:source+'2.png'}).payload;
+ assert.deepEqual(frames.image_urls,[source+'.png',source+'2.png']);assert.equal(frames.aspect_ratio,'16:9');assert.equal('omni_reference_task_type' in frames,false);
+ const refs=buildMagi25({prompt:'An ad',duration:6,reference_image_urls:[source+'.png'],reference_audio_urls:[source+'.mp3']}).payload;
+ assert.equal(refs.omni_reference_task_type,'reference');assert.deepEqual([refs.image_urls,refs.audio_urls],[[source+'.png'],[source+'.mp3']]);
+ assert.equal(buildMagi25({prompt:'x',duration:10}).quote.displayedCredits,magiPricing.quote({duration:10}).displayedCredits);
+ assert.throws(()=>buildMagi25({duration:5,reference_image_urls:[source+'.png']}),/prompt/);
+ assert.throws(()=>buildMagi25({prompt:'x',reference_video_urls:[source]}),/reference videos/);
+ assert.throws(()=>buildMagi25({prompt:'x',seed:2147483648}));assert.equal(buildMagi25({prompt:'x',seed:2147483647}).payload.seed,2147483647);
+ for(const bad of ['quality','content_filter'])assert.equal(bad in text,false);
+});
+
+test('MAGI-2.5 requires the shown price, debits it once and completes through the reAPI checker',async()=>{
+ const stale=await launchMagi25(event({resolution:'1080p',duration:10,expected_credits:100}));assert.equal(stale.statusCode,409);assert.equal(JSON.parse(stale.body).displayed_credits,115);
+ assert.equal(posts.length,0);
+ const request=event({resolution:'1080p',duration:10,aspect_ratio:'1:1',expected_credits:115,first_frame_url:source+'.png'});
+ const results=await Promise.all([launchMagi25(request),launchMagi25(request)]);assert.ok(results.every(r=>[200,201].includes(r.statusCode)),JSON.stringify(results));
+ assert.equal(posts.length,1);assert.equal(await balance(),988.5);assert.equal(posts[0].model,'magi-2.5');assert.equal(posts[0].resolution,'1080p');
+ const row=(await saved())[0];assert.equal(row.provider,'MAGI-2.5');assert.equal(row.meta.model_id,'magi-2-5');assert.equal(row.meta.engine,'magi-2.5');
+ const task=tasks.get(row.meta.task_id);task.status='completed';task.output={video_urls:['https://cdn.reapi.ai/magi25.mp4']};
+ const out=JSON.parse((await checker(polling(row))).body);assert.equal(out.status,'done');assert.match(out.result_url,/generation-history/);
+ // A reference video is refused before anything is charged.
+ const video=await launchMagi25(event({resolution:'1080p',duration:5,reference_video_urls:[source],expected_credits:58}));
+ assert.equal(video.statusCode,400,video.body);assert.equal(posts.length,1);assert.equal(await balance(),988.5);
+});
+
 const launchHappyWan=require('../../netlify/functions/run-happywan.js').handler;
 const happyPricing=require('../../public/happywan-pricing.js');
 const buildHappyWan=require('../../lib/reapi/happywan-request.cjs').build;
