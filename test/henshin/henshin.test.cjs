@@ -53,10 +53,7 @@ test('Built-in instructions go only to the provider; the saved row keeps just th
    const {record,providerInput,media:objects}=services.state();assert.match(providerInput.prompt,/camera angle, camera position, camera movement/);
    assert.equal(Object.hasOwn(providerInput,'audio_urls'),false);assert.doesNotMatch(providerInput.prompt,/@Audio/);
    assert.equal(providerInput.audio,false);assert.match(providerInput.prompt,/Video 1/);assert.doesNotMatch(providerInput.prompt,/@(Video|Image)/);if(patch.keep_audio)assert.match(record.meta.source_audio_url,/source-audio\.m4a$/);else assert.equal(record.meta.source_audio_url,null);assert.equal(objects.size,patch.keep_audio?1:0);
-   const media=require('../../lib/henshin/server-media.cjs');await media.withCore(async core=>{
-    core.FS.writeFile('provider-video.mp4',objects.get(videoOf(providerInput)));
-    assert.deepEqual(media.probe(core,'provider-video.mp4').streams.map(s=>s.codec_type),['video']);
-   });
+   assert.equal(videoOf(providerInput),url); // the customer's own file, with its sound
    assert.equal(record.prompt,saved);assert.equal(record.meta.user_prompt,patch.prompt);assert.doesNotMatch(JSON.stringify(record),/camera angle, camera position/);
   }finally{global.fetch=original;}
  }
