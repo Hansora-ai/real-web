@@ -36,7 +36,7 @@ test("the window only listens to Creem's own frame and never holds card fields",
 test("pricing pages open the window and keep the normal Creem page when it is off", () => {
   for (const page of ["public/pricing.html", "public/pricing_ru.html", "public/pricing_arm.html"]) {
     const html = read(page);
-    assert.match(html, /src="\/checkout-window\.js\?v=20270101"/, page);
+    assert.match(html, /src="\/checkout-window\.js\?v=20270102"/, page);
     assert.equal((html.match(/win = openCheckoutWindow\(btn, user\)/g) || []).length, 2, `${page}: packs and plans`);
     assert.equal((html.match(/if \(win\) win\.show\(creemUrl\); else window\.hansoraPricingNavigate\(creemUrl\)/g) || []).length, 2, page);
     assert.match(html, /if \((?:payMode === 'international' && packCredits > 0|mode === 'international')\) win = openCheckoutWindow/, `${page}: YooMoney stays a normal page`);

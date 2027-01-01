@@ -12,10 +12,12 @@
 //
 // What happens is saved in click_events through HansoraHeader.recordEvent, element_id "<pack>:<details>":
 //   checkout_window_opened   <pack>
-//   checkout_window_loaded   <pack>:<milliseconds from the click until the form could be used>
+//   checkout_window_loaded   <pack>:<milliseconds from the click until the form could be used>:<of them, until our server
+//                            had the checkout>:<until Creem's page itself had loaded; the rest is its form starting>
 //   checkout_window_closed   <pack>:<loading|form>:<seconds open>:<x|back|escape>
 //   checkout_window_left     <pack>:<loading|form>:<seconds open>   the whole page was left or closed
 //   checkout_window_fullpage <pack>:<loading|form>:<seconds open>   "Open full page" was used
+//   checkout_window_small    <pack>:<sizes>   the window had become too short and was put right
 //   checkout_window_paid     <pack>:<seconds open>
 (function () {
   "use strict";
@@ -92,14 +94,14 @@
   var CSS = [
     ":host{all:initial}",
     "*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}",
-    ".cw{--violet:#a855f7;--blue:#38bdf8;--ink:#05060c;--line:rgba(148,163,255,.2);position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;color:#eef2ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;opacity:0;transition:opacity .22s ease;overflow:hidden}",
+    ".cw{--violet:#a855f7;--blue:#38bdf8;--ink:#05060c;--line:rgba(148,163,255,.2);position:fixed;inset:0;z-index:2147483647;color:#eef2ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;opacity:0;transition:opacity .22s ease;overflow:hidden}",
     ".cw.on{opacity:1}.cw:focus{outline:none}",
     ".cw-back{position:absolute;inset:0;background:radial-gradient(60% 70% at 24% 45%,rgba(88,28,180,.42),transparent 70%),radial-gradient(50% 60% at 82% 70%,rgba(3,105,161,.3),transparent 70%),rgba(3,4,10,.9)}",
     // The panel: cut corners with a light edge. The edge is the outer shape showing 1px around the inner one.
-    ".cw-edge{--cut:26px;position:relative;width:min(1240px,100%);height:min(740px,100%);padding:1px;background:linear-gradient(135deg,var(--violet),rgba(148,163,255,.28) 26%,rgba(148,163,255,.12) 62%,var(--blue));clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));transform:perspective(1600px) rotateX(9deg) translateY(34px) scale(.95);transition:transform .6s cubic-bezier(.16,1,.3,1)}",
+    ".cw-edge{--cut:26px;position:absolute;inset:24px;margin:auto;max-width:1240px;max-height:740px;background:linear-gradient(135deg,var(--violet),rgba(148,163,255,.28) 26%,rgba(148,163,255,.12) 62%,var(--blue));clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));transform:perspective(1600px) rotateX(9deg) translateY(34px) scale(.95);transition:transform .6s cubic-bezier(.16,1,.3,1)}",
     ".cw.on .cw-edge{transform:none}",
     // 800px for the form: from 768px on Creem shows the fields beside the pack, in view at once, instead of under it.
-    ".cw-panel{--cut:25.6px;position:relative;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 800px;background:var(--ink);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));overflow:hidden}",
+    ".cw-panel{--cut:25.6px;position:absolute;inset:1px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 800px;background:var(--ink);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));overflow:hidden}",
     // Left: the stage with the pack as a solid object.
     ".cw-stage{position:relative;display:flex;flex-direction:column;min-width:0;padding:30px 34px;overflow:hidden;background:radial-gradient(70% 46% at 50% 44%,rgba(124,58,237,.34),transparent 72%),linear-gradient(180deg,#080a16,#05060c)}",
     ".cw-floor{position:absolute;left:50%;bottom:-6%;width:220%;height:52%;transform:translateX(-50%) perspective(420px) rotateX(62deg);transform-origin:50% 100%;background-image:linear-gradient(rgba(129,140,248,.34) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.34) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);opacity:.55}",
@@ -136,6 +138,7 @@
     "@keyframes cwR1{from{transform:rotateX(70deg) rotateY(8deg) rotateZ(0)}to{transform:rotateX(70deg) rotateY(8deg) rotateZ(360deg)}}",
     "@keyframes cwR2{from{transform:rotateX(72deg) rotateY(30deg) rotateZ(360deg)}to{transform:rotateX(72deg) rotateY(30deg) rotateZ(0)}}",
     ".cw.loading .cw-r1{animation-duration:3.2s}.cw.loading .cw-r2{animation-duration:4.6s}",
+    ".cw-gift{position:relative;margin-bottom:12px;font-size:17px;font-weight:700;color:#6ee7b7}.cw-gift s,.cw-mini s{margin-right:4px;font-weight:600;color:rgba(226,232,255,.45)}",
     ".cw-price{position:relative;display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}",
     ".cw-price b{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.035em}",
     ".cw-price s{font-size:17px;color:rgba(226,232,255,.42)}",
@@ -168,19 +171,20 @@
     ".cw-foot a{color:#fff;font-weight:600}",
     ".cw-mini{display:none}",
     // Not wide enough for both: the stage fills the window while loading, then the form takes its place.
-    "@media (max-width:1199px){.cw-panel{display:block}.cw-pay{height:100%;border-left:0}" +
+    "@media (max-width:1199px){.cw-panel{grid-template-columns:minmax(0,1fr)}.cw-pay{border-left:0}" +
       ".cw-stage{position:absolute;inset:58px 0 0;z-index:2;padding:22px 24px 20px;transition:opacity .35s ease,visibility 0s .35s}" +
       ".cw.ready:not(.paid) .cw-stage{opacity:0;visibility:hidden}.cw-stage .cw-brand{display:none}.cw-wait{display:none}" +
       ".cw-bar{height:58px;padding:0 6px 0 28px}.cw-safe{display:none}.cw-mini{display:flex;align-items:center;gap:12px;min-width:0}" +
       ".cw-mini img{width:34px;height:34px;padding:5px;border-radius:8px;background:linear-gradient(135deg,#2e1065,#0c2747);box-shadow:inset 0 0 0 1px rgba(196,181,253,.4),3px 3px 0 #3730a3;transform:perspective(200px) rotateY(-16deg) rotateX(8deg)}" +
       ".cw-mini b{display:block;font-size:15px;line-height:1.2;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw-mini small{font-size:12.5px;color:rgba(226,232,255,.62)}}",
     // Phones: full screen.
-    "@media (max-width:880px){.cw{padding:0}.cw-edge{--cut:0px;height:100%;width:100%;padding:0}.cw-panel{--cut:0px}.cw-bar{padding-left:14px}.cw-foot{padding:0 16px}}",
+    "@media (max-width:880px){.cw-edge{--cut:0px;inset:0;max-width:none;max-height:none}.cw-panel{--cut:0px;inset:0}.cw-bar{padding-left:14px}.cw-foot{padding:0 16px}}",
     "@media (min-width:1200px){.cw-stage{padding:30px 28px}.cw-object{--k:.46}.cw-r1{--d:740px}.cw-r2{--d:800px}}",
     "@media (max-width:880px){.cw-r1{--d:690px}.cw-r2{--d:740px}}",
     "@media (max-width:380px){.cw-object{--k:.42}}",
     ".cw.paid .cw-foot a{visibility:hidden}",
-    "@media (max-height:640px){.cw-stage{padding-top:20px;padding-bottom:20px}.cw-scene{zoom:.72}.cw-steps{margin-top:12px;padding-top:12px;gap:6px}}",
+    "@media (max-height:520px){.cw-scene{visibility:hidden}}",
+    "@media (max-height:640px){.cw-stage{padding-top:20px;padding-bottom:20px}.cw-object{--k:.34}.cw-glow{top:calc(50% + 86px);width:220px}.cw-steps{margin-top:12px;padding-top:12px;gap:6px}}",
     "@media (prefers-reduced-motion:reduce){.cw *,.cw *::before,.cw *::after,.cw-edge{animation:none!important;transition-duration:.01ms!important}.cw-ring{transform:rotateX(70deg) rotateY(8deg)}.cw-wait::after{display:none}}"
   ].join("\n");
 
@@ -191,6 +195,7 @@
   function markup(item, t) {
     var logo = location.origin + "/hansora-logo.png";
     var main = escapeHtml(item.credits || item.name);
+    var amount = (item.usual ? "<s>" + escapeHtml(item.usual) + "</s> " : "") + main + (item.credits ? " " + t.credits : "");
     var slices = "";
     for (var z = -16; z <= 16; z += 4) slices += '<div class="cw-slice" style="transform:translateZ(' + z + 'px)"></div>';
     return '<div class="cw loading" role="dialog" tabindex="-1" aria-modal="true" aria-label="' + t.label + '">' +
@@ -202,10 +207,11 @@
       '<div><div class="cw-number' + (main.length > 7 ? " long" : "") + '">' + main + '</div><div class="cw-unit">' + (item.credits ? t.credits : t.monthly) + '</div></div></div>' +
       '<div class="cw-face cw-back-face">' + CHECK + '<b>' + t.paid + '</b></div>' +
       '</div></div></div></div>' +
+      (item.usual ? '<div class="cw-gift">' + amount + '</div>' : '') +
       '<div class="cw-price"><b>' + escapeHtml(item.price) + '</b>' + (item.oldPrice ? '<s>' + escapeHtml(item.oldPrice) + '</s>' : '') + '<i>' + (item.monthly ? t.month : t.once) + '</i></div>' +
       '<ol class="cw-steps" aria-live="polite"><li class="done">' + (item.monthly ? t.s1m : t.s1) + '</li><li class="now">' + t.s2 + '</li><li>' + t.s3 + '</li></ol></div>' +
       '<div class="cw-pay"><div class="cw-bar"><div class="cw-safe">' + LOCK + t.secure + '</div>' +
-      '<div class="cw-mini"><img src="' + logo + '" alt=""><div><b>' + main + (item.credits ? ' ' + t.credits : '') + '</b><small>' + escapeHtml(item.price) + ' · ' + t.label + '</small></div></div>' +
+      '<div class="cw-mini"><img src="' + logo + '" alt=""><div><b>' + amount + '</b><small>' + escapeHtml(item.price) + ' · ' + t.label + '</small></div></div>' +
       '<button type="button" class="cw-x" aria-label="' + t.close + '">' + CROSS + '</button></div>' +
       '<div class="cw-frame"><div class="cw-wait" aria-hidden="true"><i class="s"></i><i></i><i class="s"></i><i></i><i class="s w"></i><i></i><i class="w"></i><i class="b"></i></div></div>' +
       '<div class="cw-foot"><span>' + t.slow + '</span><a href="#" hidden>' + t.full + '</a></div></div>' +
@@ -221,6 +227,7 @@
     var lang = language(), t = COPY[lang];
     var key = (item.userId || "") + "|" + item.pack;
     var started = Date.now();
+    var urlMs = 0, pageMs = 0, watcher = null;
     var url = null, frame = null, slowTimer = null, paidTimer = null, stage = "loading";
 
     var host = doc.createElement("div");
@@ -264,6 +271,7 @@
       session.closed = true;
       if (current === session) current = null;
       clearTimeout(slowTimer); clearTimeout(paidTimer);
+      if (watcher) watcher.disconnect();
       top.removeEventListener("message", onMessage);
       top.removeEventListener("pointermove", tilt);
       top.removeEventListener("keydown", onKey, true);
@@ -293,7 +301,7 @@
       root.classList.add("ready");
       steps[1].className = steps[2].className = "done";
       steps[2].textContent = t.ready;
-      track("checkout_window_loaded", item.pack + ":" + (Date.now() - started));
+      track("checkout_window_loaded", item.pack + ":" + (Date.now() - started) + ":" + urlMs + ":" + pageMs);
     }
 
     function stopLeaveWatch() {
@@ -344,10 +352,12 @@
         url.searchParams.set("theme", "dark");
         // Creem has no Armenian: its form is then in English, like the rest of the site by default.
         url.searchParams.set("locale", lang === "ru" ? "ru" : "en");
+        urlMs = Date.now() - started;
         frame = doc.createElement("iframe");
-        frame.title = t.label;
+        frame.setAttribute("aria-label", t.label);
         frame.setAttribute("allow", "payment *; publickey-credentials-get *");
         frame.addEventListener("load", function () {
+          pageMs = pageMs || Date.now() - started;
           // Creem sent the frame itself back to our page after the payment: go on with the whole page.
           try { var back = frame.contentWindow.location.href; if (/[?&]creem=success/.test(back)) paid(back); } catch (_) {}
         });
@@ -378,6 +388,21 @@
 
     doc.documentElement.style.overflow = "hidden";
     doc.body.appendChild(host);
+    // Seen once in Chrome on a Mac: while typing in the form the window kept the height of a shorter page. Its size is
+    // put back and the numbers are saved (window, overlay, page, screen).
+    if (typeof top.ResizeObserver === "function") {
+      var edge = shadow.querySelector(".cw-edge"), repaired = false;
+      watcher = new top.ResizeObserver(function () {
+        var tall = Math.max(top.innerHeight, doc.documentElement.clientHeight);
+        var wanted = top.innerWidth > 880 ? Math.min(740, tall - 48) : tall;
+        if (repaired || session.closed || edge.offsetHeight >= wanted - 40) return;
+        repaired = true;
+        track("checkout_window_small", item.pack + ":" + [edge.offsetHeight, root.offsetHeight, tall, top.screen.availHeight].join(":"));
+        edge.style.bottom = "auto";
+        edge.style.height = wanted + "px";
+      });
+      watcher.observe(edge);
+    }
     quiet.forEach(function (node) { node.inert = true; });
     try { if (!(top.history.state && top.history.state.hansoraCheckout)) top.history.pushState({ hansoraCheckout: true }, "", top.location.href); top.addEventListener("popstate", onBack); } catch (_) {}
     void root.offsetWidth;
@@ -409,6 +434,8 @@
       item.pack = "credits_" + credits;
       var bonus = card && card.classList.contains("cgo-has-offer") ? text(card, ".cgo-big strong") : "";
       item.credits = bonus || (credits * 10).toLocaleString("en-US");
+      // Creem's page names the pack by its usual amount (2,000): both are shown, as on the pack card.
+      if (bonus) item.usual = (credits * 10).toLocaleString("en-US");
       item.price = text(card, ".text-4xl.font-extrabold");
       item.oldPrice = text(card, ".line-through");
     }
