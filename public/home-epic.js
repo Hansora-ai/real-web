@@ -56,6 +56,19 @@
   // 2. Real generated clips in the wall: start after the page has loaded, so they never slow the first screen.
   const wallVideos = [...document.querySelectorAll('.he-wall video[data-he-src]')];
   const hero = document.querySelector('.he-hero');
+  // Only the clips that can be seen right now play: all of them at once made the page lag and videos blink on computers.
+  const seenWall = new Set();
+  function playWall(video) {
+    if (!video.src) return;
+    if (seenWall.has(video) && !document.hidden) video.play().catch(() => {}); else video.pause();
+  }
+  if ('IntersectionObserver' in window) {
+    const wallObserver = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
+      if (isIntersecting) seenWall.add(target); else seenWall.delete(target);
+      playWall(target);
+    }));
+    wallVideos.forEach(video => wallObserver.observe(video));
+  } else wallVideos.forEach(video => seenWall.add(video));
   function startWall() {
     if (reduce || !wallVideos.length) return;
     const phone = window.matchMedia('(max-width: 760px)').matches;
@@ -64,7 +77,7 @@
       if (phone && index > 3) return; // fewer clips on phones
       setTimeout(() => {
         video.src = video.dataset.heSrc;
-        video.addEventListener('playing', () => video.classList.add('he-ready'), { once: true });
+        video.addEventListener('playing', () => { video.classList.add('he-ready'); playWall(video); }, { once: true });
         video.play().catch(() => {});
       }, 400 + index * 350);
     });
@@ -80,7 +93,7 @@
     const visible = box.bottom > 0 && box.top < window.innerHeight;
     if (visible === heroVisible) return;
     heroVisible = visible;
-    wallVideos.forEach(video => { if (!video.src) return; if (visible) video.play().catch(() => {}); else video.pause(); });
+    wallVideos.forEach(video => { if (visible) playWall(video); else video.pause(); });
   }
 
   // 3. Sections slide in while scrolling (scroll + timer checks; content is never hidden if this script fails).
