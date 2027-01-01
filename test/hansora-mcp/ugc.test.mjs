@@ -33,7 +33,7 @@ test('Hansora UGC Avatar has its own address and tools; the rules are in the too
 
 test('the model list: the four models for English or Chinese, Gemini Omni 1.2 for any other language', () => {
   const one = ugcChoice(10, 1);
-  assert.deepEqual(one.english_or_chinese.map((option) => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
+  assert.deepEqual(one.english_or_chinese.map((option) => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2-5']);
   assert.deepEqual(one.other_languages.map((option) => option.model_id), ['gemini-omni-flash-1-2']);
   assert.equal(one.other_languages[0].credits, quote('gemini-omni-flash-1-2', { duration: 10, resolution: '720p' }).displayedCredits);
   assert.equal(one.other_languages[0].product_photo_in_prompt, 'the reference image');
@@ -71,7 +71,7 @@ test('quote_generation in Hansora UGC Avatar returns both groups, and videos sta
   const opened = await openApp('https://hansora.co' + app.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan', duration: 10, quantity: 2 })).content[0].text);
-    assert.deepEqual(quoted.model_choice.english_or_chinese.map((option) => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
+    assert.deepEqual(quoted.model_choice.english_or_chinese.map((option) => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2-5']);
     assert.equal(quoted.model_choice.other_languages[0].model_id, 'gemini-omni-flash-1-2');
     assert.equal(quoted.model_choice.other_languages[0].videos, 2);
     assert.equal(quoted.simple_video_option, undefined);

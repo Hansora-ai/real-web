@@ -133,7 +133,7 @@ test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the web
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 10 }).displayedCredits, 243);
   assert.equal(quote('happywan', { has_video_input: true, source_video_duration: 4.2, resolution: '480p' }).displayedCredits, 61);
   assert.equal(quote('happywan', { duration: 60 }).settings.duration, 45);
-  const order = ['Our best, cinema quality: Seedance 2.6', 'Newest model, great quality, low price: HappyWan', 'Sharp 1080p, low price: MAGI-2', 'Normal quality, lowest price: Muse Video 2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
+  const order = ['Our best, cinema quality: Seedance 2.6', 'Newest model, great quality, low price: HappyWan', 'Sharp 1080p, low price: MAGI-2.5', 'Normal quality, lowest price: Muse Video 2'].map((line) => VIDEO_SELECTION_GUIDE.indexOf(line));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
   const text = buildGenerationPayload('happywan', { prompt: 'A knight', duration: 40, resolution: '1080p' }, 'u', 'r');
   assert.deepEqual([text.duration, text.resolution, text.aspect_ratio, text.generate_audio], [40, '1080p', '16:9', true]);
@@ -146,11 +146,10 @@ test('HappyWan is the 2nd complex-video option and the 31-45 s model, at the web
   assert.throws(() => buildGenerationPayload('happywan', { prompt: 'A knight', first_frame_url: 'https://cdn.test/a.png', audio_urls: ['https://cdn.test/v.mp3'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
 });
 
-test('MAGI-2 is in the complex-video options at the website price, 1080p only', async () => {
+test('MAGI-2 still runs when it is named, at the website price, 1080p only', async () => {
   const { VIDEO_SELECTION_GUIDE } = await import('../../lib/hansora-mcp/registry.mjs');
   assert.equal(getRunner('magi 2'), '/.netlify/functions/run-magi-2');
   assert.deepEqual([5, 10, 30].map((duration) => quote('magi-2', { duration }).displayedCredits), [58, 115, 343]);
-  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2, 1080p/);
   const refs = buildGenerationPayload('magi-2', { prompt: 'A knight', image_urls: ['https://cdn.test/a.png'], duration: 10, aspect_ratio: 'adaptive', resolution: '720p' }, 'u', 'r');
   assert.equal(refs.resolution, '1080p');
   assert.equal(refs.aspect_ratio, '16:9');
@@ -186,4 +185,25 @@ test('Muse Video 2: step 4 option, 720p price, frames or image, video and audio 
   const frames = buildGenerationPayload('muse-video-2', { prompt: 'A knight', first_frame_url: 'https://cdn.test/f.png', last_frame_url: 'https://cdn.test/l.png' }, 'u', 'r');
   assert.deepEqual([frames.first_frame_url, frames.last_frame_url, frames.reference_image_urls], ['https://cdn.test/f.png', 'https://cdn.test/l.png', []]);
   assert.throws(() => buildGenerationPayload('muse-video-2', { prompt: 'x', first_frame_url: 'https://cdn.test/f.png', video_urls: ['https://cdn.test/v.mp4'] }, 'u', 'r'), /frames_cannot_mix_with_references/);
+});
+
+test('MAGI-2.5 is the suggested MAGI, at the website price, with a request its launcher accepts', async () => {
+  const { default: request } = await import('../../lib/reapi/magi25-request.cjs');
+  for (const name of ['magi-2.5', 'Magi 2.5', 'magi-2-5', 'magi25', 'magi']) assert.equal(getRunner(name), '/.netlify/functions/run-magi-2-5', name);
+  assert.match(VIDEO_SELECTION_GUIDE, /Sharp 1080p, low price: MAGI-2\.5, 1080p/);
+  const photo = 'https://cdn.test/a.png', clip = 'https://cdn.test/v.mp4';
+  for (const [input, options, inputSeconds] of [
+    [{ duration: 10 }, {}, 0],
+    [{ duration: 6, first_frame_url: photo }, {}, 0],
+    [{ duration: 6, first_frame_url: photo, aspect_ratio: '21:9' }, {}, 0],
+    [{ duration: 10, image_urls: [photo], aspect_ratio: '9:16' }, {}, 0],
+    [{ duration: 10, source_video_url: clip }, { has_video_input: true, source_video_duration: 8 }, 8]
+  ]) {
+    const payload = buildGenerationPayload('magi-2-5', { prompt: 'A knight', ...input }, 'u', 'r');
+    const built = request.build(payload, 'magi-2-5', { inputSeconds });
+    assert.equal(built.payload.model, 'magi-2.5');
+    assert.equal(built.quote.displayedCredits, quote('magi-2-5', { duration: input.duration, ...options }).displayedCredits, JSON.stringify(input));
+    if (input.first_frame_url) { assert.deepEqual(built.payload.image_urls, [photo]); assert.equal(built.payload.aspect_ratio, undefined); assert.equal(built.payload.omni_reference_task_type, undefined); }
+  }
+  assert.deepEqual([5, 10, 30].map((duration) => quote('magi-2-5', { duration }).displayedCredits), [58, 115, 343]);
 });

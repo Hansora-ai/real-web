@@ -339,13 +339,14 @@ test('Photo Animator requires one photo and submits the selected image to the vi
   });
 });
 
-test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each from the photo', async () => {
+test('Photo Animator offers HappyWan, Magi 2.5, Kling 4 and Grok and starts each from the photo', async () => {
   const app = APPS.photoAnimator;
-  assert.deepEqual(app.models, ['happywan', 'magi-2', 'kling40', 'grok-video', 'video-upscale']);
-  for (const name of ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
+  assert.deepEqual(app.models, ['happywan', 'magi-2-5', 'kling40', 'grok-video', 'magi-2', 'video-upscale']);
+  for (const name of ['HappyWan', 'Magi 2.5', 'Kling 4', 'Grok']) assert.match(app.instructions, new RegExp(name));
   const photo = 'https://example.com/beach.jpg';
   for (const [model, check] of [
     ['happywan', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
+    ['magi-2-5', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
     ['magi-2', (body) => { assert.equal(body.payload.first_frame_url, photo); assert.deepEqual(body.payload.reference_image_urls, []); }],
     ['kling40', (body) => { assert.deepEqual(body.payload.image_urls, [photo]); assert.match(body.payload.prompt, /@image_1/); }]
   ]) {
@@ -374,7 +375,7 @@ test('Photo Animator offers HappyWan, Magi 2, Kling 4 and Grok and starts each f
 test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyWan recommended, at one length', async () => {
   const { photoAnimatorChoice } = await import('../../netlify/functions/hansora-mcp.mjs');
   const choice = photoAnimatorChoice();
-  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2', 'Kling 4', 'Grok']);
+  assert.deepEqual(choice.options.map(option => option.name), ['HappyWan', 'Magi 2.5', 'Kling 4', 'Grok']);
   assert.deepEqual(choice.options.map(option => option.duration), [6, 6, 6, 6]);
   assert.deepEqual(choice.options.map(option => option.resolution), ['720p', '1080p', '720p', '720p']);
   assert.match(choice.options[0].description, /strongest.*45 seconds.*Recommended/i);
@@ -386,7 +387,7 @@ test('Photo Animator gives ChatGPT the four models in the owner\'s order, HappyW
   const opened = await openApp('https://hansora.co' + APPS.photoAnimator.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan' })).content[0].text);
-    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2', 'kling40', 'grok-video']);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'magi-2-5', 'kling40', 'grok-video']);
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);
     assert.equal(listed.video_selection_guide, undefined);
@@ -417,7 +418,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   const adsSurface = await appSurface('https://hansora.co' + app.path);
   for (const name of ['list_models', 'create_generation']) assert.match(adsSurface.tools.find(tool => tool.name === name).description, /never shows real people.*even if the user insists.*invented character/);
   const one = adsChoice();
-  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2']);
+  assert.deepEqual(one.options.map(option => option.name), ['HappyWan', 'Seedance 2.5', 'Kling 4', 'Magi 2.5']);
   assert.deepEqual(one.options.map(option => option.duration), [10, 10, 10, 10]);
   assert.match(one.options[0].description, /highest quality.*good price.*Recommended/i);
   assert.match(one.options[1].description, /highest quality.*higher price/i);
@@ -437,7 +438,7 @@ test('Hansora Ads has its own address and tools, offers its five models first, a
   const opened = await openApp('https://hansora.co' + app.path);
   try {
     const quoted = JSON.parse((await opened.call('quote_generation', { model_id: 'happywan', duration: 10, quantity: 2 })).content[0].text);
-    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2']);
+    assert.deepEqual(quoted.model_choice.options.map(option => option.model_id), ['happywan', 'seedance25', 'kling40', 'magi-2-5']);
     assert.equal(quoted.model_choice.options[0].ads, 2);
     assert.equal(quoted.simple_video_option, undefined);
     const listed = JSON.parse((await opened.call('list_models', {})).content[0].text);

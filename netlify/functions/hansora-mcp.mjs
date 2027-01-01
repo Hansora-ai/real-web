@@ -34,12 +34,12 @@ import { ACCOUNT_LINE, NEW_SCENE_FIRST_VIDEO, accountSummary, choiceResult, firs
 
 const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\/+$/, '');
 // Models that add a reference video's length to the price (on every platform that offers them).
-const REFERENCE_VIDEO_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const REFERENCE_VIDEO_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
-const MEASURED_CHARGE_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const MEASURED_CHARGE_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that refuse any request without the quoted price, even without video input.
-const PRICE_CHECKED_MODELS = new Set(['seedance26', 'seedance26-flash', 'henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'muse-video-2', 'happywan']);
+const PRICE_CHECKED_MODELS = new Set(['seedance26', 'seedance26-flash', 'henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan']);
 // ChatGPT gives up on a tool call after roughly a minute; answer well before that.
 const SUBMIT_BUDGET_MS = 25000;
 const PUBLIC_GENERATION_FAILURE = 'Generation failed. Please try again and make sure your prompt and image do not violate any policy.';
@@ -310,7 +310,7 @@ function temporaryIssueResult(model, price, unavailable, reason = '') {
 
 // reAPI runs a limited number of tasks at once for the whole account (150, shared by images and videos). Each
 // user may have up to 50 running per engine, so no single user or runaway series can take them all.
-const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', 'muse-video-2': 'muse-video-2', happywan: 'happywan', seedance26: 'seedance-2-6', 'seedance26-flash': 'seedance-2-6-flash', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
+const RUNNING_ENGINES = Object.freeze({ 'wan-3': 'wan-3', 'magi-2': 'magi-2', 'magi-2-5': 'magi-2-5', 'muse-video-2': 'muse-video-2', happywan: 'happywan', seedance26: 'seedance-2-6', 'seedance26-flash': 'seedance-2-6-flash', seedance25: 'seedance-2.5', 'seedance25-flash': 'seedance-2.5', seedance20: 'seedance-2.0' });
 const MAX_RUNNING_PER_USER = 50;
 function busyResult(model, { running = null, provider = false } = {}) {
   const value = {
@@ -1381,7 +1381,7 @@ async function signUploadForApp(ctx, token, { filename, mime, size }) {
 // at the same length (the user's, or 6 seconds). ChatGPT shows this list as it is instead of picking for the user.
 const PHOTO_ANIMATOR_CHOICES = [
   { model_id: 'happywan', name: 'HappyWan', about: 'The strongest model. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45 },
-  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong but affordable. 1080p, up to 30 seconds.', resolution: '1080p', min: 4, max: 30 },
+  { model_id: 'magi-2-5', name: 'Magi 2.5', about: 'Strong but affordable. 1080p, up to 30 seconds.', resolution: '1080p', min: 4, max: 30 },
   { model_id: 'kling40', name: 'Kling 4', about: 'Powerful. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30 },
   { model_id: 'grok-video', name: 'Grok', about: 'The most affordable and reliable. 720p, up to 30 seconds.', resolution: '720p', min: 6, max: 30, even: true }
 ];
@@ -1399,7 +1399,7 @@ const ADS_CHOICES = [
   { model_id: 'happywan', name: 'HappyWan', about: 'Top choice: the highest quality at a good price. 720p, up to 45 seconds. Recommended.', resolution: '720p', min: 2, max: 45, refer: 'Image 1, Image 2' },
   { model_id: 'seedance25', name: 'Seedance 2.5', about: 'The highest quality, at a higher price. 720p, up to 30 seconds.', resolution: '720p', min: 4, max: 30, refer: '@image1, @image2' },
   { model_id: 'kling40', name: 'Kling 4', about: 'High quality at a normal price. 720p, up to 30 seconds.', resolution: '720p', min: 3, max: 30, refer: '@image_1, @image_2' },
-  { model_id: 'magi-2', name: 'Magi 2', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' }
+  { model_id: 'magi-2-5', name: 'Magi 2.5', about: 'Strong cinematic quality in 1080p at an affordable price. Up to 30 seconds.', resolution: '1080p', min: 4, max: 30, refer: '@image1, @image2' }
 ];
 
 function choiceOptions(list, asked, count) {
@@ -1478,13 +1478,13 @@ export function photoAnimatorChoice(duration) {
   };
 }
 
-// Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2 take it as the first frame
+// Hansora Photo Animator: the video starts from the user's photo. HappyWan and MAGI-2.5 take it as the first frame
 // (a plain image would only be a reference for them); Kling 4.0 takes images as references only, so its prompt
 // names the photo as the picture to animate.
 export function animateThePhoto(modelId, input) {
   const photo = Array.isArray(input.image_urls) ? input.image_urls[0] : '';
   if (!photo) return input;
-  if (modelId === 'happywan' || modelId === 'magi-2') {
+  if (modelId === 'happywan' || modelId === 'magi-2-5' || modelId === 'magi-2') {
     input.first_frame_url = photo;
     input.image_urls = [];
   } else if (modelId === 'kling40' && !/@image_?1\b/i.test(String(input.prompt || ''))) {
