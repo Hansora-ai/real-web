@@ -17,7 +17,7 @@ Search Models uses 25% gross margin: selling price = provider cost / 0.75, round
 
 With video, billed duration = max(total input seconds + output seconds, 2 × output seconds). Without video, only output duration is billed. A 10-second source and 10-second result cost 227 / 340 displayed credits in Search Models.
 
-Henshin Lite uses the owner's explicit retail rates: **220 / 340 displayed credits per 10 seconds** at 720p / 1080p. At regular KIE rates those give approximately **22.7% / 25% gross margin**, before fees. These fixed Lite prices intentionally override Search Models' 25% formula. Standard Henshin remains 175 / 380 / 900 displayed credits per 10 seconds.
+Henshin Lite no longer runs on Kling 4.0: since 2027-01-01 it runs only on MAGI-2.5 (`lib/reapi/henshin-lite-magi.cjs`), 1080p, at a 30% margin (`public/magi25-pricing.js`, `quoteLite`). Video Relight keeps the former Lite rates on Kling 4.0: **220 / 340 displayed credits per 10 seconds** at 720p / 1080p. The Lite notes below describe Video Relight and older Lite jobs.
 
 ## Source handling
 

@@ -22,8 +22,8 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
   <script defer src="/henshin-config.js"></script>
   <script defer src="/henshin-media.js?v=20261022-lite"></script>
   <script defer src="/happywan-pricing.js?v=20261209"></script>
-  <script defer src="/kling4-pricing.js?v=20261022"></script>
-  <script defer src="/henshin.js?v=20261231-happywan"></script>
+  <script defer src="/magi25-pricing.js?v=20270102"></script>
+  <script defer src="/henshin.js?v=20270102"></script>
 </head>
 <body>
   <div id="sharedHeader"></div>
@@ -68,9 +68,9 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
         <textarea id="prompt" maxlength="18000" placeholder="Например: замените обоих танцоров моими персонажами, сделайте куртку красной."></textarea>
         <div class="quality-head">Разрешение</div>
         <div class="qualities" role="group" aria-label="Разрешение">
-          <button data-resolution="480p" aria-pressed="false">480p</button>
-          <button data-resolution="720p" class="active" aria-pressed="true">720p</button>
-          <button data-resolution="1080p" aria-pressed="false">1080p</button>
+          <button data-resolution="480p" aria-pressed="false" hidden>480p</button>
+          <button data-resolution="720p" aria-pressed="false" hidden>720p</button>
+          <button data-resolution="1080p" class="active" aria-pressed="true">1080p</button>
         </div>
         <label class="audio-option"><input id="keepAudio" type="checkbox" checked><span>Сохранить исходный звук</span></label>
         <p id="status" role="status" aria-live="polite"></p>
@@ -105,7 +105,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
   </main>
   <dialog id="henshinModelDialog" class="henshin-model-dialog" aria-label="Выберите модель">
     <div class="henshin-model-heading"><strong>Выберите модель</strong><button id="henshinModelClose" type="button" aria-label="Закрыть">×</button></div>
-    <button data-henshin-model="lite" type="button"><strong>Henshin Lite</strong><span>720p · 1080p</span></button>
+    <button data-henshin-model="lite" type="button"><strong>Henshin Lite</strong><span>1080p</span></button>
     <button data-henshin-model="standard" type="button"><strong>Henshin</strong><span>480p · 720p · 1080p</span></button>
   </dialog>
   <dialog id="previewDialog" class="detail-dialog" aria-label="Сведения о видео">
