@@ -755,7 +755,7 @@
     if (typeof window.hansoraCreemCheckoutResult === "function") return Promise.resolve(true);
     return new Promise(function (resolve) {
       var script = document.createElement("script");
-      script.src = "/creem-buy.js?v=20261231";
+      script.src = "/creem-buy.js?v=20270101";
       script.onload = function () { resolve(typeof window.hansoraCreemCheckoutResult === "function"); };
       script.onerror = function () { resolve(false); };
       document.head.appendChild(script);

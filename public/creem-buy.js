@@ -32,6 +32,17 @@
     } catch (_) {}
     return fromHeader.then(function (t) { return t || sessionToken(); });
   }
+  // Opens the connection to Creem's checkout page while our server prepares the checkout, so the page starts loading
+  // sooner. It only connects: no request is sent to Creem. (No crossorigin: that connection is not used for pages.)
+  function warmCreem() {
+    try {
+      var link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = "https://www.creem.io";
+      document.head.appendChild(link);
+      setTimeout(function () { link.remove(); }, 15000);
+    } catch (_) {}
+  }
   function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
   function attempt(accessToken, body) {
@@ -69,6 +80,7 @@
     }
     return token(options.accessToken).then(function (accessToken) {
       if (!accessToken) return { error: "not_signed_in", status: 401 };
+      warmCreem();
       var tries = 0;
       function run() {
         return attempt(accessToken, body).then(function (result) {
