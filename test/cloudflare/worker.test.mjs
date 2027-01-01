@@ -110,3 +110,11 @@ test('www goes to the main address, with the page and its settings', async () =>
   assert.equal(answer.status, 301); assert.equal(answer.headers.get('location'), 'https://test.dev/models?ref=A');
   assert.equal((await worker.fetch(new Request('https://www.test.dev/mcp', { method: 'POST' }), {}, {})).status, 308);
 });
+
+test('every timer run leaves one line in the log, and a job that answers with an error does too', async () => {
+  const answers = { good: 200, bad: 500 }, lines = [], real = { log: console.log, error: console.error };
+  const jobs = createWorker(Object.fromEntries(Object.entries(answers).map(([name, status]) => [name, { schedule: '* * * * *', load: async () => ({ default: async () => new Response('why', { status }) }) }])));
+  console.log = (...line) => lines.push(line.slice(0, 3)); console.error = (...line) => lines.push(line);
+  try { for (const name of ['good', 'bad']) await jobs.runJob(new Request(`https://test.dev/.netlify/functions/${name}`, { method: 'POST' }), {}); } finally { Object.assign(console, real); }
+  assert.deepEqual(lines, [['timer', 'good', 200], ['failed', 'bad', 500, 'why']]);
+});

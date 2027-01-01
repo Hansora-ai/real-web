@@ -18,8 +18,9 @@
     "SITE_BASE": "https://hansora-test.tight-pond-aa07.workers.dev",
     "SITE_URL": "https://hansora-test.tight-pond-aa07.workers.dev",
     "CONTAINERS": "4",
-    // Which timers run here (lib/cloudflare/worker.mjs). None while Netlify still runs them: two would refund twice.
-    "TIMERS": ""
+    // Which timers run here (lib/cloudflare/worker.mjs). Netlify still runs them all: two would refund twice. Only
+    // the one that notes our own provider costs runs here too, as a test: running it twice writes the same line again.
+    "TIMERS": "provider-cost-sync"
   },
   "triggers": { "crons": ["* * * * *"] },
   "services": [{ "binding": "SELF", "service": "hansora-test" }],
