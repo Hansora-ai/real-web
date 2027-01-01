@@ -49,7 +49,7 @@ before(async()=>{
    }
    return json({code:200,data:tasks.get(u.searchParams.get('taskId'))},providerStatus);
   }
-  // Background Change and Video Relight run on MAGI-2.5 (reAPI).
+  // Background Change (MAGI-2) and Video Relight (MAGI-2.5) run on reAPI.
   if(u.hostname==='reapi.ai'){
    assert.equal(opts.headers.Authorization,'Bearer test-reapi');
    if(u.pathname.endsWith('/videos/generations')){
@@ -299,7 +299,7 @@ test('a genuine Lite provider failure still fails and refunds exactly once',asyn
  await checker(polling(row));assert.equal(await balance(),1000);assert.equal(posts.length,1);
 });
 
-for(const [feature,name,promptStart,promptText] of [['background-change','Background Change',/^Keep every person and character/,/New background: a modern office/],['video-relight','Video Relight',/^Keep everything from the reference video/,/New lighting: a modern office/]])test(`${name} runs on MAGI-2.5 at 1080p, gets the video with its sound, keeps the original audio, and answers only its owner`,async()=>{
+for(const [feature,name,promptStart,promptText] of [['video-relight','Video Relight',/^Keep everything from the reference video/,/New lighting: a modern office/]])test(`${name} runs on MAGI-2.5 at 1080p, gets the video with its sound, keeps the original audio, and answers only its owner`,async()=>{
  const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
  const check=require(`../../netlify/functions/${feature}-check.js`).handler;
  const run=randomUUID(),request=event({video_url:source,source_video_duration:5,image_urls:[source+'.jpg'],resolution:'1080p',prompt:'a modern office',expected_credits:93},run);
@@ -319,9 +319,29 @@ for(const [feature,name,promptStart,promptText] of [['background-change','Backgr
  const ready=JSON.parse((await check(polling(row))).body);assert.equal(ready.status,'done');assert.match(ready.result_url,/henshin-final.mp4/);assert.equal(await balance(),990.7);
  row=(await saved())[0];assert.equal(row.meta.audio_restored,true);assert.equal(row.meta.audio_fallback,undefined);
 });
+test('Background Change runs on MAGI-2 at 1080p, keeps the original audio, and answers only its owner',async()=>{
+ const launch=require('../../netlify/functions/run-background-change-gemini-omni.js').handler;
+ const check=require('../../netlify/functions/background-change-check.js').handler;
+ const run=randomUUID(),request=event({video_url:source,source_video_duration:5,image_urls:[source+'.jpg'],resolution:'1080p',prompt:'a modern office',expected_credits:58},run);
+ const response=await launch(request);assert.equal(response.statusCode,201,response.body);
+ assert.equal(posts.length,1);const sent=posts[0];assert.equal(sent.model,'magi-2-reference-to-video');assert.equal(sent.duration,5);assert.equal(sent.quality,'1080p');
+ assert.equal(sent.generate_audio,false);assert.match(sent.video_urls[0],/silent-source/);assert.deepEqual(sent.image_urls,[source+'.jpg']);
+ assert.match(sent.prompt,/^Keep every person and character/);assert.match(sent.prompt,/New background: a modern office/);
+ assert.equal(await balance(),994.2);let row=(await saved())[0];
+ assert.equal(row.meta.tool_feature,'background-change');assert.equal(row.meta.refund_amount,5.8);assert.equal(row.provider,'Background Change');assert.equal(row.prompt,'a modern office');
+ assert.equal((await check(polling(row,{headers:{authorization:'Bearer other'}}))).statusCode,403);
+ assert.equal((await launch(request)).statusCode,200);assert.equal(posts.length,1);
+ Object.assign(tasks.get(row.meta.task_id),{status:'completed',output:{video_urls:['https://cdn.kie.ai/result.mp4']}});
+ const out=JSON.parse((await check(polling(row))).body);assert.equal(out.status,'restoring_audio',JSON.stringify(out));assert.equal(out.result_url,null);
+ const worker=require('../../netlify/functions/henshin-finish-background.js'),jobs=require('../../lib/henshin/jobs.cjs');
+ const final=await worker.handler({httpMethod:'POST',headers:{'x-henshin-internal':jobs.internalToken()},body:JSON.stringify({id:row.id})});
+ assert.equal(JSON.parse(final.body).ok,true,final.body);
+ const ready=JSON.parse((await check(polling(row))).body);assert.equal(ready.status,'done');assert.match(ready.result_url,/henshin-final.mp4/);assert.equal(await balance(),994.2);
+ row=(await saved())[0];assert.equal(row.meta.audio_restored,true);assert.equal(row.meta.audio_fallback,undefined);
+});
 test('a rejected or failed Background Change returns the credits exactly once',async()=>{
  const launch=require('../../netlify/functions/run-background-change-gemini-omni.js').handler,check=require('../../netlify/functions/background-change-check.js').handler;
- const good={video_url:source,source_video_duration:5,image_urls:[],resolution:'1080p',expected_credits:93};
+ const good={video_url:source,source_video_duration:5,image_urls:[],resolution:'1080p',expected_credits:58};
  reject=true;assert.equal((await launch(event(good))).statusCode,422);assert.equal(await balance(),1000);
  reject=false;await launch(event(good));const row=(await saved()).find(r=>r.meta.task_id);
  Object.assign(tasks.get(row.meta.task_id),{status:'failed',error:{message:'Provider failure',code:500}});
@@ -335,8 +355,8 @@ test('old segment fields cannot trim a valid upload or reduce its verified price
 });
 test('features reject unsupported quality, invalid upload lengths and stale prices without submitting or charging',async()=>{
  const launch=require('../../netlify/functions/run-background-change-gemini-omni.js').handler;
- for(const patch of [{resolution:'4k'},{resolution:'720p',expected_credits:58},{source_video_duration:3},{prompt:' '},{expected_credits:1}]){
-  const response=await launch(event({video_url:source,source_video_duration:5,image_urls:[],resolution:'1080p',expected_credits:93,...patch}));assert.ok([400,409].includes(response.statusCode),response.body);
+ for(const patch of [{resolution:'4k'},{resolution:'720p',expected_credits:110},{source_video_duration:3},{prompt:' '},{expected_credits:1}]){
+  const response=await launch(event({video_url:source,source_video_duration:5,image_urls:[],resolution:'1080p',expected_credits:58,...patch}));assert.ok([400,409].includes(response.statusCode),response.body);
  }
  assert.equal(posts.length,0);assert.equal(await balance(),1000);
 });
@@ -347,16 +367,16 @@ test('Relight and Background Change accept a 30-second source, and an older page
   core.FS.writeFile('short.mp4',fixture);core.reset();assert.equal(core.exec('-stream_loop','5','-i','short.mp4','-t','30','-c:v','libx264','-preset','ultrafast','-c:a','aac','long.mp4'),0);
   inputFixture=Buffer.from(core.FS.readFile('long.mp4'));
  });
- for(const [feature,resolution,credits] of [['video-relight','720p',660],['background-change','1080p',558]]){
+ for(const [feature,resolution,credits] of [['video-relight','720p',660],['background-change','1080p',343]]){
   const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
   const response=await launch(event({video_url:source,source_video_duration:30,image_urls:[],resolution,expected_credits:credits}));
   assert.equal(response.statusCode,201,response.body);const submitted=posts.at(-1);
-  assert.equal(submitted.duration,30);assert.equal(submitted.resolution,'1080p');
+  assert.equal(submitted.duration,30);assert.equal(submitted.resolution||submitted.quality,'1080p');
  }
- assert.equal(await balance(),888.4);
+ assert.equal(await balance(),909.9);
  const before=posts.length;
  const rejected=await require('../../netlify/functions/run-video-relight-gemini-omni.js').handler(event({video_url:source,source_video_duration:30.1,image_urls:[],expected_credits:682}));
- assert.equal(rejected.statusCode,400);assert.equal(posts.length,before);assert.equal(await balance(),888.4);
+ assert.equal(rejected.statusCode,400);assert.equal(posts.length,before);assert.equal(await balance(),909.9);
 });
 
 test('the server rejects a full video above 30 seconds even when a client claims a short clip',async()=>{
@@ -367,7 +387,7 @@ test('the server rejects a full video above 30 seconds even when a client claims
  });
  for(const feature of ['video-relight','background-change']){
   const launch=require(`../../netlify/functions/run-${feature}-gemini-omni.js`).handler;
-  const response=await launch(event({video_url:source,source_video_duration:5,video_start:0,video_end:5,image_urls:[],resolution:'1080p',expected_credits:93}));
+  const response=await launch(event({video_url:source,source_video_duration:5,video_start:0,video_end:5,image_urls:[],resolution:'1080p',expected_credits:feature==='background-change'?58:93}));
   assert.equal(response.statusCode,400,response.body);assert.match(JSON.parse(response.body).error,/4–30/);
  }
  assert.equal(posts.length,0);assert.equal(await balance(),1000);assert.equal(stored.length,0);
