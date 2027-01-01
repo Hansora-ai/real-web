@@ -100,6 +100,9 @@
   # Reference videos and audio are measured with ffmpeg (lib/reapi/launch.cjs, inspectReferences).
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 
+[functions."run-magi-2-5"]
+  timeout = 60
+  included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
 [functions."run-magi-2"]
   timeout = 60
   included_files = ["public/vendor/henshin/ffmpeg-core.wasm"]
@@ -296,6 +299,10 @@ function = "link-preview"
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
 [[headers]]
   for = "/kling45-pricing.js"
+  [headers.values]
+  Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
+[[headers]]
+  for = "/magi25-pricing.js"
   [headers.values]
   Cache-Control = "public, max-age=300, stale-while-revalidate=604800"
 [[headers]]

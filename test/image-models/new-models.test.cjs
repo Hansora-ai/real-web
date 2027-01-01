@@ -192,7 +192,7 @@ test('pages list Seedream 5.5 (top 4, NEW) and FLUX 3 Klein, with prices shown Ã
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
   const sandbox={window:{NewImagePricing:imagePricing},uploadedFiles:[]};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'IMAGE_MODEL_ORDER')+declaration(source,'VIDEO_MODEL_ORDER')+declaration(source,'__MULTI_APPEND_IMAGE_MODELS')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.order=IMAGE_MODEL_ORDER;this.video=VIDEO_MODEL_ORDER;this.append=__MULTI_APPEND_IMAGE_MODELS;',sandbox);
-  assert.equal(sandbox.order.indexOf('seedream-5-5'),3);assert.ok(sandbox.order.indexOf('flux-3-klein')>3);assert.equal(sandbox.video.indexOf('kling40-flash'),8);assert.equal(sandbox.video.indexOf('kling45'),6);assert.equal(sandbox.video.indexOf('muse-video-2'),7);
+  assert.equal(sandbox.order.indexOf('seedream-5-5'),3);assert.ok(sandbox.order.indexOf('flux-3-klein')>3);assert.equal(sandbox.video.indexOf('kling40-flash'),9);assert.equal(sandbox.video.indexOf('kling45'),7);assert.equal(sandbox.video.indexOf('muse-video-2'),8);
   const sd=sandbox.models.find(m=>m.id==='seedream-5-5'),fx=sandbox.models.find(m=>m.id==='flux-3-klein'),kf=sandbox.models.find(m=>m.id==='kling40-flash');
   assert.equal(sd.isNew,true);assert.ok(!fx.isNew&&!fx.isTop);assert.ok(!kf.isNew);assert.deepEqual(Array.from(kf.resolutionOptions),['720p']);
   assert.ok(sandbox.append.has('seedream-5-5')&&sandbox.append.has('flux-3-klein'));
@@ -211,7 +211,7 @@ test('MAGI-2 is listed as NEW (4th video model) on Search Models, the header and
   const html=fs.readFileSync(path.join(root,`public/search-models${suffix}.html`),'utf8');const source=scripts(html).find(s=>s.includes('const MODELS ='));
   const sandbox={window:{MagiPricing:magi},currentDuration:10};vm.createContext(sandbox);
   vm.runInContext(declaration(source,'MODELS')+declaration(source,'VIDEO_MODEL_ORDER')+fn(source,'getModelUnitCreditValue')+';this.models=MODELS;this.video=VIDEO_MODEL_ORDER;',sandbox);
-  assert.equal(sandbox.video.indexOf('magi-2'),5);const m=sandbox.models.find(x=>x.id==='magi-2');assert.equal(m.isNew,true);assert.equal(m.specificUpload,'wan30');assert.deepEqual(Array.from(m.resolutionOptions),['1080p']);
+  assert.equal(sandbox.video.indexOf('magi-2'),6);const m=sandbox.models.find(x=>x.id==='magi-2');assert.equal(m.isNew,true);assert.equal(m.specificUpload,'wan30');assert.deepEqual(Array.from(m.resolutionOptions),['1080p']);
   sandbox.currentModel=m;assert.equal(sandbox.getModelUnitCreditValue(m),11.5);assert.match(html,/magi-pricing\.js\?v=/);
  }
  assert.match(fs.readFileSync(path.join(root,'public/header.js'),'utf8'),/id: 'magi-2'.*badge: 'NEW'/);
@@ -233,7 +233,7 @@ test('HappyWan is listed as NEW (3rd video model) on Search Models, the header a
   sandbox.videoRefVideoFiles=[];
   sandbox.currentResolution='1080p';sandbox.currentDuration=45;sandbox.wan3InputSeconds=()=>0;assert.equal(sandbox.getModelUnitCreditValue(m),109.3);
   assert.match(html,/currentModel\.id === 'happywan' \? 1 :/);assert.match(html,/HappyWan will edit this video/);
-  assert.match(html,/happywan-pricing\.js\?v=/);assert.match(html,/'wan-3', 'magi-2', 'happywan', 'muse-video-2', 'seedance26', 'seedance26-flash'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
+  assert.match(html,/happywan-pricing\.js\?v=/);assert.match(html,/'wan-3', 'magi-2', 'magi-2-5', 'happywan', 'muse-video-2', 'seedance26', 'seedance26-flash'\]\.includes\(model\?\.id\) \? 'reapi-check'/);
  }
  assert.match(fs.readFileSync(path.join(root,'public/header.js'),'utf8'),/id: 'happywan'.*badge: 'NEW'/);
  assert.match(fs.readFileSync(path.join(root,'netlify/functions/safe-run.cjs'),'utf8'),/run-happywan/);
