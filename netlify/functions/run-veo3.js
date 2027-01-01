@@ -3,7 +3,7 @@
 // Server-side credit debit (SERVICE ROLE) and idempotent charging per (uid + run_id).
 //
 // Env: KIE_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-// Opt: SITE_BASE (default https://webhansora.netlify.app)
+// Opt: SITE_BASE (default https://hansora.co)
 
 const KIE_URL = "https://api.kie.ai/api/v1/veo/generate";
 const API_KEY = process.env.KIE_API_KEY || "";
@@ -16,7 +16,7 @@ const PROFILES_URL  = SUPABASE_URL ? `${SUPABASE_URL}/rest/v1/profiles` : "";
 const AUTH_USER_URL = SUPABASE_URL ? `${SUPABASE_URL}/auth/v1/user` : "";
 
 // Your site base for callback
-const SITE_BASE = (process.env.SITE_BASE || "https://webhansora.netlify.app").replace(/\/+$/,"");
+const SITE_BASE = (process.env.SITE_BASE || "https://hansora.co").replace(/\/+$/,"");
 const CALLBACK_BASE = `${SITE_BASE}/.netlify/functions/video-kie-callback`;
 
 exports.handler = async (event) => {

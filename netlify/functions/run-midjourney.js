@@ -11,7 +11,7 @@ const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const UG_URL = (process.env.SUPABASE_URL ? process.env.SUPABASE_URL + '/rest/v1/user_generations' : undefined);
 
 // Same callback as Nano Banana
-const CALLBACK_URL = "https://webhansora.netlify.app/.netlify/functions/kie-callback";
+const CALLBACK_URL = (process.env.SITE_BASE || "https://hansora.co").replace(/\/+$/, "") + "/.netlify/functions/kie-callback";
 const VERSION_TAG  = "midimage_fn_v1";
 
 // Credits cost (must match UI)
