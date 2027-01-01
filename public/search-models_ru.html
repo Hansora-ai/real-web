@@ -3823,6 +3823,7 @@ oaiq("init",{pixelId:"P9V87pxHU7Xw62iU3qQJCX"});
         width:92px !important;
       }
     }
+    /* No live blur here: Chrome showed the history cards for a moment on every scroll of the list. */
     #modelOverlay{
       overscroll-behavior:contain;
       touch-action:none;
@@ -4873,9 +4874,10 @@ svg.download-progress-spinner circle { fill:none;stroke:currentColor;stroke-widt
   <!-- MODEL OVERLAY (centered) -->
   <div
     id="modelOverlay"
-    class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-sm"
+    class="fixed inset-0 z-40 hidden"
+    style="background:rgba(0,0,0,.84)"
   >
-    <div class="absolute left-1/2 top-1/2 translate-x-[-50%] translate-y-[-50%] w-[92vw] max-w-[420px] rounded-3xl border border-white/10 bg-slate-950/80 backdrop-blur-xl shadow-2xl overflow-hidden max-h-[80vh]">
+    <div class="absolute left-1/2 top-1/2 translate-x-[-50%] translate-y-[-50%] w-[92vw] max-w-[420px] rounded-3xl border border-white/10 shadow-2xl overflow-hidden max-h-[80vh]" style="background:#020617">
       <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
         <div class="flex flex-col">
           <span class="text-xs font-semibold text-white/80">МОДЕЛИ ИЗОБРАЖЕНИЙ / ВИДЕО</span>
