@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import { isModeratedGenerator } from '../lib/content-safety/creem-moderation.mjs';
+import { LOGIN_REQUIRED } from '../lib/netlify/require-login.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -42,13 +43,17 @@ export async function buildFunctions(projectRoot = root) {
     // Image and video generators are screened by the Creem Moderation API before they run.
     const moderated = isModeratedGenerator(name);
     if (modern && moderated) throw new Error(`${entry.name}: image/video generators must export a legacy handler so they can be moderated`);
-    const legacyHandler = moderated
+    // The login comes first: no moderation call, provider task or charge for a request that is not signed in.
+    const login = LOGIN_REQUIRED.has(name);
+    if (modern && login) throw new Error(`${entry.name}: must export a legacy handler so the login can be checked`);
+    const checked = moderated
       ? `withCreemModeration(original.handler || original.default?.handler, ${JSON.stringify(name)})`
       : 'original.handler || original.default?.handler';
+    const legacyHandler = login ? `withRequiredLogin(${checked}, ${JSON.stringify(name)})` : checked;
     const timer = timed.has(name) || /\bschedule\s*:/.test(config);
     const plain = modern
       ? `import handler from ${sourceImport};\nexport default handler;\n`
-      : `import * as original from ${sourceImport};\nimport { withLegacyHandler } from '../../lib/netlify/legacy-handler.mjs';\n${moderated ? "import { withCreemModeration } from '../../lib/content-safety/creem-moderation.mjs';\n" : ''}export default withLegacyHandler(${legacyHandler});\n`;
+      : `import * as original from ${sourceImport};\nimport { withLegacyHandler } from '../../lib/netlify/legacy-handler.mjs';\n${moderated ? "import { withCreemModeration } from '../../lib/content-safety/creem-moderation.mjs';\n" : ''}${login ? "import { withRequiredLogin } from '../../lib/netlify/require-login.mjs';\n" : ''}export default withLegacyHandler(${legacyHandler});\n`;
     const body = timer
       ? plain.replace(/export default (.*);\n$/, (_, handler) => `import { timerAtHome } from '../../lib/netlify/timer-home.mjs';\nexport default timerAtHome(${handler});\n`)
       : plain;

@@ -39,6 +39,13 @@ spend, and is not named `run-*`. The public `run-heygen-avatar` entry stays refu
 (`netlify/functions/app-kid-cartoon.mjs`, rules in `lib/app-credits/`) follows exactly the same rules; both tools share
 one limit of app-bought credits. `run-kid-cartoon-seedance-2` only forwards there for app versions up to 1.2.0. Voice Changer is removed everywhere.
 
+## Login on every generator
+
+Every function that starts a generation or charges credits takes the user from the verified login, never from an ID in
+the request. `run-*` functions either check the login themselves or are listed in `LOGIN_REQUIRED`
+(`lib/netlify/require-login.mjs`, added at build time in front of moderation). `test/netlify/require-login.test.mjs`
+fails for a new one that does neither; don't silence it.
+
 ## Creem Customer Credits
 
 Paid image/video generations must also be spent from the user's Creem credit wallet with the moderation ID
