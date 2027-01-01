@@ -1,4 +1,4 @@
-// The Cloudflare trial (not production). "npx wrangler deploy" builds and uploads everything.
+// hansora.co on Cloudflare (docs/cloudflare-move.md). "npx wrangler deploy" builds and uploads everything.
 // No secrets here: they are saved in Cloudflare.
 {
   "name": "hansora-test",
@@ -13,14 +13,13 @@
   "observability": { "enabled": true },
   // The site's own address, as Netlify sets it: functions call each other and get providers' answers here.
   "vars": {
-    "URL": "https://hansora-test.tight-pond-aa07.workers.dev",
-    "DEPLOY_PRIME_URL": "https://hansora-test.tight-pond-aa07.workers.dev",
-    "SITE_BASE": "https://hansora-test.tight-pond-aa07.workers.dev",
-    "SITE_URL": "https://hansora-test.tight-pond-aa07.workers.dev",
+    "URL": "https://hansora.co",
+    "DEPLOY_PRIME_URL": "https://hansora.co",
+    "SITE_BASE": "https://hansora.co",
+    "SITE_URL": "https://hansora.co",
     "CONTAINERS": "4",
-    // Which timers run here (lib/cloudflare/worker.mjs). Netlify still runs them all: two would refund twice. Only
-    // the one that notes our own provider costs runs here too, as a test: running it twice writes the same line again.
-    "TIMERS": "provider-cost-sync"
+    // Which timers run here (lib/cloudflare/worker.mjs). Netlify's must be off: two sets could refund twice.
+    "TIMERS": "all"
   },
   "triggers": { "crons": ["* * * * *"] },
   "services": [{ "binding": "SELF", "service": "hansora-test" }],
