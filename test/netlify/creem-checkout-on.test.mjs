@@ -13,7 +13,7 @@ test("Creem checkout is on unless CREEM_CHECKOUT=off", () => {
 test("home and course Buy buttons open Creem only, never a Dodo checkout", () => {
   for (const page of ["public/index.html", "public/index_ru.html", "public/index_arm.html", "public/course_ru.html", "public/course_arm.html"]) {
     const html = read(page);
-    assert.match(html, /src="\/creem-buy\.js\?v=20261231"/, page);
+    assert.match(html, /src="\/creem-buy\.js\?v=20270101"/, page);
     assert.ok(html.includes("hansoraCreemCheckoutResult("), `${page}: asks Creem through the shared helper`);
     assert.ok(html.includes("hansoraCheckoutFailed("), `${page}: tells the buyer when the checkout cannot open`);
     assert.ok(!html.includes("metadata_uid"), `${page}: no Dodo checkout link is built`);
@@ -26,7 +26,7 @@ test("home and course Buy buttons open Creem only, never a Dodo checkout", () =>
 test("pricing pages, the welcome offer and Automation never fall back to a Dodo checkout", () => {
   for (const page of ["public/pricing.html", "public/pricing_ru.html", "public/pricing_arm.html"]) {
     const html = read(page);
-    assert.match(html, /src="\/creem-buy\.js\?v=20261231"/, page);
+    assert.match(html, /src="\/creem-buy\.js\?v=20270101"/, page);
     assert.ok(!/await addCommonDodoParams\(/.test(html), `${page}: the Dodo link is never opened`);
     assert.equal((html.match(/hansoraCheckoutFailed\(/g) || []).length, 2, `${page}: packs and plans both report a failed checkout`);
   }

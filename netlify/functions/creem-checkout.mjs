@@ -4,9 +4,9 @@
 // Available only while CREEM_CREDITS is "on", or "test" for the user IDs in CREEM_TEST_USER_IDS.
 import { authenticateRequest } from "../../lib/sales-agent/auth.mjs";
 import { creemClient, productForCredits, productForPlan } from "../../lib/payments/creem.mjs";
-import { storeConfigured, rest } from "../../lib/payments/creem-store.mjs";
+import { getAccount, storeConfigured, rest } from "../../lib/payments/creem-store.mjs";
 import { planFor } from "../../lib/payments/creem-subscriptions.mjs";
-import { ensureCreemAccount } from "../../lib/payments/creem-account.mjs";
+import { startCreemAccount } from "../../lib/payments/creem-account.mjs";
 import { creemCreditsEnabledFor } from "../../lib/payments/creem-spend.mjs";
 import { config as offerConfig, db as offerDb, starterAvailable } from "../../lib/business/chatgpt-offer.mjs";
 import { adCookies } from "../../lib/ads/openai-conversions.mjs";
@@ -41,13 +41,17 @@ function adMetadata(request) {
   return out;
 }
 
-export default async function handler(request) {
+export default async function handler(request, context) {
   if (request.method !== "POST") return json(405, { error: "Use POST." });
+  const started = Date.now();
+  // Work the buyer must not wait for (analytics): finished after the answer is sent.
+  const afterAnswer = async (work) => { if (typeof context?.waitUntil === "function") context.waitUntil(work); else await work; };
   try {
     const user = await authenticateRequest({ headers: Object.fromEntries(request.headers) }).catch(() => null);
+    const authMs = Date.now() - started;
     if (!user?.id) return json(401, { error: "Please sign in first." });
     // Creem sells every pack and plan. Emergency switch: CREEM_CHECKOUT=off in Netlify pauses it, and every Buy
-    // button then opens Dodo, as before.
+    // button then tells the buyer to try again later.
     if (String(process.env.CREEM_CHECKOUT || "").trim().toLowerCase() === "off") return json(403, { error: "creem_checkout_unavailable" });
     if (!creemCreditsEnabledFor(user.id) || !process.env.CREEM_API_KEY || !storeConfigured()) return json(403, { error: "creem_checkout_unavailable" });
     if (!user.email) return json(400, { error: "Your account needs an email address to pay." });
@@ -57,26 +61,36 @@ export default async function handler(request) {
     const starter = !planId && body.starter === true;
     const productId = planId ? productForPlan(planId) : productForCredits(body.credits, { starter });
     if (!productId || (planId && !plan)) return json(400, { error: planId ? "This plan is not available with this payment method yet." : "This credit pack is not available with this payment method yet." });
-    if (plan && await hasActivePlan(user.id, plan.automation)) return json(409, { error: "already_subscribed" });
-    // The $4.99 starter pack is only for accounts whose welcome offer is running, or ended unused without a purchase.
-    if (starter) {
-      const cfg = offerConfig();
-      const ok = cfg.enabled ? await starterAvailable(offerDb(cfg), user.id).catch(() => false) : false;
-      if (!ok) return json(403, { error: "offer_unavailable" });
-    }
+    // Our own database checks run at the same time. Creem is asked for nothing until they have passed.
+    const cfg = starter ? offerConfig() : null;
+    const [subscribed, offerOk, existing] = await Promise.all([
+      plan ? hasActivePlan(user.id, plan.automation) : false,
+      // The $4.99 starter pack is only for accounts whose welcome offer is running, or ended unused without a purchase.
+      starter ? (cfg.enabled ? starterAvailable(offerDb(cfg), user.id).catch(() => false) : false) : true,
+      getAccount(user.id),
+    ]);
+    if (subscribed) return json(409, { error: "already_subscribed" });
+    if (!offerOk) return json(403, { error: "offer_unavailable" });
 
     const creem = creemClient();
-    const account = await ensureCreemAccount(user.id, { client: creem, email: user.email });
+    const { customerId, ready } = await startCreemAccount(user.id, { client: creem, email: user.email, existing });
+    const accountMs = Date.now() - started - authMs;
     const successUrl = returnUrl(body.return_url);
-    const checkout = await creem.createCheckout({
+    // A first-time buyer's wallet is made while the checkout is created; the link is sent only when both are done.
+    const [checkout] = await Promise.all([creem.createCheckout({
       productId,
-      customerId: account.customer_id,
+      customerId,
       successUrl,
       metadata: { user_id: user.id, ...(planId ? { plan_id: planId } : { credits: String(body.credits) }), source: starter ? "hansora_welcome_starter" : body.source === "automation" || plan?.automation ? "automation" : "hansora_web", ...adMetadata(request) },
       requestId: `hansora_${user.id}_${Date.now()}`,
-    });
-    // Analytics for the reports and the "you didn't finish your purchase" email; never blocks the checkout.
-    await recordCheckoutClick({ userId: user.id, email: user.email, productId, checkoutId: checkout.id, returnUrl: successUrl });
+    }), ready]);
+    const totalMs = Date.now() - started;
+    // Analytics for the reports and the "you didn't finish your purchase" email, and how long each step took
+    // (creem_checkout_timings: account = our checks + Creem customer, creem = checkout and wallet).
+    await afterAnswer(Promise.all([
+      recordCheckoutClick({ userId: user.id, email: user.email, productId, checkoutId: checkout.id, returnUrl: successUrl }),
+      rest("creem_checkout_timings", { method: "POST", prefer: "return=minimal", body: [{ user_id: user.id, auth_ms: authMs, account_ms: accountMs, creem_ms: totalMs - authMs - accountMs, total_ms: totalMs }] }).catch(() => {}),
+    ]));
     return json(200, { url: checkout.checkout_url });
   } catch (error) {
     console.error("creem_checkout_failed", JSON.stringify({ message: error?.message, status: error?.status, code: error?.code }));
