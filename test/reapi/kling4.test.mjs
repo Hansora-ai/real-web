@@ -14,10 +14,8 @@ const pricing=require('../../public/kling4-pricing.js');
 const {build}=require('../../lib/kling4/request.cjs');
 const launch25=require('../../netlify/functions/run-kling-40.js').handler;
 const launchUpscale=require('../../netlify/functions/run-upscale.js').handler;
-// These tests cover Henshin Lite on Kling 4.0, the switched-off reserve: see test/henshin/henshin-lite-wan.test.cjs (Wan 3.0)
-// and henshin-lite-magi.test.cjs (MAGI-2.5) for the live routes.
-process.env.HENSHIN_LITE_WAN='off';process.env.HENSHIN_LITE_MAGI='off';
-const lite=require('../../netlify/functions/run-henshin.js').handler;
+// The former Henshin Lite flow on Kling 4.0: Video Relight still uses it, and older Lite jobs finish with it.
+const lite=require('../../lib/kling4/launch.cjs').handler(true);
 const checker=require('../../netlify/functions/kling4-check.js').handler;
 const {transition}=require('../../lib/reapi/billing.cjs');
 const db=new PGlite(),uid=randomUUID(),other=randomUUID();

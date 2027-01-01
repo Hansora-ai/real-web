@@ -490,13 +490,13 @@ async function linkOpens(url) {
   }
 }
 
-// Henshin Lite and Kling 4.0 run on a provider that takes source videos up to 10 MB. The website shrinks videos
+// Kling 4.0 runs on a provider that takes source videos up to 10 MB. The website shrinks videos
 // in the browser first; a video sent through ChatGPT arrives at its full size.
 function videoTooLargeResult(model) {
   const value = {
     ok: false, error: 'video_too_large', generated: false, credits_used: 0, model_id: model.id, model_name: model.name, max_video_mb: 10,
     message: `${model.name} takes videos up to 10 MB, and this one is larger. Nothing was charged.`,
-    next_step: `Nothing was generated or charged. Tell the user in one short line that ${model.name} takes videos up to 10 MB and theirs is larger. Offer two ways on: send a shorter or smaller clip (only the part that matters, or exported at 720p), or use ${model.id === 'henshin-lite' ? 'Henshin, the stronger version, which takes videos up to 100 MB' : 'Seedance 2.5, which takes reference videos up to 200 MB'}; get its price from quote_generation and start only after they choose.`
+    next_step: `Nothing was generated or charged. Tell the user in one short line that ${model.name} takes videos up to 10 MB and theirs is larger. Offer two ways on: send a shorter or smaller clip (only the part that matters, or exported at 720p), or use Seedance 2.5, which takes reference videos up to 200 MB; get its price from quote_generation and start only after they choose.`
   };
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: value };
 }

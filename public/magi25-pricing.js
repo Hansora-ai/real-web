@@ -14,5 +14,11 @@
   const displayedCredits=Math.ceil(Math.round(providerCostUSD/(1-MARGIN)*100*1e6)/1e6-1e-9);
   return {displayedCredits,internalCredits:displayedCredits/10,providerCostUSD,duration:seconds,inputSeconds:input,billedSeconds:seconds+input,resolution:'1080p'};
  }
- return {quote,rate:RATE,videoRate:VIDEO_RATE,margin:MARGIN};
+ // Henshin Lite: the whole source video goes in, and a video of the same length (4–30 whole seconds) comes out.
+ function quoteLite({inputSeconds}={}){
+  const source=Number(inputSeconds);
+  if(!Number.isFinite(source)||source<4||source>30.0001)throw Error('Henshin Lite takes videos of 4–30 seconds.');
+  return quote({duration:Math.min(30,Math.ceil(source-1e-3)),inputSeconds:source});
+ }
+ return {quote,quoteLite,rate:RATE,videoRate:VIDEO_RATE,margin:MARGIN};
 });
