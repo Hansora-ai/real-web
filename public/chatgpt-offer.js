@@ -741,7 +741,15 @@
     if (button) button.disabled = true;
     // Creem only: Dodo is switched off. A login that ended in the meantime (logged out in another tab or on this
     // page) asks to sign in again; any other failure tells the buyer and records why. Nobody is sent to Dodo.
+    // On the pricing pages the checkout opens in a window on the page (public/checkout-window.js), when it is on.
+    var win = null;
+    try {
+      win = window.hansoraCheckoutWindow ? window.hansoraCheckoutWindow.open({ pack: "welcome_starter", credits: shown(offer.starter.credits), price: money(offer.starter.price_cents), userId: user.id, onClose: function () { if (button) button.disabled = false; } }) : null;
+    } catch (_) {}
     creemStarterCheckout(offer.starter.credits).then(function (result) {
+      if (win && win.closed) { if (result && result.url) win.show(result.url); return; }
+      if (win && result && result.url) { win.show(result.url); return; }
+      if (win) win.dismiss();
       if (result && result.url) { (window.hansoraPricingNavigate || function (u) { window.location.href = u; })(result.url); return; }
       if (button) button.disabled = false;
       var reason = (result && result.error) || "unknown";

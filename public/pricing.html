@@ -1741,9 +1741,15 @@ Pay once, use credits across image, video, product card, audio, and creative too
       });
     } catch (_) {}
   }
+  // The checkout window (public/checkout-window.js) opens on the page at once; null while it is off: then the buyer
+  // goes to Creem's page. Closing it frees the Buy button again.
+  function openCheckoutWindow(btn, user){
+    try { return window.hansoraCheckoutWindow?.fromButton(btn, { userId: user.id, onClose: function(){ endCheckoutOpening(btn); } }) || null; } catch (_) { return null; }
+  }
   async function openSubscriptionCheckout(btn){
     if (btn.classList.contains('is-current-plan') || btn.getAttribute('aria-disabled') === 'true') return;
     if (!beginCheckoutOpening(btn)) return;
+    let win = null;
     try {
       const user = await getUser();
       if (!user?.id) { endCheckoutOpening(btn); askToLogIn(btn); return; }
@@ -1751,13 +1757,17 @@ Pay once, use credits across image, video, product card, audio, and creative too
       const planId = (btn.getAttribute('data-plan-id') || '').trim();
       if (!planId) { endCheckoutOpening(btn); return; }
       // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
+      win = openCheckoutWindow(btn, user);
       const creemUrl = await openCreemCheckout({ plan_id: planId });
-      if (creemUrl === 'already_subscribed') { endCheckoutOpening(btn); alert('You already have an active monthly plan. Manage it from your profile.'); return; }
-      if (creemUrl) { recordSalesCheckout(user, planId); window.hansoraPricingNavigate(creemUrl); return; }
+      if (win?.closed) { if (creemUrl !== 'already_subscribed') win.show(creemUrl); return; }
+      if (creemUrl === 'already_subscribed') { win?.dismiss(); endCheckoutOpening(btn); alert('You already have an active monthly plan. Manage it from your profile.'); return; }
+      if (creemUrl) { recordSalesCheckout(user, planId); if (win) win.show(creemUrl); else window.hansoraPricingNavigate(creemUrl); return; }
+      win?.dismiss();
       endCheckoutOpening(btn);
       if (lastCheckoutError === 'not_signed_in') { askToLogIn(btn); return; }
       window.hansoraCheckoutFailed(lastCheckoutError || 'unknown', planId);
     } catch (error) {
+      win?.dismiss();
       endCheckoutOpening(btn);
       console.error('Unable to open checkout.', error);
     }
@@ -1796,23 +1806,26 @@ Pay once, use credits across image, video, product card, audio, and creative too
   });
   async function openPaygCheckout(btn){
     if (!beginCheckoutOpening(btn)) return;
+    let win = null;
     try {
       const user = await getUser();
       if (!user?.id) { endCheckoutOpening(btn); askToLogIn(btn); return; }
       const credits = Number(btn.getAttribute('data-credits') || '0');
-      if (!Number.isFinite(credits) || credits <= 0) { endCheckoutOpening(btn); return; }
+      if (!Number.isFinite(credits) || credits <= 0) { win?.dismiss(); endCheckoutOpening(btn); return; }
       const mode = document.documentElement.getAttribute('data-payment-mode') === 'ru' ? 'ru' : 'international';
       // The Creem checkout is requested at the same time as the welcome offer check, not after it.
-      const creemRequest = mode === 'international' ? openCreemCheckout(credits) : Promise.resolve('');
+      if (mode === 'international') win = openCheckoutWindow(btn, user);
+      const creemRequest = mode === 'international' ? (win?.savedUrl ? Promise.resolve(win.savedUrl) : openCreemCheckout(credits)) : Promise.resolve('');
       // The offer shown before signing in is not available on this account: the notice explains it, no checkout.
       const offerState = await waitForWelcomeOffer();
       if (offerState && offerState.offer_unavailable) {
+        win?.dismiss();
         endCheckoutOpening(btn);
         try { window.HansoraWelcomeOffer.held(btn); } catch (_) {}
         return;
       }
       const base = (mode === 'ru' ? btn.getAttribute('data-ru-product') : btn.getAttribute('data-product') || '').trim();
-      if (!base) { endCheckoutOpening(btn); return; }
+      if (!base) { win?.dismiss(); endCheckoutOpening(btn); return; }
       const url = new URL(base, location.href);
       if (mode === 'ru') {
         const checkoutEmail = getCheckoutEmail(user);
@@ -1824,7 +1837,9 @@ Pay once, use credits across image, video, product card, audio, and creative too
       } else {
         // Creem only: Dodo is switched off. When the checkout cannot open, the buyer is told and nothing is charged.
         const creemUrl = await creemRequest;
-        if (creemUrl && creemUrl !== 'already_subscribed') { recordSalesCheckout(user, `credits_${credits}`); window.hansoraPricingNavigate(creemUrl); return; }
+        if (win?.closed) { win.show(creemUrl); return; }
+        if (creemUrl && creemUrl !== 'already_subscribed') { recordSalesCheckout(user, `credits_${credits}`); if (win) win.show(creemUrl); else window.hansoraPricingNavigate(creemUrl); return; }
+        win?.dismiss();
         endCheckoutOpening(btn);
         if (lastCheckoutError === 'not_signed_in') { askToLogIn(btn); return; }
         window.hansoraCheckoutFailed(lastCheckoutError || 'unknown', `credits_${credits}`);
@@ -1833,6 +1848,7 @@ Pay once, use credits across image, video, product card, audio, and creative too
       recordSalesCheckout(user, `credits_${credits}`);
       window.hansoraPricingNavigate(url.toString());
     } catch (error) {
+      win?.dismiss();
       endCheckoutOpening(btn);
       console.error('Unable to open checkout.', error);
     }
@@ -2190,7 +2206,7 @@ Pay once, use credits across image, video, product card, audio, and creative too
   else start();
 })();
 </script>
-<script defer src="/creem-buy.js?v=20270101"></script>
+<script defer src="/checkout-window.js?v=20270101"></script><script defer src="/creem-buy.js?v=20270101"></script>
 <script defer src="/header.js"></script>
 
 <script defer src="/creem-checkout.js"></script>
