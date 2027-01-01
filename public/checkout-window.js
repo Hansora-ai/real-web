@@ -96,9 +96,10 @@
     ".cw.on{opacity:1}.cw:focus{outline:none}",
     ".cw-back{position:absolute;inset:0;background:radial-gradient(60% 70% at 24% 45%,rgba(88,28,180,.42),transparent 70%),radial-gradient(50% 60% at 82% 70%,rgba(3,105,161,.3),transparent 70%),rgba(3,4,10,.9)}",
     // The panel: cut corners with a light edge. The edge is the outer shape showing 1px around the inner one.
-    ".cw-edge{--cut:26px;position:relative;width:min(1060px,100%);height:min(720px,100%);padding:1px;background:linear-gradient(135deg,var(--violet),rgba(148,163,255,.28) 26%,rgba(148,163,255,.12) 62%,var(--blue));clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));transform:perspective(1600px) rotateX(9deg) translateY(34px) scale(.95);transition:transform .6s cubic-bezier(.16,1,.3,1)}",
+    ".cw-edge{--cut:26px;position:relative;width:min(1240px,100%);height:min(740px,100%);padding:1px;background:linear-gradient(135deg,var(--violet),rgba(148,163,255,.28) 26%,rgba(148,163,255,.12) 62%,var(--blue));clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));transform:perspective(1600px) rotateX(9deg) translateY(34px) scale(.95);transition:transform .6s cubic-bezier(.16,1,.3,1)}",
     ".cw.on .cw-edge{transform:none}",
-    ".cw-panel{--cut:25.6px;position:relative;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 480px;background:var(--ink);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));overflow:hidden}",
+    // 800px for the form: from 768px on Creem shows the fields beside the pack, in view at once, instead of under it.
+    ".cw-panel{--cut:25.6px;position:relative;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 800px;background:var(--ink);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));overflow:hidden}",
     // Left: the stage with the pack as a solid object.
     ".cw-stage{position:relative;display:flex;flex-direction:column;min-width:0;padding:30px 34px;overflow:hidden;background:radial-gradient(70% 46% at 50% 44%,rgba(124,58,237,.34),transparent 72%),linear-gradient(180deg,#080a16,#05060c)}",
     ".cw-floor{position:absolute;left:50%;bottom:-6%;width:220%;height:52%;transform:translateX(-50%) perspective(420px) rotateX(62deg);transform-origin:50% 100%;background-image:linear-gradient(rgba(129,140,248,.34) 1px,transparent 1px),linear-gradient(90deg,rgba(129,140,248,.34) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);mask-image:radial-gradient(50% 90% at 50% 70%,#000,transparent);opacity:.55}",
@@ -155,25 +156,27 @@
     ".cw-frame{position:relative;flex:1;min-height:0}",
     "iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0a0a0a;color-scheme:dark;opacity:0;transition:opacity .35s ease}",
     ".cw.ready iframe{opacity:1}",
-    ".cw-wait{position:absolute;inset:0;padding:30px 32px;display:flex;flex-direction:column;gap:18px;background:#0a0a0a;transition:opacity .35s ease;overflow:hidden}",
+    ".cw-wait{position:absolute;inset:0;padding:64px 32px 32px calc(50% + 32px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(90deg,#0a0a0a 50%,#171717 50%);transition:opacity .35s ease;overflow:hidden}",
     ".cw.ready .cw-wait{opacity:0;pointer-events:none}",
-    ".cw-wait i{display:block;height:44px;border-radius:8px;background:#15161d}",
-    ".cw-wait i.s{height:13px;width:30%;margin-bottom:-9px}.cw-wait i.w{width:62%}.cw-wait i.b{height:50px;margin-top:auto;background:#22232d}",
+    ".cw-wait i{display:block;height:44px;border-radius:8px;background:#22232b}",
+    ".cw-wait i.s{height:13px;width:30%;margin-bottom:-9px}.cw-wait i.w{width:62%}.cw-wait i.b{height:50px;margin-top:24px;background:#34353f}",
     ".cw-wait::after{content:'';position:absolute;left:0;right:0;top:0;height:160px;background:linear-gradient(180deg,transparent,rgba(99,102,241,.16) 92%,rgba(125,211,252,.8) 99%,transparent);animation:cwScan 1.9s cubic-bezier(.5,0,.5,1) infinite}",
     "@keyframes cwScan{from{transform:translateY(-170px)}to{transform:translateY(720px)}}",
-    ".cw-foot{flex:none;display:flex;justify-content:center;gap:8px;align-items:center;padding:0 34px 0 20px;height:42px;border-top:1px solid rgba(148,163,255,.14);font-size:13px;color:rgba(226,232,255,.6)}",
-    ".cw-foot span{display:none}.cw.slow .cw-foot span{display:inline}",
+    ".cw-foot{flex:none;display:none;justify-content:center;gap:8px;align-items:center;padding:0 34px 0 20px;height:42px;border-top:1px solid rgba(148,163,255,.14);font-size:13px;color:rgba(226,232,255,.6)}",
+    ".cw.slow .cw-foot{display:flex}",
     ".cw-foot a{color:#c4b5fd;text-decoration:underline;text-underline-offset:3px;padding:10px 2px}.cw-foot a[hidden]{display:none}",
-    ".cw.slow .cw-foot a{color:#fff;font-weight:600}",
+    ".cw-foot a{color:#fff;font-weight:600}",
     ".cw-mini{display:none}",
-    // Phones and small windows: full screen. The stage fills it while loading, then the form takes its place.
-    "@media (max-width:880px){.cw{padding:0}.cw-edge{--cut:0px;height:100%;width:100%;padding:0}.cw-panel{--cut:0px;display:block}" +
-      ".cw-pay{height:100%;border-left:0}.cw-stage{position:absolute;inset:58px 0 42px;z-index:2;padding:22px 24px 20px;transition:opacity .35s ease,visibility 0s .35s}" +
+    // Not wide enough for both: the stage fills the window while loading, then the form takes its place.
+    "@media (max-width:1199px){.cw-panel{display:block}.cw-pay{height:100%;border-left:0}" +
+      ".cw-stage{position:absolute;inset:58px 0 0;z-index:2;padding:22px 24px 20px;transition:opacity .35s ease,visibility 0s .35s}" +
       ".cw.ready:not(.paid) .cw-stage{opacity:0;visibility:hidden}.cw-stage .cw-brand{display:none}.cw-wait{display:none}" +
-      ".cw-bar{height:58px;padding:0 6px 0 14px}.cw-safe{display:none}.cw-mini{display:flex;align-items:center;gap:12px;min-width:0}" +
+      ".cw-bar{height:58px;padding:0 6px 0 28px}.cw-safe{display:none}.cw-mini{display:flex;align-items:center;gap:12px;min-width:0}" +
       ".cw-mini img{width:34px;height:34px;padding:5px;border-radius:8px;background:linear-gradient(135deg,#2e1065,#0c2747);box-shadow:inset 0 0 0 1px rgba(196,181,253,.4),3px 3px 0 #3730a3;transform:perspective(200px) rotateY(-16deg) rotateX(8deg)}" +
-      ".cw-mini b{display:block;font-size:15px;line-height:1.2;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw-mini small{font-size:12.5px;color:rgba(226,232,255,.62)}" +
-      ".cw-foot{padding:0 16px}}",
+      ".cw-mini b{display:block;font-size:15px;line-height:1.2;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw-mini small{font-size:12.5px;color:rgba(226,232,255,.62)}}",
+    // Phones: full screen.
+    "@media (max-width:880px){.cw{padding:0}.cw-edge{--cut:0px;height:100%;width:100%;padding:0}.cw-panel{--cut:0px}.cw-bar{padding-left:14px}.cw-foot{padding:0 16px}}",
+    "@media (min-width:1200px){.cw-stage{padding:30px 28px}.cw-object{--k:.46}.cw-r1{--d:740px}.cw-r2{--d:800px}}",
     "@media (max-width:880px){.cw-r1{--d:690px}.cw-r2{--d:740px}}",
     "@media (max-width:380px){.cw-object{--k:.42}}",
     ".cw.paid .cw-foot a{visibility:hidden}",
