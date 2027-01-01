@@ -3,7 +3,7 @@
 // The form itself is always Creem's page in a frame: no card detail ever touches this site. The messages it sends
 // ("ready", "completed") are the ones Creem's own package @creem_io/embed uses.
 //
-//   var win = hansoraCheckoutWindow.fromButton(buyButton, { userId, onClose });   // null while it is switched off
+//   var win = hansoraCheckoutWindow.fromButton(buyButton, { userId, onClose });   // null where it is switched off
 //   var win = hansoraCheckoutWindow.open({ pack, credits, price, oldPrice, name, monthly, userId, onClose });
 //   win.savedUrl    a checkout already created for this pack a moment ago ("" when none): no new Creem request needed
 //   win.show(url)   puts Creem's form in the window
@@ -23,9 +23,9 @@
   "use strict";
   if (window.hansoraCheckoutWindow) return;
 
-  // false: only people who opened the site once with ?checkout_window=1 get the window (?checkout_window=0 ends it);
-  // everybody else goes to Creem's page as before. true: everybody gets it.
-  var ON_FOR_EVERYONE = false;
+  // true: everybody gets the window. false: only browsers that opened the site once with ?checkout_window=1; everybody
+  // else goes to Creem's own page. ?checkout_window=0 switches it off in one browser either way.
+  var ON_FOR_EVERYONE = true;
   var TEST_KEY = "hansora:checkout-window";
   var SLOW_MS = 12000;              // the form did not say "ready": show it anyway and point to the full page
   var REUSE_MS = 15 * 60 * 1000;    // closing and buying the same pack again opens the same checkout
@@ -34,12 +34,12 @@
 
   try {
     var choice = new URLSearchParams(location.search).get("checkout_window");
-    if (choice === "1") localStorage.setItem(TEST_KEY, "1");
-    if (choice === "0") localStorage.removeItem(TEST_KEY);
+    if (choice === "1" || choice === "0") localStorage.setItem(TEST_KEY, choice);
   } catch (_) {}
   function enabled() {
-    if (ON_FOR_EVERYONE) return true;
-    try { return localStorage.getItem(TEST_KEY) === "1"; } catch (_) { return false; }
+    var own = null;
+    try { own = localStorage.getItem(TEST_KEY); } catch (_) {}
+    return own === "0" ? false : ON_FOR_EVERYONE || own === "1";
   }
 
   var COPY = {
