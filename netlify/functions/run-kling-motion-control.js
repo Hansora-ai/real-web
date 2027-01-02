@@ -206,7 +206,7 @@ function measureMessage(e){
   const message = String(e && e.message || e);
   if (/invalid stored media/i.test(message)) return "Please upload the video to Hansora. Links from other sites are not supported.";
   if (/outside the supported range/i.test(message)) return "Hansora could not use this video. Nothing was charged. Please upload an MP4 or MOV longer than 3 seconds and no more than 30 seconds.";
-  if (/exceeds|30 FPS/i.test(message)) return message;
+  if (/exceeds|30 FPS|does not match its content/i.test(message)) return message;
   return "The video could not be read. Nothing was charged. Please upload an MP4 or MOV and try again.";
 }
 
