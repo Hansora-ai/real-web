@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkPublicUrl, isPublicAddress, publicGet, readProductHtml, readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
+import { checkPublicUrl, fetchOnce, isPublicAddress, publicGet, readProductHtml, readProductPage } from '../../lib/hansora-mcp/product-page.mjs';
 
 test('only public web addresses can be read', () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:10.0.0.1']) {
@@ -56,4 +56,21 @@ test('read_product_page is not marked read-only: it saves copies of the photos (
       { readOnlyHint: tool.annotations.readOnlyHint, destructiveHint: tool.annotations.destructiveHint, openWorldHint: tool.annotations.openWorldHint },
       { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, path);
   }
+});
+
+test('the Cloudflare reader checks the address first, hands redirects back and stops at the size limit', async () => {
+  const limits = { maxBytes: 20, accept: 'text/html', timeoutMs: 1000 }, url = new URL('https://shop.example.com/a');
+  const publicHost = (host, options, done) => done(null, [{ address: '93.184.216.34', family: 4 }]);
+  let fetched = 0;
+  const answer = (body, init) => async (href, options) => { fetched += 1; assert.equal(options.redirect, 'manual'); return new Response(body, init); };
+  const refused = (host, options, done) => done(new Error('address_not_public'));
+  await assert.rejects(fetchOnce(url, limits, { lookup: refused, fetchImpl: answer('x') }), /address_not_public/);
+  assert.equal(fetched, 0, 'nothing is opened when the address is not public');
+  const page = await fetchOnce(url, limits, { lookup: publicHost, fetchImpl: answer('<h1>Shoes</h1>', { headers: { 'content-type': 'text/html' } }) });
+  assert.equal(page.body.toString(), '<h1>Shoes</h1>');
+  assert.equal(page.type, 'text/html');
+  const moved = await fetchOnce(url, limits, { lookup: publicHost, fetchImpl: answer(null, { status: 302, headers: { location: '/b' } }) });
+  assert.equal(moved.redirect.href, 'https://shop.example.com/b');
+  await assert.rejects(fetchOnce(url, limits, { lookup: publicHost, fetchImpl: answer('x'.repeat(21)) }), /too_large/);
+  await assert.rejects(fetchOnce(url, limits, { lookup: publicHost, fetchImpl: answer('no', { status: 403 }) }), /page_status_403/);
 });
