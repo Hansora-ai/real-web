@@ -1827,3 +1827,17 @@ test('Seedance 2.6 from ChatGPT goes to its launcher with the quoted price', asy
   assert.equal(submitted[0].payload.resolution, '720p');
   assert.equal(result.structuredContent.ok, true);
 });
+
+test('Kling Motion Control: a video longer than quoted comes back with its real price, and the next call carries it', async () => {
+  const args = { model_id: 'kling-motion-control', prompt: 'dance', source_video_url: 'https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/video/v.mp4', image_urls: ['https://qmaealblegvcwodlmeht.supabase.co/storage/v1/object/public/images/a.png'], resolution: '720p', duration: 5 };
+  const held = await callTool('create_generation', args, { credits: 100, runner: () => ({ status: 409, body: { submitted: false, input_seconds: 13, displayed_credits: 91 } }) });
+  const value = held.result.structuredContent || assert.fail(JSON.stringify(held.result));
+  assert.equal(value.error, 'quote_changed');
+  assert.equal(value.credits_required, 91);
+  assert.match(value.next_step, /not the 35 you quoted/);
+  assert.equal(held.submitted.length, 1, 'not sent again on its own');
+
+  const accepted = await callTool('create_generation', { ...args, source_video_duration: 13 }, { credits: 100, runner: () => ({ body: { ok: true, submitted: true, task_id: 't', debited: 9.1 } }) });
+  assert.equal(accepted.submitted[0].payload.duration_seconds, 13);
+  assert.equal(accepted.result.structuredContent.credits, 91);
+});

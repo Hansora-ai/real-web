@@ -37,7 +37,7 @@ const PUBLIC_ORIGIN = String(process.env.URL || 'https://hansora.co').replace(/\
 const REFERENCE_VIDEO_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'happywan', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
 // Launchers that report the real charge, measured from the uploaded files.
 const EDIT_MODELS = new Set(['henshin', 'henshin-lite']);
-const MEASURED_CHARGE_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2']);
+const MEASURED_CHARGE_MODELS = new Set(['seedance26', 'seedance26-flash', 'seedance25', 'seedance25-flash', 'seedance20', 'wan-3', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan', 'henshin', 'henshin-lite', 'kling40', 'kling40-flash', 'gemini-omni-flash-1-2', 'kling-motion-control']);
 // Launchers that refuse any request without the quoted price, even without video input.
 const PRICE_CHECKED_MODELS = new Set(['seedance26', 'seedance26-flash', 'henshin-lite', 'kling40', 'kling40-flash', 'magi-2', 'magi-2-5', 'muse-video-2', 'happywan']);
 // ChatGPT gives up on a tool call after roughly a minute; answer well before that.

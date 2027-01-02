@@ -56,11 +56,8 @@ exports.handler = async (event) => {
 
     const mode = normalizeMode(body.mode || body.resolution || "720p");
     const motionModel = normalizeMotionModel(body.motionModel || body.motion_model || "kling26");
-    const billedSeconds = billedSecondsFromDuration(body.duration_seconds || body.duration || body.seconds);
-    if (!billedSeconds) return ok({ submitted:false, error:"missing_or_invalid_duration" });
-    if (billedSeconds > 30) return ok({ submitted:false, error:"video_too_long" });
-    const COST = computeCost(motionModel, mode, billedSeconds);
-
+    const claimedSeconds = billedSecondsFromDuration(body.duration_seconds || body.duration || body.seconds);
+    if (!claimedSeconds) return ok({ submitted:false, error:"missing_or_invalid_duration" });
 
     const clientRunId = (body.run_id || "").toString().trim();
     const run_id = clientRunId || `${uid}-${Date.now()}`;
@@ -71,10 +68,28 @@ exports.handler = async (event) => {
       // Ensure charged (exactly once)
       const alreadyCharged = isCharged(existing.meta);
       if (!alreadyCharged) {
-        const debit = await debitCreditsOnce(uid, COST, existing.id, existing.meta);
+        // The price was set from the measured video when this run was submitted.
+        const due = Number(existing.meta.charge_cost);
+        if (!(due > 0)) return ok({ submitted:false, error:"debit_failed" });
+        const debit = await debitCreditsOnce(uid, due, existing.id, existing.meta);
         if (!debit.ok) return ok({ submitted:false, error: debit.error || "debit_failed" });
       }
       return ok({ ok:true, submitted:true, run_id, task_id: existing.meta.task_id, reused:true });
+    }
+
+    // The price follows the length measured here, never the length the request names: a request that said "1 second"
+    // for a 13 second video paid for 1. Only files in Hansora's own storage can be measured.
+    let measured;
+    try { measured = await measureSource(videoUrl, uid); }
+    catch (e) { return ok({ submitted:false, error: measureMessage(e) }); }
+    const billedSeconds = measured.billedSeconds;
+    const providerVideo = measured.url;
+    const COST = computeCost(motionModel, mode, billedSeconds);
+    // Longer than the user was told (beyond rounding): nothing starts and nothing is charged until they see the real price.
+    if (billedSeconds > claimedSeconds + 1) {
+      const credits = Number((COST * 10).toFixed(2));
+      return { ...ok({ submitted:false, error:`This video is ${billedSeconds} seconds long, so the price is ${credits} credits. Nothing was charged. Please choose the video again and retry.`,
+        displayed_credits: credits, input_seconds: billedSeconds, need: COST }), statusCode: 409 };
     }
 
     // Pre-check credits (authoritative) to prevent free provider submissions
@@ -84,7 +99,6 @@ exports.handler = async (event) => {
        // Results are delivered via the same video-kie-callback → Supabase flow used elsewhere
     const callBackUrl = `${CALLBACK_BASE}?uid=${encodeURIComponent(uid)}&run_id=${encodeURIComponent(run_id)}`;
 
-    const providerVideo = await require('../../lib/henshin/server-media.cjs').normalizeUpload(videoUrl, uid);
     // Seed / update placeholder row in user_generations (charged is false until after submit+debit)
     let ugId = existing ? existing.id : null;
     const baseMeta = {
@@ -172,12 +186,29 @@ const resp = await fetch(KIE_URL, {
       return ok({ submitted:false, error: debit.error || "payment_failed_after_submit", taskId, run_id });
     }
 
-    return ok({ ok:true, submitted:true, run_id, task_id: taskId });
+    return ok({ ok:true, submitted:true, run_id, task_id: taskId, debited: COST });
   } catch (e) {
     if (placeholderId && !submittedTaskId) await markNotStarted(placeholderId, placeholderMeta, String(e && e.message || e), null);
     return ok({ submitted:false, error:String(e) });
   }
 };
+
+const MAX_SECONDS = 30;
+// Measures the uploaded video (and converts an unusual frame rate, as before).
+async function measureSource(url, uid){
+  const media = require('../../lib/henshin/server-media.cjs');
+  const { seconds, url: normalized } = await media.inspectVideo(url, { maxMB: 200, min: 0.1, max: MAX_SECONDS + 0.5, normalizeFor: uid });
+  if (!(seconds > 0)) throw new Error("Could not read stored media.");
+  // A few extra milliseconds from the video container are not another second.
+  return { billedSeconds: Math.min(MAX_SECONDS, Math.max(1, Math.ceil(seconds - 0.05))), url: normalized || url };
+}
+function measureMessage(e){
+  const message = String(e && e.message || e);
+  if (/invalid stored media/i.test(message)) return "Please upload the video to Hansora. Links from other sites are not supported.";
+  if (/outside the supported range/i.test(message)) return "Hansora could not use this video. Nothing was charged. Please upload an MP4 or MOV longer than 3 seconds and no more than 30 seconds.";
+  if (/exceeds|30 FPS/i.test(message)) return message;
+  return "The video could not be read. Nothing was charged. Please upload an MP4 or MOV and try again.";
+}
 
 // The video never started (KIE refused it or the request failed before a task existed): nothing was charged.
 async function markNotStarted(id, meta, error, details){
