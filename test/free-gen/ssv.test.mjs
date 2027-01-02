@@ -170,3 +170,9 @@ test('re-encoding a genuine callback cannot hide or change what Google signed', 
   const dupSig = webSafe(sign('sha256', Buffer.from(dupText), { key: privateKey, dsaEncoding: 'der' }));
   assert.equal((await verifyCallback(`${dupText}&signature=${dupSig}&key_id=${KEY_ID}`, { fetchImpl: fetchKeys })).ok, false);
 });
+
+test('the key is never wrapped in an options object: Cloudflare refuses a KeyObject there and every ad reward was lost', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = await readFile(new URL('../../lib/free-gen/ssv.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(code, /dsaEncoding/);
+});
